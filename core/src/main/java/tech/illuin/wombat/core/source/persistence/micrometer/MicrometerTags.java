@@ -9,10 +9,13 @@ public final class MicrometerTags
 
     public static final String METRIC_K8S_CPU = "wombat.k8s.container.cpu";
     public static final String METRIC_K8S_RAM = "wombat.k8s.container.ram";
+    public static final String METRIC_K8S_POWER = "wombat.k8s.container.power";
     public static final String TAG_K8S_CLUSTER = "wombat.k8s.cluster";
     public static final String TAG_K8S_NAMESPACE = "wombat.k8s.namespace";
     public static final String TAG_K8S_POD = "wombat.k8s.pod";
     public static final String TAG_K8S_CONTAINER = "wombat.k8s.container";
+    public static final String TAG_POWER_COVERS = "wombat.power.covers";
+    public static final String TAG_POWER_STATE = "wombat.power.state";
 
     public static final String METRIC_LLM_OUTPUT_TOKENS = "wombat.llm.output-tokens";
     public static final String METRIC_LLM_REQUEST_COUNT = "wombat.llm.request-count";

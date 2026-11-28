@@ -2,6 +2,8 @@ package tech.illuin.wombat.module.conformance;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerImpactRequest;
+import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaCloudInstanceImpactRequest;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaUsage;
@@ -57,6 +59,31 @@ class SidecarSmokeTest
             () -> assertSame(canonical.pe(), wombat.impacts().get("pe")),
             () -> assertSame(canonical.adp(), wombat.impacts().get("adp"))
         );
+    }
+
+    /*
+     * What the measured-power path relies on: given avg_power, Boavizta's use phase is that power over the duration at
+     * the location's mix, and its embedded impacts are the same as with a load to model.
+     */
+    @Test
+    void boaviztaComputesTheUsePhaseFromAMeasuredPower()
+    {
+        BoaviztaClient client = BoaviztaClientConfig.create(ConformanceSidecars.boaviztaUri().toString(), null);
+        BoaviztaServerImpactRequest.Configuration server = new BoaviztaServerImpactRequest.Configuration(
+            new BoaviztaServerImpactRequest.Configuration.CPU(2, 24, "Intel Xeon Gold 6342"),
+            List.of(new BoaviztaServerImpactRequest.Configuration.RAM(8, 32)),
+            null,
+            null
+        );
+
+        BoaviztaImpactResponse at100 = client.getServerImpact(true, 8760, Set.of("gwp"), new BoaviztaServerImpactRequest(server, new BoaviztaUsage("FRA", null, 8760.0, 100.0, 1.0)));
+        BoaviztaImpactResponse at200 = client.getServerImpact(true, 8760, Set.of("gwp"), new BoaviztaServerImpactRequest(server, new BoaviztaUsage("FRA", null, 8760.0, 200.0, 1.0)));
+        BoaviztaImpactResponse loaded = client.getServerImpact(true, 8760, Set.of("gwp"), new BoaviztaServerImpactRequest(server, new BoaviztaUsage("FRA", List.of(new BoaviztaUsage.LoadSegment(100, 50.0)), 8760.0)));
+
+        /* Boavizta rounds each figure to its significant digits */
+        assertEquals(2 * at100.impacts().get("gwp").use().value(), at200.impacts().get("gwp").use().value(), at200.impacts().get("gwp").use().value() * 0.01);
+        assertEquals(loaded.impacts().get("gwp").embedded().value(), at100.impacts().get("gwp").embedded().value(), FLOAT);
+        assertEquals(100.0, at100.verbose().avgPower().value(), FLOAT);
     }
 
     @Test

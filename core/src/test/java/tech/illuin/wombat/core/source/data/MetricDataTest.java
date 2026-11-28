@@ -8,6 +8,9 @@ import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 
 import java.util.List;
@@ -55,6 +58,17 @@ class MetricDataTest
     {
         assertEquals(KUBERNETES, MAPPER.readValue(MAPPER.writeValueAsString(KUBERNETES), KubernetesData.class));
         assertEquals(LLM, MAPPER.readValue(MAPPER.writeValueAsString(LLM), LLMData.class));
+    }
+
+    /* The app persists this JSON: a source that measures no power must keep writing the same payload */
+    @Test
+    void kubernetesData_writesThePowerOnlyWhenMeasured() throws Exception
+    {
+        KubernetesData measured = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.5)));
+
+        assertFalse(MAPPER.<JsonNode>valueToTree(KUBERNETES).has("power"));
+        assertEquals(12.5, MAPPER.<JsonNode>valueToTree(measured).get("power").get(0).get("watts").asDouble());
+        assertEquals(measured, MAPPER.readValue(MAPPER.writeValueAsString(measured), MetricData.class));
     }
 
     @Test

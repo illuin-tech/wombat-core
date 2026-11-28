@@ -2,6 +2,9 @@ package tech.illuin.wombat.module.boavizta.impact;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
@@ -251,6 +254,93 @@ class BoaviztaEvaluationResolverTest
         assertEquals(0.1, impact.footprint().energy().use().value(), 1e-6);
         KubernetesImpact srv2 = (KubernetesImpact) impact.serviceImpacts().stream().filter(si -> si.serviceId().equals("srv-2")).findFirst().orElseThrow();
         assertEquals(0.025, srv2.footprint().energy().use().value(), 1e-6);
+    }
+
+    /*
+     * 144 cores on 96-vCPU servers need 2 nodes: the embedded impacts are 2 nodes', the use phase is the measured power's,
+     * for all the nodes together, and Boavizta is asked once, with no load to model.
+     */
+    @Test
+    void resolve_measuredPower_replacesTheLoadModelForTheUsePhase() throws Exception
+    {
+        BoaviztaClient client = mock(BoaviztaClient.class);
+        BoaviztaEvaluationResolver evalResolver = new BoaviztaEvaluationResolver(client);
+        BoaviztaImpactResponse.Impact.ImpactItem embedded = new BoaviztaImpactResponse.Impact.ImpactItem(100.0f, 100.0f, 100.0f);
+        BoaviztaImpactResponse.Impact.ImpactItem use = new BoaviztaImpactResponse.Impact.ImpactItem(30.0f, 30.0f, 30.0f);
+        when(client.getServerImpact(eq(true), anyInt(), anySet(), any(BoaviztaServerImpactRequest.class)))
+            .thenReturn(new BoaviztaImpactResponse(Map.of("gwp", new BoaviztaImpactResponse.Impact("kgCO2eq", "GWP", embedded, use)), 1, verbose(999.0)));
+        PowerDraw power = PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 300.0), PowerDraw.Part.of(PowerComponent.MEMORY, PowerState.ACTIVE_ONLY, 20.0));
+        TestBareServerProfile profile = new TestBareServerProfile(FRANCE, Lifetime.ofHours(1000), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null);
+        TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T02:00:00Z"), Duration.ofHours(1));
+
+        AssetImpact impact = (AssetImpact) evalResolver.resolve(
+            new TestAsset(K8S_TYPE, profile),
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of(), power)
+        );
+
+        verify(client).getServerImpact(eq(true), eq(1000), anySet(), argThat(request ->
+            request.usage().avgPower() == 320.0
+                && request.usage().useTimeRatio() == 1.0
+                && request.usage().timeWorkload() == null
+                && "FRA".equals(request.usage().usageLocation())
+        ));
+        verifyNoMoreInteractions(client);
+        // Proration: 2 hours / 1000 hours. Embedded: 100 × 2 nodes, use: 30 for all of them
+        assertEquals(0.4, impact.footprint().gwp().embedded().value(), 1e-5);
+        assertEquals(0.06, impact.footprint().gwp().use().value(), 1e-5);
+        // 320 W over 2 hours, whatever power Boavizta's verbose output tells
+        assertEquals(0.64, impact.footprint().energy().use().value(), 1e-5);
+        assertTrue(impact.warnings().isEmpty());
+
+        KubernetesImpact srv2 = (KubernetesImpact) impact.serviceImpacts().stream().filter(si -> si.serviceId().equals("srv-2")).findFirst().orElseThrow();
+        assertEquals(80.0, srv2.power().totalWatts(), 1e-9);
+        assertEquals(0.16, srv2.footprint().energy().use().value(), 1e-5);
+        assertEquals(2, srv2.nodeCount());
+        // As without measured power: the cores over one node's vCPUs
+        assertEquals(150.0, srv2.loadPercent(), 1e-9);
+    }
+
+    @Test
+    void resolve_measuredPowerOnCloudInstances_keepsTheLoadModelWithAWarning() throws Exception
+    {
+        BoaviztaClient client = mock(BoaviztaClient.class);
+        BoaviztaEvaluationResolver evalResolver = new BoaviztaEvaluationResolver(client);
+        when(client.getInstanceConfig(eq(BoaviztaServerProvider.aws), eq("m5.metal")))
+            .thenReturn(new BoaviztaInstanceConfigResponse(new BoaviztaInstanceConfigResponse.IntConfigItem(96), new BoaviztaInstanceConfigResponse.IntConfigItem(384), null, null, null, null));
+        when(client.getInstanceImpact(eq(true), anyInt(), anySet(), any(BoaviztaCloudInstanceImpactRequest.class)))
+            .thenReturn(new BoaviztaImpactResponse(Map.of(), 1, verbose(200.0)));
+        TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
+
+        AssetImpact impact = (AssetImpact) evalResolver.resolve(
+            new TestAsset(K8S_TYPE, new TestServerProfile(ServerProvider.aws, "m5.metal", FRANCE, Lifetime.ofHours(1000), 1)),
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.relative(0.5), Map.of("srv-1", 1.0), Map.of(), PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 50.0)))
+        );
+
+        verify(client).getInstanceImpact(eq(true), anyInt(), anySet(), argThat(request -> request.usage().avgPower() == null && request.usage().timeWorkload().getFirst().loadPercentage() == 50.0));
+        assertEquals(0.2, impact.footprint().energy().use().value(), 1e-5);
+        assertEquals(1, impact.warnings().size());
+        assertTrue(impact.warnings().getFirst().startsWith("The measured power is not used"), impact.warnings().toString());
+        // The use phase was not computed from it
+        assertEquals(PowerDraw.NONE, ((KubernetesImpact) impact.serviceImpacts().getFirst()).power());
+    }
+
+    @Test
+    void resolve_withoutMeasuredPower_modelsItAsBefore() throws Exception
+    {
+        BoaviztaClient client = mock(BoaviztaClient.class);
+        BoaviztaEvaluationResolver evalResolver = new BoaviztaEvaluationResolver(client);
+        when(client.getServerImpact(eq(true), anyInt(), anySet(), any(BoaviztaServerImpactRequest.class)))
+            .thenReturn(new BoaviztaImpactResponse(Map.of(), 0, null));
+        TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
+
+        AssetImpact impact = (AssetImpact) evalResolver.resolve(
+            new TestAsset(K8S_TYPE, bareServer(null, null)),
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(48_000_000_000.0), Map.of("srv-1", 1.0), Map.of())
+        );
+
+        verify(client).getServerImpact(eq(true), anyInt(), anySet(), argThat(request -> request.usage().avgPower() == null && request.usage().timeWorkload() != null));
+        assertEquals(PowerDraw.NONE, ((KubernetesImpact) impact.serviceImpacts().getFirst()).power());
+        assertTrue(impact.warnings().isEmpty());
     }
 
     private static BoaviztaImpactResponse.Verbose verbose(double avgPower)

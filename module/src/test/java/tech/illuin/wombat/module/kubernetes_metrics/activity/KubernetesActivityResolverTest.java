@@ -8,6 +8,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.WombatActivityException;
+import tech.illuin.wombat.core.activity.commons.ActivityData;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
@@ -163,6 +167,26 @@ class KubernetesActivityResolverTest
         assertEquals(mid, data.range().end());
         assertEquals(CPUUsage.nanocores(0.45), data.cpuUsage());
         assertTrue(data.containerShares().isEmpty());
+    }
+
+    @Test
+    void resolve_carriesThePowerMeasuredInEachSlot() throws WombatActivityException
+    {
+        TimeRange range = new TimeRange(START, END, RESOLUTION); // 2 slots
+        long t0 = toEpochMs(START);
+        long t1 = toEpochMs(START.plus(RESOLUTION));
+        List<String> assetIds = List.of(ASSET_ID);
+        PowerDraw measured = PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.0));
+
+        when(asset.identity()).thenReturn(IDENTITY);
+        when(metricResolver.averageCpuPerBucket(range, assetIds)).thenReturn(Map.of(t0, 0.45, t1, 0.90));
+        when(metricResolver.averagePowerPerBucket(range, assetIds)).thenReturn(Map.of(t0, measured));
+
+        List<ActivityData> activity = resolver.resolve(asset, range, null).orElseThrow().activity();
+
+        assertEquals(measured, ((KubernetesActivityData) activity.get(0)).power());
+        // A slot with no measured power is left to the impact methodology's model
+        assertEquals(PowerDraw.NONE, ((KubernetesActivityData) activity.get(1)).power());
     }
 
     @Test

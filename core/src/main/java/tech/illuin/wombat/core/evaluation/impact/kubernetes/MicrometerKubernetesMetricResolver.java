@@ -1,12 +1,17 @@
 package tech.illuin.wombat.core.evaluation.impact.kubernetes;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.Aggregation;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.MetricGroup;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.TagGroup;
 
 import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
@@ -24,6 +29,10 @@ public class MicrometerKubernetesMetricResolver implements KubernetesMetricResol
         TAG_ENVIRONMENT, TAG_ASSET, TAG_ASSET_TYPE,
         TAG_SERVICE, TAG_K8S_CLUSTER, TAG_K8S_NAMESPACE, TAG_K8S_POD, TAG_K8S_CONTAINER
     );
+    private static final Map<String, Aggregation> POWER_VALUES = Map.of(METRIC_K8S_POWER, Aggregation.MEAN);
+    /* A container's power parts are told apart by what they cover and their state */
+    private static final Set<String> POWER_TAGS = Stream.concat(TAGS.stream(), Stream.of(TAG_POWER_COVERS, TAG_POWER_STATE))
+        .collect(Collectors.toUnmodifiableSet());
 
     public MicrometerKubernetesMetricResolver(MeterRegistry registry)
     {
@@ -114,15 +123,38 @@ public class MicrometerKubernetesMetricResolver implements KubernetesMetricResol
         return result;
     }
 
+    @Override
+    public Map<Long, PowerDraw> averagePowerPerBucket(TimeRange range, List<String> assetIds)
+    {
+        PowerDraw total = PowerDraw.NONE;
+        for (MetricGroup group : this.gatherGroups(assetIds, POWER_TAGS, POWER_VALUES))
+        {
+            Optional<Double> watts = group.value(METRIC_K8S_POWER);
+            if (watts.isEmpty())
+                continue;
+            Set<PowerComponent> covers = Arrays.stream(group.tag(TAG_POWER_COVERS).orElseThrow().split("\\+"))
+                .map(PowerComponent::valueOf)
+                .collect(Collectors.toSet());
+            PowerState state = PowerState.valueOf(group.tag(TAG_POWER_STATE).orElseThrow());
+            total = total.plus(PowerDraw.of(new PowerDraw.Part(covers, state, watts.get())));
+        }
+        return total.isEmpty() ? Map.of() : perSlot(range, total);
+    }
+
     private List<MetricGroup> gatherGroups(List<String> assetIds)
+    {
+        return this.gatherGroups(assetIds, TAGS, VALUES);
+    }
+
+    private List<MetricGroup> gatherGroups(List<String> assetIds, Set<String> tags, Map<String, Aggregation> values)
     {
         Map<TagGroup, MetricGroup> groups = new HashMap<>();
         for (var meter : this.registry.getMeters())
         {
-            TagGroup.from(meter.getId(), TAGS)
+            TagGroup.from(meter.getId(), tags)
                 .filter(tg -> assetIds.isEmpty() || assetIds.contains(tg.get(TAG_ASSET)))
                 .map(tg -> groups.computeIfAbsent(tg, MetricGroup::new))
-                .ifPresent(mg -> mg.recordValues(meter, VALUES));
+                .ifPresent(mg -> mg.recordValues(meter, values));
         }
         return new ArrayList<>(groups.values());
     }
