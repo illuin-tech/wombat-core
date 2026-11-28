@@ -1,4 +1,4 @@
-package tech.illuin.wombat.module.llm_prometheus.connector;
+package tech.illuin.wombat.module.service.prometheus;
 
 import feign.RequestTemplate;
 import org.junit.jupiter.api.Test;

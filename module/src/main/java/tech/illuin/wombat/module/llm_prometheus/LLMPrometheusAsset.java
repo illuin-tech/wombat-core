@@ -14,6 +14,7 @@ import tech.illuin.wombat.core.secret.SecretAware;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.core.source.Period;
+import tech.illuin.wombat.module.service.prometheus.PrometheusEndpoint;
 
 import java.util.Set;
 
@@ -27,7 +28,7 @@ public record LLMPrometheusAsset(
     @JsonPropertyDescription("Secret holding the basic authentication password, required with a username") @JsonAlias("password-key") SecretKey passwordKey,
     @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period,
     @NotNull @Valid @JsonPropertyDescription("LLM profile and PromQL query") LLMPrometheusProfile profile
-) implements Asset, SecretAware, Monitorable
+) implements Asset, SecretAware, Monitorable, PrometheusEndpoint
 {
     @Override
     public AssetType type()
