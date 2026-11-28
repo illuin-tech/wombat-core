@@ -1,0 +1,131 @@
+# Scaphandre Module
+
+| Property           | Value                                                                   |
+|--------------------|-------------------------------------------------------------------------|
+| **Technical Name** | `tech.illuin.wombat-module.scaphandre`                                  |
+| **Family**         | `KUBERNETES_CONTAINER`                                                  |
+| **Java Class**     | `tech.illuin.wombat.module.scaphandre.ScaphandreModule`                 |
+| **Components**     | `source` (`ScaphandreSource`), `profileResolver` (`ScaphandreProfileResolver`) |
+
+## Description
+
+The **Scaphandre Module** polls the metrics [Scaphandre](https://github.com/hubblo-org/scaphandre) exports to Prometheus. For each container, it reads the CPU usage and the electric power Scaphandre attributes to its processes, and names the container after kube-state-metrics.
+
+Use this module when:
+- Your cluster runs on bare-metal nodes whose CPUs expose RAPL (Intel, or AMD with a kernel above 5.11).
+- Scaphandre runs as a DaemonSet with its Kubernetes labels (`scaphandre prometheus --containers`), and a Prometheus server scrapes it and kube-state-metrics.
+
+Scaphandre reads RAPL, which virtual machines expose only through its QEMU exporter on their hypervisor, so it reports no power for managed cloud node pools: use [`kubernetes-api`](kubernetes-api.md) for those.
+
+## How the power is measured
+
+Scaphandre reads each node's power from RAPL: the platform when the node exposes the `psys` zone, otherwise its CPU packages plus their `dram` domains. That power includes what the node draws while idle.
+
+It gives each process the node's power times the process' share of the node's whole CPU capacity. So:
+- a container's power mixes active and idle power, in proportion to the CPU capacity its processes use;
+- the containers of a node add up to the node's power times its CPU utilisation, not to the node's power.
+
+Each container's power is recorded as one part, covering the platform (`psys`), or the CPU and the memory (packages and `dram`), or the CPU alone (packages without `dram`, as on many AMD CPUs).
+
+`power-mode` selects the power recorded for each container:
+- `reported` (the default): the power Scaphandre attributes to its processes;
+- `with_host_share`: that plus a share of what Scaphandre attributes to no container (the node's idle capacity, the kernel, the processes outside containers), in proportion to the container's CPU usage among the node's containers. The containers of a node then add up to the node's power.
+
+The CPU usage is Scaphandre's own, its share of the node's capacity times the node's logical CPUs, which kube-state-metrics tells: it matches how the power is shared. Scaphandre attributes power by CPU time, which ignores how different workloads use the CPU: treat the figures as estimates grounded in measurement, not as metered values.
+
+Each poll averages the power and the CPU over the time since the previous poll, with a minimum of one minute: a container missing from some of Scaphandre's scrapes counts as zero for them. Containers that finished within that time are included.
+
+## Configuration Specification
+
+The module registers the asset type `tech.illuin.wombat-module.scaphandre` (`ScaphandreAsset`) with a server profile (`ScaphandreServerProfile`), declared by the user or [inferred from Prometheus](#inferred).
+
+For cross-cutting data formats such as `Period`, `Lifetime`, `Country` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
+
+```yaml
+id: "k8s-onprem-cluster" # required - Unique identifier for the monitored asset.
+environment-id: "production" # required - Identifier of the target environment (e.g. `production`, `staging`).
+prometheus-url: "http://prometheus.monitoring:9090" # required - Base HTTP/HTTPS URL of the Prometheus server scraping Scaphandre and kube-state-metrics.
+proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
+username: "wombat-agent" # optional (default: null) - Basic authentication username.
+password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
+namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
+  - "payments-api"
+  - "payments-worker"
+selector: "cluster=\"onprem-paris\"" # optional (default: null) - Label matchers added to every series selector, to pick one cluster out of a shared Prometheus.
+power-mode: "reported" # optional (default: `reported`) - Power recorded per container: `reported` as Scaphandre attributes it, `with_host_share` with a share of the power it attributes to no container.
+period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
+profile: # optional (default: inferred from Prometheus) - Hardware of the cluster's nodes, a bare server specification or an inferred one (see Profile Types).
+  type: "server" # required - Profile type: `server` for a bare server specification, `inferred` to read it from Prometheus.
+  location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
+  lifespan: "5y" # required - Expected operational lifespan of server hardware.
+  cpu: # required - Processors of a node.
+    units: 2 # required - Number of processors.
+    core-units: 24 # required - Number of cores per processor.
+    threads-per-core: 2 # optional (default: 2) - Hardware threads per core.
+    name: "Intel Xeon Gold 6342" # optional (default: Boavizta's default) - Processor model.
+  ram: # required - Memory of a node.
+    units: 8 # required - Number of memory modules.
+    capacity: 32 # required - Capacity of a module, in GB.
+  ssd: # optional (default: Boavizta's default, one 1 TB SSD) - SSDs of a node.
+    units: 2 # required - Number of disks.
+    capacity: 960 # required - Capacity of a disk, in GB.
+  hdd: # optional (default: none) - HDDs of a node.
+    units: 1 # required - Number of disks.
+    capacity: 4000 # required - Capacity of a disk, in GB.
+  gpu: # optional (default: none) - GPUs of a node.
+    units: 1 # required - Number of GPUs.
+    name: "NVIDIA A100" # optional (default: Boavizta's default) - GPU model.
+```
+
+## Profile Types
+
+The `profile.type` property selects how the nodes' hardware is described, and is required. An omitted `profile` is an `inferred` one. Scaphandre reads no power on virtual machines outside its QEMU exporter, so its nodes are bare servers: there is no cloud instance type.
+
+### `server`
+
+The nodes are bare servers, specified component by component. Its properties are listed in the configuration specification above.
+
+### `inferred`
+
+The nodes are sized after their capacity (logical CPUs, memory), which kube-state-metrics exports to Prometheus (`kube_node_status_capacity`), as kubernetes-api sizes nodes of no known instance type. When nodes differ, the most common kind is profiled. Scaphandre tells nothing of the processor model, and disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The inferred profile is kept for an hour.
+
+```yaml
+id: "k8s-onprem-inferred" # required - Unique identifier for the monitored asset.
+environment-id: "production" # required - Identifier of the target environment.
+prometheus-url: "http://prometheus.monitoring:9090" # required - Base HTTP/HTTPS URL of the Prometheus server scraping Scaphandre and kube-state-metrics.
+profile: # optional (default: inferred) - Server hardware profile configuration.
+  type: "inferred" # required - Selects the inference from Prometheus.
+  location: "FRA" # optional (default: the world) - ISO 3166-1 alpha-3 (or alpha-2) country code.
+  lifespan: "5y" # optional (default: `5y`) - Expected operational lifespan of server hardware.
+```
+
+## Basic Setup
+
+A cluster of Intel servers scraped by an in-cluster Prometheus, each container also given its share of the power Scaphandre attributes to no container.
+
+```yaml
+id: "k8s-onprem-intel"
+environment-id: "production"
+prometheus-url: "http://prometheus.monitoring:9090"
+power-mode: "with_host_share"
+profile:
+  type: "server"
+  location: "FRA"
+  lifespan: "5y"
+  cpu:
+    units: 2
+    core-units: 24
+    name: "Intel Xeon Gold 6342"
+  ram:
+    units: 8
+    capacity: 32
+```
+
+## Prerequisites
+
+- **Scaphandre**: v1.0 or later, as a DaemonSet with its Kubernetes labels: `scaphandre prometheus --containers`, which needs to read the host's `/proc` and to list pods (its Helm chart does both). The module reads:
+  - `scaph_process_power_consumption_microwatts` and `scaph_process_cpu_usage_percentage`, labelled with `container_id` and `kubernetes_node_name`;
+  - `scaph_host_power_microwatts`, `scaph_host_energy_microjoules` and `scaph_domain_power_microwatts`.
+- **kube-state-metrics** (required): scraped by the same Prometheus, with its `pods` and `nodes` resources. Scaphandre labels processes with their container's ID but not its name, which the module reads from `kube_pod_container_info`. A process whose container ID matches no container is left out. The nodes' logical CPUs come from `kube_node_status_capacity`.
+- **Prometheus**: scrapes the Scaphandre DaemonSet, e.g. through the chart's ServiceMonitor (`serviceMonitor.enabled: true`), keeping the scrape's `instance` label per node. Scaphandre's endpoint sends no `Content-Type`, which Prometheus 3 refuses unless its scrape configuration sets `fallback_scrape_protocol: PrometheusText0.0.4`.
+- **Several clusters in one Prometheus**: give each asset a `selector` matching the label your Prometheus adds per cluster, usually an external label or a relabeled `cluster` label.
