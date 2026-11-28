@@ -338,7 +338,19 @@ class AssetEvaluatorTest
     /** The origins a module would define for the profiles it infers. */
     private enum TestOrigin implements ProfileOrigin
     {
-        INFERRED_FOR_TEST
+        INFERRED_FOR_TEST;
+
+        @Override
+        public String label()
+        {
+            return "Inferred for the test";
+        }
+
+        @Override
+        public String description()
+        {
+            return "The profile is inferred for the test";
+        }
     }
 
     private record TestInferredProfile() implements AssetProfile, InferredProfile
