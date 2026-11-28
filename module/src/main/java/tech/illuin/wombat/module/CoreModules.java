@@ -3,6 +3,7 @@ package tech.illuin.wombat.module;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
+import tech.illuin.wombat.module.kepler.KeplerModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
@@ -31,6 +32,7 @@ public final class CoreModules
         return List.of(
             new KubernetesAPIModule(),
             new KubernetesStaticModule(),
+            new KeplerModule(),
             new LLMAnthropicModule(),
             new LLMVertexAIModule(),
             new LLMPrometheusModule(),
