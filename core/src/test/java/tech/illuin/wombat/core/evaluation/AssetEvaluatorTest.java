@@ -263,6 +263,31 @@ class AssetEvaluatorTest
         }
     }
 
+    /* What the evaluations were made from, for the host to serve next to them without resolving it again */
+    @Test
+    void report_keepsTheActivityOfEachEvaluatedAsset() throws WombatEvaluationException
+    {
+        TestAsset active = new TestAsset("a1");
+        TestAsset idle = new TestAsset("a2");
+        AssetActivity activity = new AssetActivity(active.identity(), List.of(mock(ActivityData.class)));
+        AtomicInteger resolutions = new AtomicInteger();
+
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(active, idle)), SERVICES)
+            .registerActivityResolver(TYPE, (services, asset) -> (WombatActivityResolver) (resolved, range, filter) -> {
+                resolutions.incrementAndGet();
+                return resolved.identity().equals(active.identity()) ? Optional.of(activity) : Optional.empty();
+            })
+            .registerImpactResolver(TYPE, (services, asset) -> (WombatEvaluationResolver) (evaluated, data) -> impact(evaluated)))
+        {
+            EvaluationReport report = evaluator.report(RANGE, AssetFilter.none());
+
+            assertEquals(List.of(activity), report.activities());
+            assertEquals(Optional.of(activity), report.activity(active.identity()));
+            assertEquals(Optional.empty(), report.activity(idle.identity()));
+            assertEquals(2, resolutions.get());
+        }
+    }
+
     private static AssetImpact impact(Asset asset)
     {
         return new AssetImpact(asset.identity(), Footprint.sum(List.of()), List.of(), ImpactProvider.BOAVIZTA, RANGE);
