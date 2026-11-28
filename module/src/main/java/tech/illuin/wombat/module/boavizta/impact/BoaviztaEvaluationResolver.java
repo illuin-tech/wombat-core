@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.ServerProvider;
@@ -23,6 +24,7 @@ import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.kubernetes.NanocoresCPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.RelativeCPUUsage;
 import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ServerSpecification;
@@ -36,6 +38,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
     private static final double FULL_LOAD = 100.0;
+    private static final double FULL_USE = 1.0;
     private static final Set<String> CRITERIA = Set.of("gwp", "adp", "pe");
     /** Boavizta's world average, ISO 3166 having no code for the world. */
     private static final String WORLD_LOCATION = "WOR";
@@ -64,6 +67,15 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         int vcpu = specification.vcpu() != null ? specification.vcpu() : 0;
         double loadPercent;
         int nodeCount;
+        PowerDraw power = kubernetesActivityData.power();
+        List<String> warnings = new ArrayList<>();
+        /* Boavizta's cloud route drops the usage location when given a measured power */
+        Optional<BareServerProfile> measuredOn = Optional.of(profile)
+            .filter(any -> !power.isEmpty())
+            .filter(BareServerProfile.class::isInstance)
+            .map(BareServerProfile.class::cast);
+        if (!power.isEmpty() && measuredOn.isEmpty())
+            warnings.add("The measured power is not used for cloud instances: the use phase is modelled from the CPU load");
 
         if (kubernetesActivityData.cpuUsage() instanceof RelativeCPUUsage(double ratio))
         {
@@ -71,8 +83,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             nodeCount = profile.nodeCount();
             logger.info("Relative CPU load {}% over {} node(s)", loadPercent, nodeCount);
 
-            BoaviztaImpactResponse singleNodeImpact = this.requestImpactFromPercentage(profile, loadPercent);
-            impactResponse = scale(singleNodeImpact, nodeCount);
+            impactResponse = measuredOn.isPresent()
+                ? this.requestImpactFromPower(measuredOn.get(), power, nodeCount)
+                : scale(this.requestImpactFromPercentage(profile, loadPercent), nodeCount);
         }
         else if (kubernetesActivityData.cpuUsage() instanceof NanocoresCPUUsage(double nanocores))
         {
@@ -81,7 +94,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             nodeCount = specification.nodesRequired(cpuUsageCore);
             logger.debug("Used CPU load {} ({} node(s) required)", cpuUsageCore, nodeCount);
 
-            impactResponse = this.computeImpact(profile, specification, nanocores);
+            impactResponse = measuredOn.isPresent()
+                ? this.requestImpactFromPower(measuredOn.get(), power, nodeCount)
+                : this.computeImpact(profile, specification, nanocores);
         }
         else
             throw new WombatEvaluationException("Unsupported CPUUsage type: " + (kubernetesActivityData.cpuUsage() != null ? kubernetesActivityData.cpuUsage().getClass() : "null"));
@@ -101,7 +116,8 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
                 kubernetesActivityData.containerLocations().get(share.serviceId()),
                 specification,
                 loadPercent,
-                nodeCount
+                nodeCount,
+                measuredOn.isPresent() ? power.times(share.share()) : PowerDraw.NONE
             ))
             .sorted(comparator.reversed())
             .map(ki -> (ServiceImpact) ki)
@@ -115,7 +131,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             globalFootprint,
             serviceImpacts,
             ImpactProvider.BOAVIZTA,
-            activity.range()
+            activity.range(),
+            ProfileOrigin.DECLARED,
+            warnings
         );
     }
 
@@ -195,6 +213,30 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
                 new BoaviztaServerImpactRequest(serverConfiguration(server), usage)
             );
         };
+    }
+
+    /*
+     * The measured power replaces Boavizta's load model for the use phase, and is the power of all the nodes together:
+     * only the embedded impacts, a node's, are scaled to the nodes the CPU usage needs. The energy is the measured power
+     * itself, used all along the range.
+     */
+    private BoaviztaImpactResponse requestImpactFromPower(BareServerProfile server, PowerDraw power, int nodeCount)
+    {
+        long lifespanHours = server.lifespan().asHours();
+        BoaviztaUsage usage = new BoaviztaUsage(getLocation(server.location()), null, (double) lifespanHours, power.totalWatts(), FULL_USE);
+        BoaviztaImpactResponse response = this.client.getServerImpact(
+            true, (int) lifespanHours, CRITERIA,
+            new BoaviztaServerImpactRequest(serverConfiguration(server), usage)
+        );
+        logger.debug("Measured power {} W over {} node(s)", power.totalWatts(), nodeCount);
+
+        Map<String, BoaviztaImpactResponse.Impact> impacts = new LinkedHashMap<>();
+        response.impacts().forEach((key, impact) -> impacts.put(key, new BoaviztaImpactResponse.Impact(impact.unit(), impact.description(), scaleItem(impact.embedded(), nodeCount), impact.use())));
+        BoaviztaImpactResponse.Verbose energy = new BoaviztaImpactResponse.Verbose(
+            new BoaviztaImpactResponse.Verbose.Value(power.totalWatts()),
+            new BoaviztaImpactResponse.Verbose.Value(FULL_USE)
+        );
+        return new BoaviztaImpactResponse(impacts, nodeCount, energy);
     }
 
     private static BoaviztaServerImpactRequest.Configuration serverConfiguration(BareServerProfile server)

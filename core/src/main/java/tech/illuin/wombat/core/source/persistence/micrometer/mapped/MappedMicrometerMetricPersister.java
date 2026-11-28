@@ -44,6 +44,7 @@ public class MappedMicrometerMetricPersister implements WombatMetricPersister
     {
         DistributionSummary.builder(value.key())
             .tags(tags)
+            .tags(value.tags())
             .register(this.registry)
             .record(value.value());
     }
@@ -55,8 +56,22 @@ public class MappedMicrometerMetricPersister implements WombatMetricPersister
         List<Value> mapValues(MetricData data);
     }
 
+    /**
+     * @param tags the tags telling this value apart from others of the same key, on top of the data's
+     */
     public record Value(
         String key,
-        double value
-    ) {}
+        double value,
+        List<Tag> tags
+    ) {
+        public Value
+        {
+            tags = tags != null ? List.copyOf(tags) : List.of();
+        }
+
+        public Value(String key, double value)
+        {
+            this(key, value, List.of());
+        }
+    }
 }

@@ -31,4 +31,14 @@ The BoaviztAPI gives the impacts of a whole server. Wombat derives the figures i
 - **Rebalanced across services.** Each service gets the cluster's impacts times its share of the cluster's CPU usage, and the asset gets the sum over the services it shows. When an asset has a single service, its share is 1 and nothing is rebalanced.
 - **Energy derived from the average power.** The BoaviztAPI has no energy criterion. The module computes the use-phase energy as the average power times the range's duration times the use time ratio, all three from the verbose response. The embedded energy is 0.
 
+## Measured power
+
+When the activity carries a power measured for the asset, e.g. by [`kepler`](kepler.md), and the asset runs on bare servers:
+- the module sends it to the BoaviztAPI as `avg_power`, with a use time ratio of 1, instead of the CPU load: the use-phase impacts are that power over the range at the location's electricity mix;
+- the embedded impacts are still a server's times the servers the CPU usage needs, but the use phase is not multiplied by them, the measured power being all the servers' together;
+- the energy is the measured power times the range's duration;
+- each service's impact shows its share of the measured power.
+
+The power is what the source measured: active power only, or with idle power, and only the components it covers (see the source's documentation). For cloud instances, the measured power is not used, and the evaluation warns about it: the BoaviztAPI's cloud route ignores the usage location when given a measured power.
+
 The BoaviztAPI's own warnings, and its min and max values, are not passed on.

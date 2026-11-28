@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
@@ -51,9 +52,10 @@ public class KubernetesActivityResolver implements WombatActivityResolver
 
         Map<Long, Map<String, Double>> sharesPerSlot = this.metricResolver.containerSharesPerBucket(range, assetIds);
         Map<String, ClusterInfo> containerLocations = toClusterInfo(this.metricResolver.containerLocations(range, assetIds));
+        Map<Long, PowerDraw> powerPerSlot = this.metricResolver.averagePowerPerBucket(range, assetIds);
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> resolveSlot(asset, slot, serviceIds, cpuPerSlot, sharesPerSlot, containerLocations))
+            .map(slot -> resolveSlot(asset, slot, serviceIds, cpuPerSlot, sharesPerSlot, containerLocations, powerPerSlot))
             .flatMap(Optional::stream)
             .toList();
 
@@ -68,7 +70,8 @@ public class KubernetesActivityResolver implements WombatActivityResolver
         Set<String> serviceIds,
         Map<Long, Double> cpuPerSlot,
         Map<Long, Map<String, Double>> sharesPerSlot,
-        Map<String, ClusterInfo> containerLocations
+        Map<String, ClusterInfo> containerLocations,
+        Map<Long, PowerDraw> powerPerSlot
     ) {
         long start = toEpochMs(range.start());
 
@@ -79,7 +82,8 @@ public class KubernetesActivityResolver implements WombatActivityResolver
                 range,
                 CPUUsage.nanocores(cpuUsage),
                 sharesPerSlot.getOrDefault(start, Map.of()),
-                containerLocations
+                containerLocations,
+                powerPerSlot.getOrDefault(start, PowerDraw.NONE)
             ));
     }
 

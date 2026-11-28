@@ -6,6 +6,17 @@ import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
+import tech.illuin.wombat.core.activity.commons.PowerDraw;
+import tech.illuin.wombat.core.activity.commons.PowerState;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.source.data.KubernetesData;
+import tech.illuin.wombat.core.source.persistence.WombatPersistenceException;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.KubernetesMapper;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.MappedMicrometerMetricPersister;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 
 import java.time.Instant;
@@ -216,6 +227,28 @@ class MicrometerKubernetesMetricResolverTest
         assertEquals(2, locations.size());
         assertEquals(List.of(new ContainerLocation("cluster-1", "ns-1")), locations.get("service-a"));
         assertEquals(List.of(new ContainerLocation("cluster-2", "ns-2")), locations.get("service-b"));
+    }
+
+    /* Through the persister the core hands its metrics to, so that the mapper's tags and the resolver agree */
+    @Test
+    void averagePowerPerBucket_sumsTheContainersPartsAsPersisted() throws WombatPersistenceException
+    {
+        MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new KubernetesMapper());
+        AssetType type = AssetType.of("tech.illuin", "wombat-module", "kepler", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
+        persister.persist(AssetIdentity.of("asset-1", "env-1", type), type, List.of(
+            new KubernetesData("worker", "c1", "shop", "busy-1", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 10.0), PowerDraw.Part.of(PowerComponent.MEMORY, PowerState.ACTIVE_ONLY, 2.0))),
+            new KubernetesData("worker", "c1", "shop", "busy-2", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 6.0))),
+            new KubernetesData("sidecar", "c1", "shop", "busy-1", 1e7, 0.0)
+        ));
+        recordK8sMetric("asset-2", "other", "c1", "ns", "pod", 100.0, 0.0);
+
+        Map<Long, PowerDraw> power = this.resolver.averagePowerPerBucket(HOUR, List.of("asset-1"));
+
+        assertEquals(Set.of(0L), power.keySet());
+        assertEquals(Set.copyOf(List.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 16.0), PowerDraw.Part.of(PowerComponent.MEMORY, PowerState.ACTIVE_ONLY, 2.0))), Set.copyOf(power.get(0L).parts()));
+        assertTrue(this.resolver.averagePowerPerBucket(HOUR, List.of("asset-2")).isEmpty());
+        // The power meters, tagged per part, leave the CPU of the same containers as it was
+        assertEquals(Map.of(0L, 5e8 + 5e8 + 1e7), this.resolver.averageCpuPerBucket(HOUR, List.of("asset-1")));
     }
 
     private void recordK8sMetric(String assetId, String serviceId, String cluster, String namespace, String pod, double cpu, double ram)
