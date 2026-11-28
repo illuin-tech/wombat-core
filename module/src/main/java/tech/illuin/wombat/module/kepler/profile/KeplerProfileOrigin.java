@@ -9,5 +9,27 @@ import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 public enum KeplerProfileOrigin implements ProfileOrigin
 {
     /** The nodes' CPUs as Kepler reads them, their memory assumed. */
-    KEPLER_CPU_INFO,
+    KEPLER_CPU_INFO("Inferred from Kepler", "The hardware is inferred from the CPUs Kepler reads on the nodes, with their memory assumed"),
+    ;
+
+    private final String label;
+    private final String description;
+
+    KeplerProfileOrigin(String label, String description)
+    {
+        this.label = label;
+        this.description = description;
+    }
+
+    @Override
+    public String label()
+    {
+        return this.label;
+    }
+
+    @Override
+    public String description()
+    {
+        return this.description;
+    }
 }
