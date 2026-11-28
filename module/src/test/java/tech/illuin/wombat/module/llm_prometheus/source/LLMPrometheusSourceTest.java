@@ -16,8 +16,8 @@ import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
-import tech.illuin.wombat.module.llm_prometheus.connector.PrometheusClient;
-import tech.illuin.wombat.module.llm_prometheus.connector.model.PrometheusQueryResponse;
+import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
+import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;

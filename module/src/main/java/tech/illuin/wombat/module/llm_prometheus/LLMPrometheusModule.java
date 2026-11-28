@@ -7,7 +7,7 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.source.WombatSource;
-import tech.illuin.wombat.module.llm_prometheus.connector.PrometheusClientConfig;
+import tech.illuin.wombat.module.service.prometheus.PrometheusClientConfig;
 import tech.illuin.wombat.module.llm_prometheus.source.LLMPrometheusSource;
 
 import java.util.Optional;

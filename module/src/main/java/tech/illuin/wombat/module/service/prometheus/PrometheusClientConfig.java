@@ -1,18 +1,20 @@
-package tech.illuin.wombat.module.llm_prometheus.connector;
+package tech.illuin.wombat.module.service.prometheus;
 
 import feign.Client;
 import feign.Feign;
 import feign.jackson.JacksonDecoder;
 import tech.illuin.wombat.core.secret.SecretResolver;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.URI;
 
+/**
+ * Builds the client of the Prometheus server an asset is polled from.
+ */
 public class PrometheusClientConfig
 {
-    public static PrometheusClient create(LLMPrometheusAsset properties, SecretResolver secrets)
+    public static PrometheusClient create(PrometheusEndpoint properties, SecretResolver secrets)
     {
         Feign.Builder builder = Feign.builder()
             .decoder(new JacksonDecoder());

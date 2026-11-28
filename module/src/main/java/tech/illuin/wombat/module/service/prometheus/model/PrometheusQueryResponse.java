@@ -1,4 +1,4 @@
-package tech.illuin.wombat.module.llm_prometheus.connector.model;
+package tech.illuin.wombat.module.service.prometheus.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
