@@ -88,13 +88,14 @@ public class AssetEvaluator implements AutoCloseable
         );
 
         Queue<AssetEvaluation> outputs = new ConcurrentLinkedQueue<>();
+        Queue<AssetActivity> activities = new ConcurrentLinkedQueue<>();
         // A set, an asset failing alike for its impact and its cost, or for each of its activities
         Set<AssetEvaluationFailure> failures = ConcurrentHashMap.newKeySet();
         for (Environment environment : context.environments())
         {
             List<CompletableFuture<Void>> futures = environment.assets().stream()
                 .filter(asset -> filter == null || filter.accepts(environment.id(), asset.identity().id()))
-                .map(asset -> CompletableFuture.runAsync(() -> this.runEvaluation(asset, range, filter, outputs, failures), this.executorService))
+                .map(asset -> CompletableFuture.runAsync(() -> this.runEvaluation(asset, range, filter, outputs, activities, failures), this.executorService))
                 .toList();
 
             CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
@@ -103,7 +104,8 @@ public class AssetEvaluator implements AutoCloseable
             List.copyOf(outputs),
             failures.stream()
                 .sorted(Comparator.comparing((AssetEvaluationFailure failure) -> failure.assetIdentity().id()).thenComparing(AssetEvaluationFailure::reason))
-                .toList()
+                .toList(),
+            List.copyOf(activities)
         );
     }
 
@@ -129,12 +131,19 @@ public class AssetEvaluator implements AutoCloseable
         this.profileResolvers.retain(identities);
     }
 
-    private void runEvaluation(Asset asset, TimeRange range, AssetFilter filter, Queue<AssetEvaluation> outputs, Set<AssetEvaluationFailure> failures)
-    {
+    private void runEvaluation(
+        Asset asset,
+        TimeRange range,
+        AssetFilter filter,
+        Queue<AssetEvaluation> outputs,
+        Queue<AssetActivity> activities,
+        Set<AssetEvaluationFailure> failures
+    ) {
         try {
             Optional<AssetActivity> activity = this.computeActivity(asset, range, filter);
             if (activity.isEmpty())
                 return;
+            activities.add(activity.get());
 
             List<CompletableFuture<Void>> futures = activity.get().activity().stream()
                 .flatMap(activityData -> Stream.of(
