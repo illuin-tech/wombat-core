@@ -39,6 +39,6 @@ When the activity carries a power measured for the asset, e.g. by [`kepler`](kep
 - the energy is the measured power times the range's duration;
 - each service's impact shows its share of the measured power.
 
-The power is what the source measured: active power only, or with idle power, and only the components it covers (see the source's documentation). For cloud instances, the measured power is not used, and the evaluation warns about it: the BoaviztAPI's cloud route ignores the usage location when given a measured power.
+The power is what the source measured: active power only, or with idle power, and only the components it covers (see the source's documentation). When some of it covers the CPU, memory or GPUs rather than the whole server, the evaluation warns that the use phase leaves out the rest of the server (disks, fans, power supply). For cloud instances, the measured power is not used, and the evaluation warns about it: the BoaviztAPI's cloud route ignores the usage location when given a measured power.
 
 The BoaviztAPI's own warnings, and its min and max values, are not passed on.
