@@ -22,8 +22,8 @@ public non-sealed interface BareServerProfile extends ServerProfile
 
     @JsonClassDescription("Processors of a server")
     record CPU(
-        @Positive @JsonPropertyDescription("Number of processors") int units,
-        @Positive @JsonPropertyDescription("Number of cores per processor") int coreUnits,
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Number of processors") int units,
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Number of cores per processor") int coreUnits,
         @Positive @JsonProperty(defaultValue = "2") @JsonPropertyDescription("Number of hardware threads per core") int threadsPerCore,
         @JsonPropertyDescription("Processor model, e.g. Intel Xeon Gold 6342, Boavizta's default when omitted") String name
     ) {
@@ -41,19 +41,19 @@ public non-sealed interface BareServerProfile extends ServerProfile
 
     @JsonClassDescription("Memory of a server")
     record RAM(
-        @Positive @JsonPropertyDescription("Number of memory modules") int units,
-        @Positive @JsonPropertyDescription("Capacity of a module, in GB") int capacity
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Number of memory modules") int units,
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Capacity of a module, in GB") int capacity
     ) {}
 
     @JsonClassDescription("Disks of a server")
     record Disk(
-        @Positive @JsonPropertyDescription("Number of disks") int units,
-        @Positive @JsonPropertyDescription("Capacity of a disk, in GB") int capacity
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Number of disks") int units,
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Capacity of a disk, in GB") int capacity
     ) {}
 
     @JsonClassDescription("GPUs of a server")
     record GPU(
-        @Positive @JsonPropertyDescription("Number of GPUs") int units,
+        @Positive @JsonProperty(required = true) @JsonPropertyDescription("Number of GPUs") int units,
         @JsonPropertyDescription("GPU model, e.g. NVIDIA A100, Boavizta's default when omitted") String name
     ) {}
 }
