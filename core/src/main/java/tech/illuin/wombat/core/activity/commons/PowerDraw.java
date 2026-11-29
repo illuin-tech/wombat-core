@@ -16,9 +16,11 @@ import java.util.Set;
  * Electric power measured for a service, in watts averaged over the sampled window, split into the parts its source
  * could tell apart: each part covers some components, in some state.
  * <p>
- * Parts never overlap, so the total is their sum: no two parts cover the same component in the same state, or in
- * {@link PowerState#ALL} and another state, and a part covering {@link PowerComponent#PLATFORM} overlaps every
- * component.
+ * The total is the sum of the parts. A source never gives one machine two parts holding the same watts: two parts
+ * covering the same component in the same state, or in {@link PowerState#ALL} and another state, or a part covering
+ * {@link PowerComponent#PLATFORM} next to any other. Draws of several machines add up with {@link #plus(PowerDraw)},
+ * which keeps each kind of reading apart: their parts may then overlap, each holding other machines' watts, and a
+ * consumer that cannot use some kind of reading leaves the whole draw aside rather than some of its parts.
  */
 public record PowerDraw(
     @JsonValue List<Part> parts
@@ -29,14 +31,6 @@ public record PowerDraw(
     public PowerDraw
     {
         parts = List.copyOf(Objects.requireNonNull(parts, "parts cannot be null"));
-        for (int i = 0; i < parts.size(); i++)
-        {
-            for (int j = i + 1; j < parts.size(); j++)
-            {
-                if (parts.get(i).overlaps(parts.get(j)))
-                    throw new IllegalArgumentException("power parts overlap: " + parts.get(i) + " and " + parts.get(j));
-            }
-        }
     }
 
     public static PowerDraw of(Part... parts)
@@ -55,7 +49,7 @@ public record PowerDraw(
     }
 
     /**
-     * @return the components some part covers
+     * @return the components some part covers, which not every part does in a sum over several machines
      */
     public Set<PowerComponent> coverage()
     {
@@ -65,9 +59,8 @@ public record PowerDraw(
     }
 
     /**
-     * @return the sum of both draws, the parts covering the same components in the same state added up
-     * @throws IllegalArgumentException when parts of both draws overlap without being alike, e.g. {@code [CPU]} and
-     *                                  {@code [CPU, MEMORY]}
+     * @return the sum of both draws: the parts covering the same components in the same state added up, the others kept
+     *         as they are, e.g. {@code [CPU, MEMORY]} from one machine next to {@code [CPU]} from another
      */
     public PowerDraw plus(PowerDraw other)
     {
@@ -119,14 +112,6 @@ public record PowerDraw(
             return new Part(Set.of(component), state, watts);
         }
 
-        boolean overlaps(Part other)
-        {
-            boolean sameShare = this.state == other.state || this.state == PowerState.ALL || other.state == PowerState.ALL;
-            boolean sameHardware = this.covers.contains(PowerComponent.PLATFORM)
-                || other.covers.contains(PowerComponent.PLATFORM)
-                || !Collections.disjoint(this.covers, other.covers);
-            return sameShare && sameHardware;
-        }
     }
 
     private record Key(Set<PowerComponent> covers, PowerState state) {}

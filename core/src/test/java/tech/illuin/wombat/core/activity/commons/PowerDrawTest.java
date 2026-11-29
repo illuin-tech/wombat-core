@@ -36,14 +36,23 @@ class PowerDrawTest
         assertEquals(0.0, PowerDraw.NONE.totalWatts());
     }
 
+    /* Machines whose readings cover different hardware, e.g. an Intel node with a dram zone and an AMD node without */
     @Test
-    void parts_coveringTheSameHardwareInTheSameShare_areRejected()
+    void plus_keepsReadingsOfDifferentKindsApart()
     {
-        assertThrows(IllegalArgumentException.class, () -> PowerDraw.of(PowerDraw.Part.of(CPU, ACTIVE_ONLY, 1), PowerDraw.Part.of(CPU, ACTIVE_ONLY, 1)));
-        assertThrows(IllegalArgumentException.class, () -> PowerDraw.of(PowerDraw.Part.of(CPU, ALL, 1), PowerDraw.Part.of(CPU, IDLE_ONLY, 1)));
-        assertThrows(IllegalArgumentException.class, () -> PowerDraw.of(new PowerDraw.Part(Set.of(CPU, MEMORY), ACTIVE_ONLY, 1), PowerDraw.Part.of(MEMORY, ACTIVE_ONLY, 1)));
-        // The platform contains every component
-        assertThrows(IllegalArgumentException.class, () -> PowerDraw.of(PowerDraw.Part.of(PLATFORM, ALL, 1), PowerDraw.Part.of(GPU, ACTIVE_ONLY, 1)));
+        PowerDraw intel = PowerDraw.of(new PowerDraw.Part(Set.of(CPU, MEMORY), ALL, 3));
+        PowerDraw amd = PowerDraw.of(PowerDraw.Part.of(CPU, ALL, 2));
+        PowerDraw psys = PowerDraw.of(PowerDraw.Part.of(PLATFORM, ALL, 40));
+
+        PowerDraw sum = intel.plus(amd).plus(psys).plus(intel);
+
+        assertEquals(List.of(
+            new PowerDraw.Part(Set.of(CPU, MEMORY), ALL, 6),
+            PowerDraw.Part.of(CPU, ALL, 2),
+            PowerDraw.Part.of(PLATFORM, ALL, 40)
+        ), sum.parts());
+        assertEquals(48.0, sum.totalWatts());
+        assertEquals(Set.of(CPU, MEMORY, PLATFORM), sum.coverage());
     }
 
     @Test
