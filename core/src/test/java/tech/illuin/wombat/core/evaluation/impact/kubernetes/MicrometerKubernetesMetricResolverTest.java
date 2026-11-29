@@ -251,6 +251,26 @@ class MicrometerKubernetesMetricResolverTest
         assertEquals(Map.of(0L, 5e8 + 5e8 + 1e7), this.resolver.averageCpuPerBucket(HOUR, List.of("asset-1")));
     }
 
+    /* Containers on nodes whose readings cover different hardware: an Intel node with a dram zone, an AMD node without */
+    @Test
+    void averagePowerPerBucket_keepsTheReadingsOfEachKindOfNode() throws WombatPersistenceException
+    {
+        MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new KubernetesMapper());
+        AssetType type = AssetType.of("tech.illuin", "wombat-module", "scaphandre", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
+        persister.persist(AssetIdentity.of("asset-1", "env-1", type), type, List.of(
+            new KubernetesData("worker", "c1", "shop", "on-intel", 5e8, 0.0, PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 3.0))),
+            new KubernetesData("worker", "c1", "shop", "on-amd", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 2.0)))
+        ));
+
+        Map<Long, PowerDraw> power = this.resolver.averagePowerPerBucket(HOUR, List.of("asset-1"));
+
+        assertEquals(Set.copyOf(List.of(
+            new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 3.0),
+            PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 2.0)
+        )), Set.copyOf(power.get(0L).parts()));
+        assertEquals(5.0, power.get(0L).totalWatts());
+    }
+
     private void recordK8sMetric(String assetId, String serviceId, String cluster, String namespace, String pod, double cpu, double ram)
     {
         Tags tags = Tags.of(
