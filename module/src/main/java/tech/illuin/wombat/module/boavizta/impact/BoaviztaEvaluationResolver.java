@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
@@ -31,6 +32,7 @@ import tech.illuin.wombat.core.evaluation.impact.kubernetes.ServerSpecification;
 
 import java.time.Duration;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 {
@@ -76,6 +78,8 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             .map(BareServerProfile.class::cast);
         if (!power.isEmpty() && measuredOn.isEmpty())
             warnings.add("The measured power is not used for cloud instances: the use phase is modelled from the CPU load");
+        if (measuredOn.isPresent())
+            partialCoverage(power).ifPresent(warnings::add);
 
         if (kubernetesActivityData.cpuUsage() instanceof RelativeCPUUsage(double ratio))
         {
@@ -237,6 +241,37 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             new BoaviztaImpactResponse.Verbose.Value(FULL_USE)
         );
         return new BoaviztaImpactResponse(impacts, nodeCount, energy);
+    }
+
+    /*
+     * The BoaviztAPI takes the measured power for the whole server's: readings of the CPU, memory or GPU alone leave out
+     * the rest of it, e.g. the disks, fans and power supply.
+     */
+    private static Optional<String> partialCoverage(PowerDraw power)
+    {
+        List<PowerDraw.Part> partial = power.parts().stream()
+            .filter(part -> !part.covers().contains(PowerComponent.PLATFORM))
+            .toList();
+        if (partial.isEmpty())
+            return Optional.empty();
+
+        List<String> components = partial.stream()
+            .flatMap(part -> part.covers().stream())
+            .collect(Collectors.toCollection(() -> EnumSet.noneOf(PowerComponent.class)))
+            .stream()
+            .map(component -> switch (component)
+            {
+                case CPU -> "the CPU";
+                case MEMORY -> "the memory";
+                case GPU -> "the GPUs";
+                case PLATFORM -> "the whole server";
+            })
+            .toList();
+        String covered = components.size() == 1
+            ? components.getFirst()
+            : String.join(", ", components.subList(0, components.size() - 1)) + " and " + components.getLast();
+        String subject = partial.size() == power.parts().size() ? "The measured power" : "Part of the measured power";
+        return Optional.of(subject + " covers " + covered + " only: the use phase leaves out the rest of the server");
     }
 
     private static BoaviztaServerImpactRequest.Configuration serverConfiguration(BareServerProfile server)

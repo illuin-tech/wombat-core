@@ -290,7 +290,7 @@ class BoaviztaEvaluationResolverTest
         assertEquals(0.06, impact.footprint().gwp().use().value(), 1e-5);
         // 320 W over 2 hours, whatever power Boavizta's verbose output tells
         assertEquals(0.64, impact.footprint().energy().use().value(), 1e-5);
-        assertTrue(impact.warnings().isEmpty());
+        assertEquals(List.of("The measured power covers the CPU and the memory only: the use phase leaves out the rest of the server"), impact.warnings());
 
         KubernetesImpact srv2 = (KubernetesImpact) impact.serviceImpacts().stream().filter(si -> si.serviceId().equals("srv-2")).findFirst().orElseThrow();
         assertEquals(80.0, srv2.power().totalWatts(), 1e-9);
@@ -298,6 +298,33 @@ class BoaviztaEvaluationResolverTest
         assertEquals(2, srv2.nodeCount());
         // As without measured power: the cores over one node's vCPUs
         assertEquals(150.0, srv2.loadPercent(), 1e-9);
+    }
+
+    /* Nodes reading the whole platform (psys) next to nodes reading the CPU alone */
+    @Test
+    void resolve_measuredPower_warnsOnlyAboutTheReadingsLeavingOutPartOfTheServer() throws Exception
+    {
+        BoaviztaClient client = mock(BoaviztaClient.class);
+        BoaviztaEvaluationResolver evalResolver = new BoaviztaEvaluationResolver(client);
+        when(client.getServerImpact(eq(true), anyInt(), anySet(), any(BoaviztaServerImpactRequest.class)))
+            .thenReturn(new BoaviztaImpactResponse(Map.of(), 1, verbose(999.0)));
+        TestBareServerProfile profile = new TestBareServerProfile(FRANCE, Lifetime.ofHours(1000), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null);
+        TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
+        PowerDraw platform = PowerDraw.of(PowerDraw.Part.of(PowerComponent.PLATFORM, PowerState.ACTIVE_ONLY, 100.0));
+        PowerDraw mixed = platform.plus(PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 40.0)));
+
+        AssetImpact whole = (AssetImpact) evalResolver.resolve(
+            new TestAsset(K8S_TYPE, profile),
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), platform)
+        );
+        AssetImpact partly = (AssetImpact) evalResolver.resolve(
+            new TestAsset(K8S_TYPE, profile),
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), mixed)
+        );
+
+        assertTrue(whole.warnings().isEmpty(), whole.warnings().toString());
+        assertEquals(List.of("Part of the measured power covers the CPU only: the use phase leaves out the rest of the server"), partly.warnings());
+        assertEquals(0.14, partly.footprint().energy().use().value(), 1e-5);
     }
 
     @Test
