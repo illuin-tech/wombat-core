@@ -101,8 +101,10 @@ public class KeplerSource implements WombatSource
                 pods.put(label(result, "pod_id"), new Pod(label(result, "pod_name"), label(result, "pod_namespace")));
             cpu = byContainer(this.query(CPU.formatted(selector, window), asset));
             active = byContainerComponent(this.query(POWER.formatted(zones, selector, window), asset), result -> ZONE_COMPONENTS.get(label(result, "zone")));
-            byContainerComponent(this.query(GPU.formatted(selector, window), asset), result -> PowerComponent.GPU)
-                .forEach((container, watts) -> active.computeIfAbsent(container, key -> new EnumMap<>(PowerComponent.class)).putAll(watts));
+            /* The platform's power holds the GPUs' */
+            if (!keplerAsset.zones().contains("psys"))
+                byContainerComponent(this.query(GPU.formatted(selector, window), asset), result -> PowerComponent.GPU)
+                    .forEach((container, watts) -> active.computeIfAbsent(container, key -> new EnumMap<>(PowerComponent.class)).putAll(watts));
             idle = keplerAsset.powerMode() == KeplerAsset.PowerMode.WITH_IDLE_SHARE
                 ? byNodeComponent(this.query(IDLE.formatted(zones, selector, window), asset))
                 : Map.of();
@@ -111,13 +113,7 @@ public class KeplerSource implements WombatSource
             throw new WombatSourceException("Prometheus query failed for asset " + asset.identity().id() + ": " + e.getMessage(), e);
         }
 
-        try {
-            return this.outputToTarget(keplerAsset, pods, cpu, active, idle);
-        }
-        /* Zones of the same reading listed together, e.g. psys and package */
-        catch (IllegalArgumentException e) {
-            throw new WombatSourceException("The zones of asset " + asset.identity().id() + " overlap: " + e.getMessage(), e);
-        }
+        return this.outputToTarget(keplerAsset, pods, cpu, active, idle);
     }
 
     private PrometheusQueryResponse query(String query, Asset asset)

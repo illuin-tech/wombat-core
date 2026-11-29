@@ -31,6 +31,17 @@ class KeplerAssetTest
     }
 
     @Test
+    void zonesOfTheSameReadingAreRejected()
+    {
+        assertThrows(IllegalArgumentException.class, () -> asset(Set.of("psys", "dram")));
+        assertThrows(IllegalArgumentException.class, () -> asset(Set.of("package", "core")));
+        assertThrows(IllegalArgumentException.class, () -> asset(Set.of("package", "uncore")));
+        // Parts of the package, without it
+        assertEquals(Set.of("core", "uncore", "dram"), asset(Set.of("core", "uncore", "dram")).zones());
+        assertEquals(Set.of("psys"), asset(Set.of("psys")).zones());
+    }
+
+    @Test
     void anOmittedProfileIsInferred()
     {
         KeplerAsset omitted = new KeplerAsset(KeplerModuleTest.asset(null, null).identity(), "http://prometheus", null, null, null, null, null, null, null, null, null);
@@ -75,5 +86,10 @@ class KeplerAssetTest
         IllegalStateException e = assertThrows(IllegalStateException.class, asset::requiredSecretKeys);
 
         assertTrue(e.getMessage().contains("password-key"), e.getMessage());
+    }
+
+    private static KeplerAsset asset(Set<String> zones)
+    {
+        return new KeplerAsset(KeplerModuleTest.asset(null, null).identity(), "http://prometheus", null, null, null, null, null, zones, null, null, null);
     }
 }

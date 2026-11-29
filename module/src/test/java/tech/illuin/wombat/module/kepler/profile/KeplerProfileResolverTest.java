@@ -62,6 +62,20 @@ class KeplerProfileResolverTest
         assertTrue(profile.warnings().stream().anyMatch(warning -> warning.startsWith("No lifespan set")), profile.warnings().toString());
     }
 
+    /* The 96-vCPU node is profiled from its capacity, but Kepler reads a 16-thread CPU: not the same node */
+    @Test
+    void resolve_keepsTheCapacitysProcessorsWhenKeplerReadsOtherNodes() throws ProfileInferenceException
+    {
+        PrometheusClient client = prometheus(capacity(), cpuInfo("n2", 1, 8, 2, "AMD EPYC 7543 32-Core Processor"));
+
+        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, this.resolver(client).resolve(asset(KeplerInferredProfile.DEFAULT)));
+
+        assertEquals(new BareServerProfile.CPU(1, 48, 2, null), profile.cpu());
+        assertEquals(new BareServerProfile.RAM(1, 256), profile.ram());
+        assertEquals(KubernetesProfileOrigin.NODES, profile.origin());
+        assertTrue(profile.warnings().stream().anyMatch(warning -> warning.startsWith("The CPUs Kepler reads on most nodes (16 logical)")), profile.warnings().toString());
+    }
+
     @Test
     void resolve_assumesTheMemoryWithoutKubeStateMetrics() throws ProfileInferenceException
     {

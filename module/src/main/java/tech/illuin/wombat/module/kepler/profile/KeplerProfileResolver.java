@@ -119,9 +119,18 @@ public final class KeplerProfileResolver implements WombatProfileResolver
                 return profile;
 
             KeplerNodeHardware hardware = dominant.get().getKey();
-            logger.info("Refining the inferred profile with the hardware Kepler reads: {}", hardware);
             List<String> warnings = new ArrayList<>(sized.warnings());
             warnings.addAll(mixedHardware(dominant.get().getValue(), nodes.size()));
+            /* The most common capacity and the most common hardware may be of different nodes */
+            if (hardware.processors() != sized.cpu().vcpu())
+            {
+                logger.info("Not refining the inferred profile of {} vCPU with the hardware Kepler reads on most nodes: {}", sized.cpu().vcpu(), hardware);
+                warnings.add("The CPUs Kepler reads on most nodes (" + hardware.processors() + " logical) are not those of the nodes profiled ("
+                    + sized.cpu().vcpu() + " vCPU): the processors are sized after the nodes' capacity");
+                return new KeplerInferredServerProfile(sized.location(), sized.lifespan(), sized.cpu(), sized.ram(), null, sized.nodeCount(), sized.origin(), warnings);
+            }
+
+            logger.info("Refining the inferred profile with the hardware Kepler reads: {}", hardware);
             return new KeplerInferredServerProfile(
                 sized.location(),
                 sized.lifespan(),

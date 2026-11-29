@@ -19,19 +19,21 @@ Kepler reads hardware meters, which virtual machines don't expose, so it reports
 
 ## How the power is measured
 
-Kepler reads each node's energy per zone (`package`, `core`, `uncore`, `dram`, `psys`) and splits it in two:
-- active power, attributed to each container in proportion to its share of the node's CPU time;
-- idle power, which Kepler leaves unattributed.
+Kepler reads each node's energy per zone (`package`, `core`, `uncore`, `dram`, `psys`) and splits it in two, by time:
+- active power, the node's power over the time its CPU is busy, attributed to each process, container and pod in proportion to its share of that CPU time;
+- idle power, the node's power over the time its CPU is idle, which Kepler leaves unattributed.
+
+Both hold a share of the node's baseline draw: active power is not only what the workloads add to it. A container's active power is the node's power over the container's CPU time.
 
 The power recorded for each container is split into parts, each with the hardware it covers and whether it is active or idle power:
 - the zones listed in `zones` map to components: `package`, `core` and `uncore` to the CPU, `dram` to the memory, and `psys` to the whole platform;
-- the GPU power Kepler attributes to the container, when its GPU meter is on (`kepler_container_gpu_joules_total`), is the GPU part.
+- the GPU power Kepler attributes to the container, when its GPU meter is on (`kepler_container_gpu_joules_total`), is the GPU part, unless `zones` lists `psys`, whose power holds the GPUs'.
 
 `power-mode` selects the power recorded for each container:
 - `reported` (the default): the power Kepler attributes to it, i.e. active parts only;
-- `with_idle_share`: those plus idle parts, a share of its node's idle power per component, in proportion to its CPU usage among the node's containers. That is what a load-based model such as Boavizta's counts. Processes outside containers (kubelet, the container runtime) get no share, so on a lightly loaded node a busy container carries most of the idle power. GPU idle power is not shared.
+- `with_idle_share`: those plus idle parts, a share of its node's idle power per component, in proportion to its CPU usage among the node's containers. That is what a load-based model such as Boavizta's counts. Processes outside containers (kubelet, the container runtime) get no share, so on a lightly loaded node a busy container carries most of the idle power. Their own active power stays unattributed, so the containers of a node add up to less than its power, unlike [Scaphandre](scaphandre.md)'s `with_host_share`. GPU idle power is not shared.
 
-The zones overlap, and how much depends on the CPU model. List zones that don't overlap, as a poll fails on zones of the same reading (e.g. `psys` with `package`): `package` and `dram` on most Intel servers (the default), `package` alone where there is no `dram` zone (many AMD CPUs), or `psys` alone where the nodes expose it. The RAPL zones cover the CPU and memory, and the GPU meter the GPUs, but nothing covers the power supply, fans, disks or network cards.
+The zones overlap, and how much depends on the CPU model. List zones that don't overlap, as an asset listing zones of the same reading is rejected (`psys` with any other zone, `package` with `core` or `uncore`): `package` and `dram` on most Intel servers (the default), `package` alone where there is no `dram` zone (many AMD CPUs), or `psys` alone where the nodes expose it. The RAPL zones cover the CPU and memory, and the GPU meter the GPUs, but nothing covers the power supply, fans, disks or network cards.
 
 Kepler attributes power by CPU time, which ignores how different workloads use the CPU, and it publishes no accuracy figures: treat the figures as estimates grounded in measurement, not as metered values.
 
@@ -139,6 +141,8 @@ profile:
   - `kepler_container_cpu_joules_total`;
   - `kepler_container_cpu_seconds_total`;
   - `kepler_pod_cpu_joules_total`;
-  - `kepler_node_cpu_idle_joules_total`.
+  - `kepler_node_cpu_idle_joules_total`;
+  - `kepler_container_gpu_joules_total`, when Kepler's GPU meter is on;
+  - for an `inferred` profile, `kepler_node_cpu_info`, and `kepler_node_gpu_info` when Kepler's GPU meter is on.
 - **kube-state-metrics** (optional): scraped by the same Prometheus, as in kube-prometheus-stack, it gives an `inferred` profile the nodes' memory (`kube_node_status_capacity`).
 - **Several clusters in one Prometheus**: give each asset a `selector` matching the label your Prometheus adds per cluster, usually an external label or a relabeled `cluster` label.

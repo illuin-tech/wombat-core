@@ -43,6 +43,7 @@ import static org.mockito.Mockito.when;
 import static tech.illuin.wombat.core.activity.commons.PowerComponent.CPU;
 import static tech.illuin.wombat.core.activity.commons.PowerComponent.GPU;
 import static tech.illuin.wombat.core.activity.commons.PowerComponent.MEMORY;
+import static tech.illuin.wombat.core.activity.commons.PowerComponent.PLATFORM;
 import static tech.illuin.wombat.core.activity.commons.PowerState.ACTIVE_ONLY;
 import static tech.illuin.wombat.core.activity.commons.PowerState.IDLE_ONLY;
 import static tech.illuin.wombat.module.kepler.KeplerAsset.PowerMode.REPORTED;
@@ -104,19 +105,22 @@ class KeplerSourceTest
         ), worker.power());
     }
 
+    /* The platform's power holds the GPUs': reading them too would count their watts twice */
     @Test
-    void source_failsWhenTheZonesOverlap()
+    void source_readsNoGpuPowerWithPsys() throws WombatSourceException
     {
         PrometheusClient client = cluster();
         when(client.query(contains("kepler_container_cpu_joules_total"))).thenReturn(vector(
-            series(6.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker", "zone", "package"),
             series(9.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker", "zone", "psys")
         ));
-        KeplerSource source = new KeplerSource(client);
-        KeplerAsset asset = asset(Set.of(), REPORTED, Set.of("package", "psys"), null, Period.ZERO);
+        when(client.query(contains("kepler_container_gpu_joules_total"))).thenReturn(vector(
+            series(150.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker", "gpu", "0")
+        ));
 
-        WombatSourceException e = assertThrows(WombatSourceException.class, () -> source.source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
-        assertTrue(e.getMessage().contains("overlap"), e.getMessage());
+        KubernetesData worker = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED, Set.of("psys"), null, Period.ZERO))).get("worker");
+
+        assertEquals(PowerDraw.of(PowerDraw.Part.of(PLATFORM, ACTIVE_ONLY, 9.0)), worker.power());
+        verify(client, never()).query(contains("kepler_container_gpu_joules_total"));
     }
 
     @Test
@@ -157,7 +161,7 @@ class KeplerSourceTest
     void source_selectsTheDeclaredZonesAndLabelsInEveryQuery() throws WombatSourceException
     {
         PrometheusClient client = cluster();
-        KeplerAsset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("psys"), "cluster=\"paris\"", Period.ZERO);
+        KeplerAsset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("package"), "cluster=\"paris\"", Period.ZERO);
 
         new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
 
@@ -166,7 +170,7 @@ class KeplerSourceTest
         assertEquals(5, queries.getAllValues().size());
         for (String query : queries.getAllValues())
             assertTrue(query.contains(", cluster=\"paris\""), query);
-        assertTrue(queries.getAllValues().stream().filter(query -> query.contains("zone=~")).allMatch(query -> query.contains("zone=~\"psys\"")));
+        assertTrue(queries.getAllValues().stream().filter(query -> query.contains("zone=~")).allMatch(query -> query.contains("zone=~\"package\"")));
     }
 
     @Test

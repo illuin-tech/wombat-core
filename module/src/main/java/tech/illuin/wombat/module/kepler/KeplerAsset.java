@@ -45,6 +45,11 @@ public record KeplerAsset(
     {
         namespaces = namespaces != null ? Set.copyOf(namespaces) : Set.of();
         zones = zones != null && !zones.isEmpty() ? Set.copyOf(zones) : DEFAULT_ZONES;
+        /* Zones of the same reading would count the same watts twice */
+        if (zones.contains("psys") && zones.size() > 1)
+            throw new IllegalArgumentException("zones cannot list psys with other zones, psys holding the whole platform: " + zones);
+        if (zones.contains("package") && (zones.contains("core") || zones.contains("uncore")))
+            throw new IllegalArgumentException("zones cannot list package with core or uncore, which are parts of it: " + zones);
         powerMode = powerMode != null ? powerMode : DEFAULT_POWER_MODE;
         profile = profile != null ? profile : KeplerInferredProfile.DEFAULT;
     }
