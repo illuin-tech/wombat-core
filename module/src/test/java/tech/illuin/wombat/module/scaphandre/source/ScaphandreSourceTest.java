@@ -41,7 +41,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static tech.illuin.wombat.core.activity.commons.PowerState.ALL;
+import static tech.illuin.wombat.core.activity.commons.PowerState.ACTIVE_ONLY;
+import static tech.illuin.wombat.core.activity.commons.PowerState.IDLE_ONLY;
 import static tech.illuin.wombat.module.scaphandre.ScaphandreAsset.PowerMode.REPORTED;
 import static tech.illuin.wombat.module.scaphandre.ScaphandreAsset.PowerMode.WITH_HOST_SHARE;
 
@@ -60,7 +61,7 @@ class ScaphandreSourceTest
         assertEquals("cluster", worker.cluster());
         // 6.25 % of the node's 8 logical CPUs
         assertEquals(0.5e9, worker.cpuNanocores(), 1);
-        assertEquals(PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), ALL, 3.0)), worker.power());
+        assertEquals(PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), ACTIVE_ONLY, 3.0)), worker.power());
     }
 
     @Test
@@ -96,7 +97,8 @@ class ScaphandreSourceTest
 
         Map<String, KubernetesData> data = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_HOST_SHARE)));
 
-        assertEquals(3.0 + 44.0 * 0.5 / 0.625, data.get("worker").power().totalWatts(), 1e-9);
+        Set<PowerComponent> covers = Set.of(PowerComponent.CPU, PowerComponent.MEMORY);
+        assertEquals(PowerDraw.of(new PowerDraw.Part(covers, ACTIVE_ONLY, 3.0), new PowerDraw.Part(covers, IDLE_ONLY, 44.0 * 0.5 / 0.625)), data.get("worker").power());
         assertEquals(1.0 + 44.0 * 0.125 / 0.625, data.get("coredns").power().totalWatts(), 1e-9);
     }
 
@@ -148,6 +150,52 @@ class ScaphandreSourceTest
         KubernetesData worker = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         assertEquals(5.0, worker.power().totalWatts(), 1e-9);
+    }
+
+    /* A StatefulSet pod moved within the window from a node reading dram to one without: each reading keeps its coverage */
+    @Test
+    void source_keepsTheReadingsOfAContainerSeenOnTwoNodes() throws WombatSourceException
+    {
+        PrometheusClient client = cluster();
+        when(client.query(contains("kube_pod_container_info"))).thenReturn(vector(
+            series(1, "namespace", "shop", "pod", "db-0", "container", "db", "container_id", "containerd://aaa"),
+            series(1, "namespace", "shop", "pod", "db-0", "container", "db", "container_id", "containerd://ccc")
+        ));
+        when(client.query(contains("kube_node_status_capacity"))).thenReturn(vector(series(8, "node", "n1"), series(8, "node", "n2")));
+        when(client.query(contains("scaph_process_cpu_usage_percentage"))).thenReturn(vector(
+            series(6.25, "instance", "n1", "kubernetes_node_name", "n1", "container_id", "aaa"),
+            series(6.25, "instance", "n2", "kubernetes_node_name", "n2", "container_id", "ccc")
+        ));
+        when(client.query(contains("scaph_process_power_consumption_microwatts"))).thenReturn(vector(
+            series(3e6, "instance", "n1", "kubernetes_node_name", "n1", "container_id", "aaa"),
+            series(2e6, "instance", "n2", "kubernetes_node_name", "n2", "container_id", "ccc")
+        ));
+        when(client.query(contains("scaph_host_energy_microjoules"))).thenReturn(vector(
+            series(1, "instance", "n1"),
+            series(1, "instance", "n1", "domain_name", "dram"),
+            series(1, "instance", "n2")
+        ));
+
+        KubernetesData db = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("db");
+
+        assertEquals(1e9, db.cpuNanocores(), 1);
+        assertEquals(Set.copyOf(List.of(
+            new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), ACTIVE_ONLY, 3.0),
+            PowerDraw.Part.of(PowerComponent.CPU, ACTIVE_ONLY, 2.0)
+        )), Set.copyOf(db.power().parts()));
+    }
+
+    /* Their CPU is unknown, so recorded as none, the power as Scaphandre reports it */
+    @Test
+    void source_recordsNoCpuForTheContainersOfNodesWithoutCapacity() throws WombatSourceException
+    {
+        PrometheusClient client = cluster();
+        when(client.query(contains("kube_node_status_capacity"))).thenReturn(vector());
+
+        KubernetesData worker = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+
+        assertEquals(0.0, worker.cpuNanocores());
+        assertEquals(3.0, worker.power().totalWatts(), 1e-9);
     }
 
     @Test

@@ -90,14 +90,15 @@ public record ScaphandreAsset(
     public enum PowerMode
     {
         /**
-         * The power Scaphandre attributes to the container: its node's power, idle included, times the container's share
-         * of the node's CPU capacity.
+         * The power Scaphandre attributes to the container: its node's power times the container's share of the node's CPU
+         * capacity, i.e. the node's power over the container's CPU time.
          */
         @JsonProperty("reported")
         REPORTED,
         /**
-         * Scaphandre's power plus a share of what it attributes to no container (the node's idle capacity, the kernel,
-         * the processes outside containers), in proportion to the container's CPU usage among the node's containers.
+         * Scaphandre's power plus a share of what it attributes to no container (the node's power while its CPU is idle,
+         * the kernel, the processes outside containers), in proportion to the container's CPU usage among the node's
+         * containers.
          */
         @JsonProperty("with_host_share")
         WITH_HOST_SHARE

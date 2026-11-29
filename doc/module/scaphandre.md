@@ -21,15 +21,15 @@ Scaphandre reads RAPL, which virtual machines expose only through its QEMU expor
 
 Scaphandre reads each node's power from RAPL: the platform when the node exposes the `psys` zone, otherwise its CPU packages plus their `dram` domains. That power includes what the node draws while idle.
 
-It gives each process the node's power times the process' share of the node's whole CPU capacity. So:
-- a container's power mixes active and idle power, in proportion to the CPU capacity its processes use;
+It gives each process the node's power times the process' share of the node's whole CPU capacity, i.e. the node's power over the process' CPU time. So:
+- a container's power is active power, in the sense [Kepler](kepler.md) gives it too: the node's power while it runs the container, which holds a share of the node's baseline draw, not only what the container adds to it;
 - the containers of a node add up to the node's power times its CPU utilisation, not to the node's power.
 
-Each container's power is recorded as one part, covering the platform (`psys`), or the CPU and the memory (packages and `dram`), or the CPU alone (packages without `dram`, as on many AMD CPUs).
+Each container's power is recorded as active power, covering the platform (`psys`), or the CPU and the memory (packages and `dram`), or the CPU alone (packages without `dram`, as on many AMD CPUs).
 
 `power-mode` selects the power recorded for each container:
 - `reported` (the default): the power Scaphandre attributes to its processes;
-- `with_host_share`: that plus a share of what Scaphandre attributes to no container (the node's idle capacity, the kernel, the processes outside containers), in proportion to the container's CPU usage among the node's containers. The containers of a node then add up to the node's power.
+- `with_host_share`: that plus, as idle power, a share of what Scaphandre attributes to no container, in proportion to the container's CPU usage among the node's containers. The containers of a node then add up to the node's power. That share is mostly the node's power while its CPU is idle, but it also holds the kernel and the processes outside containers (kubelet, container runtime), which Kepler's `with_idle_share` leaves unattributed.
 
 The CPU usage is Scaphandre's own, its share of the node's capacity times the node's logical CPUs, which kube-state-metrics tells: it matches how the power is shared. Scaphandre attributes power by CPU time, which ignores how different workloads use the CPU: treat the figures as estimates grounded in measurement, not as metered values.
 

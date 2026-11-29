@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 import static tech.illuin.wombat.module.service.prometheus.PrometheusVectors.label;
 import static tech.illuin.wombat.module.service.prometheus.PrometheusVectors.matchers;
@@ -37,9 +38,11 @@ import static tech.illuin.wombat.module.service.prometheus.PrometheusVectors.sam
  * Samples, per container, the CPU usage and electric power Scaphandre attributed to its processes over the window since
  * the last poll, named after the containers kube-state-metrics exports.
  * <p>
- * Scaphandre gives a process its host's power, idle included, times the process' share of the host's CPU capacity: each
- * container's power is one {@link PowerState#ALL} part, covering the platform when the host reads RAPL's psys, otherwise
- * the CPU and, when the host has a {@code dram} domain, the memory.
+ * Scaphandre gives a process its host's power times the process' share of the host's CPU capacity: the host's power over
+ * the process' CPU time, which is what {@link PowerState#ACTIVE_ONLY} holds. Each container's power is one such part,
+ * covering the platform when the host reads RAPL's psys, otherwise the CPU and, when the host has a {@code dram} domain,
+ * the memory. With {@link ScaphandreAsset.PowerMode#WITH_HOST_SHARE}, a {@link PowerState#IDLE_ONLY} part adds the
+ * container's share of the power Scaphandre attributes to no container.
  * <p>
  * Its metrics are gauges computed at each scrape, and processes come and go: a container's average is the sum of its
  * processes' samples over the number of its host's scrapes, so that a scrape without the container counts as zero.
@@ -135,13 +138,19 @@ public class ScaphandreSource implements WombatSource
         Map<String, Double> coresPerInstance = new HashMap<>();
         Map<String, Double> microwattsPerInstance = new HashMap<>();
         Map<ProcessKey, Double> cores = new HashMap<>();
+        Set<String> unsized = new TreeSet<>();
         for (ProcessKey key : keys)
         {
+            if (!capacities.containsKey(key.node()))
+                unsized.add(key.node());
             double used = cpuPercent.getOrDefault(key, 0.0) / PERCENT * capacities.getOrDefault(key.node(), 0.0);
             cores.put(key, used);
             coresPerInstance.merge(key.instance(), used, Double::sum);
             microwattsPerInstance.merge(key.instance(), microwatts.getOrDefault(key, 0.0), Double::sum);
         }
+        /* Their containers then get no CPU share, hence no service impact nor share of the host's power */
+        if (!unsized.isEmpty())
+            logger.warn("Node(s) {} of asset {} have no CPU capacity in kube-state-metrics, recording no CPU usage for their containers", unsized, asset.identity().id());
 
         Map<Container, Sample> samples = new LinkedHashMap<>();
         int unnamed = 0;
@@ -157,15 +166,7 @@ public class ScaphandreSource implements WombatSource
                 continue;
 
             double containerCores = cores.get(key);
-            double containerMicrowatts = microwatts.getOrDefault(key, 0.0);
-            double instanceCores = coresPerInstance.getOrDefault(key.instance(), 0.0);
-            if (hostMicrowatts.containsKey(key.instance()) && instanceCores > 0)
-            {
-                double unattributed = Math.max(0.0, hostMicrowatts.get(key.instance()) - microwattsPerInstance.getOrDefault(key.instance(), 0.0));
-                containerMicrowatts += unattributed * containerCores / instanceCores;
-            }
-            Set<PowerComponent> covers = coverage.getOrDefault(key.instance(), Set.of(PowerComponent.CPU));
-            samples.merge(container, new Sample(containerCores, microwatts.containsKey(key) ? containerMicrowatts : null, covers), Sample::plus);
+            samples.merge(container, new Sample(containerCores, power(key, containerCores, microwatts, coverage, hostMicrowatts, coresPerInstance, microwattsPerInstance)), Sample::plus);
         }
         if (unnamed > 0)
             logger.debug("{} container(s) seen by Scaphandre for asset {} match no container of kube-state-metrics, leaving them out", unnamed, asset.identity().id());
@@ -178,13 +179,38 @@ public class ScaphandreSource implements WombatSource
             container.pod(),
             sample.cores() * NANOCORES_PER_CORE,
             0.0,
-            sample.microwatts() == null
-                ? PowerDraw.NONE
-                : PowerDraw.of(new PowerDraw.Part(sample.covers(), PowerState.ALL, sample.microwatts() / MICROWATTS_PER_WATT))
+            sample.power()
         )));
 
         logger.trace("Recording metrics for {} containers of asset {}", metricData.size(), asset.identity().id());
         return metricData;
+    }
+
+    /**
+     * @return the power Scaphandre gave the process key, plus its share of the host's unattributed power when
+     *         {@code hostMicrowatts} holds its host; none when Scaphandre gave it no power, e.g. before its host's second
+     *         scrape
+     */
+    private static PowerDraw power(
+        ProcessKey key,
+        double cores,
+        Map<ProcessKey, Double> microwatts,
+        Map<String, Set<PowerComponent>> coverage,
+        Map<String, Double> hostMicrowatts,
+        Map<String, Double> coresPerInstance,
+        Map<String, Double> microwattsPerInstance
+    ) {
+        if (!microwatts.containsKey(key))
+            return PowerDraw.NONE;
+
+        Set<PowerComponent> covers = coverage.getOrDefault(key.instance(), Set.of(PowerComponent.CPU));
+        PowerDraw power = PowerDraw.of(new PowerDraw.Part(covers, PowerState.ACTIVE_ONLY, microwatts.get(key) / MICROWATTS_PER_WATT));
+        double instanceCores = coresPerInstance.getOrDefault(key.instance(), 0.0);
+        if (!hostMicrowatts.containsKey(key.instance()) || instanceCores <= 0)
+            return power;
+
+        double unattributed = Math.max(0.0, hostMicrowatts.get(key.instance()) - microwattsPerInstance.getOrDefault(key.instance(), 0.0));
+        return power.plus(PowerDraw.of(new PowerDraw.Part(covers, PowerState.IDLE_ONLY, unattributed * cores / instanceCores / MICROWATTS_PER_WATT)));
     }
 
     private static Duration window(Instant heartbeat, Instant lastActivation, Period period)
@@ -250,15 +276,12 @@ public class ScaphandreSource implements WombatSource
 
     private record Container(String namespace, String pod, String name) {}
 
-    /**
-     * @param microwatts null when Scaphandre gave no power for the container, e.g. before its host's second scrape
-     */
-    private record Sample(double cores, Double microwatts, Set<PowerComponent> covers)
+    /* A container seen under several process keys, e.g. a StatefulSet pod moved to another node: each keeps its reading */
+    private record Sample(double cores, PowerDraw power)
     {
         Sample plus(Sample other)
         {
-            Double sum = this.microwatts == null ? other.microwatts : other.microwatts == null ? this.microwatts : this.microwatts + other.microwatts;
-            return new Sample(this.cores + other.cores, sum, this.covers);
+            return new Sample(this.cores + other.cores, this.power.plus(other.power));
         }
     }
 }
