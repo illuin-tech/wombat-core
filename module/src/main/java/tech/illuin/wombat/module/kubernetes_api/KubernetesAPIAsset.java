@@ -89,89 +89,32 @@ public record KubernetesAPIAsset(
     }
 
     /**
-     * Reads an asset, also when written before {@code auth}: its kubeconfig key and context were then properties of the
-     * asset itself, and become a kubeconfig auth, the only form written. A builder rather than a creator, so that its
-     * properties keep implicit names, which the YAML naming strategy turns into kebab-case. They are not described by
-     * the asset's schema, made of its record components.
+     * Reads an asset, also when written before {@code auth}, when its kubeconfig key and context were properties of the
+     * asset itself: they become a kubeconfig auth, the only form written. Fields keep implicit names, which the YAML
+     * naming strategy turns into kebab-case, where a creator's would be explicit; the schema only describes the record.
      */
-    @JsonPOJOBuilder(withPrefix = "")
+    @JsonPOJOBuilder
     // Assets persisted with a kubeconfig path still load, but the path is never read: they need a kubeconfig auth
     @JsonIgnoreProperties({"configPath", "config-path"})
     static final class Reader
     {
-        private AssetIdentity identity;
-        private KubernetesAPIAuth auth;
-        private SecretKey kubeconfigKey;
-        private String context;
-        private Set<String> namespaces;
-        private Duration readTimeout;
-        private Period period;
-        private KubernetesAPIServerProfile profile;
+        @JsonUnwrapped public AssetIdentity identity;
+        public KubernetesAPIAuth auth;
+        // Legacy kubeconfig auth; the kebab-case aliases read assets persisted before 0.15, when properties were named that way
+        @JsonAlias("kubeconfig-key") public SecretKey kubeconfigKey;
+        public String context;
+        public Set<String> namespaces;
+        @JsonAlias("read-timeout") public Duration readTimeout;
+        public Period period;
+        public KubernetesAPIServerProfile profile;
 
-        @JsonUnwrapped
-        public Reader identity(AssetIdentity identity)
+        KubernetesAPIAsset build()
         {
-            this.identity = identity;
-            return this;
-        }
-
-        public Reader auth(KubernetesAPIAuth auth)
-        {
-            this.auth = auth;
-            return this;
-        }
-
-        /** Legacy: a kubeconfig auth's key. The kebab-case alias reads assets persisted before 0.15, as for {@link #readTimeout}. */
-        @JsonAlias("kubeconfig-key")
-        public Reader kubeconfigKey(SecretKey kubeconfigKey)
-        {
-            this.kubeconfigKey = kubeconfigKey;
-            return this;
-        }
-
-        /** Legacy: a kubeconfig auth's context. */
-        public Reader context(String context)
-        {
-            this.context = context;
-            return this;
-        }
-
-        public Reader namespaces(Set<String> namespaces)
-        {
-            this.namespaces = namespaces;
-            return this;
-        }
-
-        // The kebab-case alias reads assets persisted before 0.15, when properties were named that way
-        @JsonAlias("read-timeout")
-        public Reader readTimeout(Duration readTimeout)
-        {
-            this.readTimeout = readTimeout;
-            return this;
-        }
-
-        public Reader period(Period period)
-        {
-            this.period = period;
-            return this;
-        }
-
-        public Reader profile(KubernetesAPIServerProfile profile)
-        {
-            this.profile = profile;
-            return this;
-        }
-
-        public KubernetesAPIAsset build()
-        {
-            boolean legacy = this.kubeconfigKey != null || this.context != null;
-            if (this.auth != null && legacy)
+            if (this.auth != null && (this.kubeconfigKey != null || this.context != null))
                 throw new IllegalArgumentException("Asset " + (this.identity != null ? this.identity.id() : null) + " sets both auth and kubeconfig-key or context: move them into auth");
 
-            KubernetesAPIAuth resolved = this.auth == null && this.kubeconfigKey != null
-                ? new KubernetesAPIKubeconfigAuth(this.kubeconfigKey, Optional.ofNullable(this.context))
-                : this.auth;
-            return new KubernetesAPIAsset(this.identity, resolved, this.namespaces, Optional.ofNullable(this.readTimeout), this.period, this.profile);
+            KubernetesAPIAuth auth = this.auth == null && this.kubeconfigKey != null ? new KubernetesAPIKubeconfigAuth(this.kubeconfigKey, Optional.ofNullable(this.context)) : this.auth;
+            return new KubernetesAPIAsset(this.identity, auth, this.namespaces, Optional.ofNullable(this.readTimeout), this.period, this.profile);
         }
     }
 }
