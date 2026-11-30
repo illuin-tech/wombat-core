@@ -12,6 +12,7 @@ import tech.illuin.wombat.module.llm_metrics.LLMMetricsModule;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
+import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 
 import java.util.List;
 
@@ -33,6 +34,7 @@ public final class CoreModules
             new KubernetesAPIModule(),
             new KubernetesStaticModule(),
             new KeplerModule(),
+            new ScaphandreModule(),
             new LLMAnthropicModule(),
             new LLMVertexAIModule(),
             new LLMPrometheusModule(),

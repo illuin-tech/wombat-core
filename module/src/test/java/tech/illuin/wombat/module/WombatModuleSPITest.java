@@ -11,6 +11,7 @@ import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.module.llm_metrics.LLMMetricsModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
+import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 
@@ -32,7 +33,7 @@ public class WombatModuleSPITest
         List<WombatModule> modules = new ArrayList<>();
         loader.forEach(modules::add);
 
-        assertEquals(11, modules.size());
+        assertEquals(12, modules.size());
         Set<Class<? extends WombatModule>> moduleClasses = modules.stream()
             .map(WombatModule::getClass)
             .collect(Collectors.toSet());
@@ -69,6 +70,7 @@ public class WombatModuleSPITest
         assertEquals("tech.illuin.wombat-module.llm-anthropic", LLMAnthropicModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.kubernetes-static", KubernetesStaticModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.kepler", KeplerModule.TYPE.name());
+        assertEquals("tech.illuin.wombat-module.scaphandre", ScaphandreModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.llm-vertexai", LLMVertexAIModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.llm-prometheus", LLMPrometheusModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.llm-static", LLMStaticModule.TYPE.name());
