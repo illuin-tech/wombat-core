@@ -16,11 +16,11 @@ import java.time.Duration;
  */
 public final class ConformanceSidecars
 {
-    /* The images the app ships (compose/, wombat-k8s), pinned by digest: boaviztapi 2.4.1 and ecologits-api 0.0.2 */
-    private static final String BOAVIZTA_IMAGE = "ghcr.io/boavizta/boaviztapi@sha256:bc9b2756bc7fdea3d632d03931fd0a955dd2bbbe90003e0ca61891a7f2a3e4e8";
-    private static final String ECOLOGITS_IMAGE = "ghcr.io/mlco2/ecologits-api@sha256:a6475ffdce34c69a590cd5cc5576a74a3f846c594edd1672c1dfb962bd4f57e3";
+    /* The images the app ships (compose/, wombat-k8s), pinned by digest: boaviztapi 2.6.0 and ecologits-api 0.0.3 */
+    private static final String BOAVIZTA_IMAGE = "ghcr.io/boavizta/boaviztapi@sha256:9e1fcaf1fa4b965c17fda75813e1471d40327a555c0bfe1a29735f37192b0250";
+    private static final String ECOLOGITS_IMAGE = "ghcr.io/mlco2/ecologits-api@sha256:7293f5fa47c859e9349bd8b8665504556c788b8539a98d42e7c7ed82eb0f9c5e";
     private static final int BOAVIZTA_PORT = 5000;
-    private static final int ECOLOGITS_PORT = 80;
+    private static final int ECOLOGITS_PORT = 8000;
     private static final GenericContainer<?> boavizta = container(BOAVIZTA_IMAGE, BOAVIZTA_PORT, "/v1/utils/version");
     private static final GenericContainer<?> ecologits = container(ECOLOGITS_IMAGE, ECOLOGITS_PORT, "/v1beta/providers");
 
