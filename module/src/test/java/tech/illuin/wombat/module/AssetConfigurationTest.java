@@ -192,7 +192,7 @@ class AssetConfigurationTest
             """, Asset.class));
 
         assertEquals("env", kubernetes.identity().environmentId());
-        assertNull(kubernetes.kubeconfigKey());
+        assertNull(kubernetes.auth());
         assertEquals(Duration.ofSeconds(10), kubernetes.readTimeout().orElseThrow());
         assertEquals("m5.large", assertInstanceOf(KubernetesAPICloudProfile.class, kubernetes.profile()).instanceType());
 

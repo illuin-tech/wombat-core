@@ -1,7 +1,18 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.jsontype.NamedType;
+import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
+import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.BareServerProfile;
@@ -14,16 +25,24 @@ import tech.illuin.wombat.module.kubernetes_api.profile.ResourceAmount;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class KubernetesAPIAssetTest
 {
+    private static final ObjectMapper JSON = JsonMapper.builder().findAndAddModules()
+        .registerSubtypes(new NamedType(KubernetesAPIAsset.class, KubernetesAPIModule.TYPE.name())).build();
+    private static final ObjectMapper YAML = YAMLMapper.builder().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE)
+        .registerSubtypes(new NamedType(KubernetesAPIAsset.class, KubernetesAPIModule.TYPE.name())).build();
+
     @Test
     void anAssetDeclaresTheKubeconfigItNeeds()
     {
@@ -31,13 +50,72 @@ public class KubernetesAPIAssetTest
     }
 
     @Test
-    void anAssetWithoutAKubeconfigIsRejected()
+    void anAssetWithoutAuthIsRejected()
     {
         // Assets persisted with a kubeconfig path load without a key: surfacing it at startup beats a failing source.
         KubernetesAPIAsset asset = asset(null);
         IllegalStateException e = assertThrows(IllegalStateException.class, asset::requiredSecretKeys);
 
-        assertTrue(e.getMessage().contains("kubeconfig-key"), e.getMessage());
+        assertTrue(e.getMessage().contains("auth"), e.getMessage());
+    }
+
+    @Test
+    void aServiceAccountAssetNeedsNoSecret()
+    {
+        assertEquals(Set.of(), serviceAccount().requiredSecretKeys());
+    }
+
+    /* The app validates what its API receives: an asset without auth, or a kubeconfig auth without key, cannot be polled. */
+    @Test
+    void anAssetWithoutAuthIsInvalid()
+    {
+        try (ValidatorFactory factory = Validation.byDefaultProvider().configure().messageInterpolator(new ParameterMessageInterpolator()).buildValidatorFactory())
+        {
+            Validator validator = factory.getValidator();
+
+            assertEquals(1, validator.validate(asset(null)).size());
+            assertEquals(1, validator.validate(withAuth(new KubernetesAPIKubeconfigAuth(null))).size());
+            assertEquals(Set.of(), validator.validate(asset("KUBECONFIG_PROD")));
+            assertEquals(Set.of(), validator.validate(serviceAccount()));
+        }
+    }
+
+    @Test
+    void anInferredProfileKeepsTheAuth()
+    {
+        KubernetesAPIAsset inferred = serviceAccount()
+            .withProfile(new InferredCloudServerProfile(ServerProvider.aws, "m5.xlarge", Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
+
+        assertEquals(new KubernetesAPIServiceAccountAuth(), inferred.auth());
+    }
+
+    @Test
+    void theAuthIsRead() throws IOException
+    {
+        assertEquals(new KubernetesAPIKubeconfigAuth(SecretKey.of("KUBECONFIG_PROD"), Optional.of("prod")), read(JSON, """
+            {"id": "k", "environmentId": "env", "type": "%s", "auth": {"type": "kubeconfig", "key": "KUBECONFIG_PROD", "context": "prod"}}""".formatted(KubernetesAPIModule.TYPE.name())).auth()
+        );
+        assertEquals(new KubernetesAPIServiceAccountAuth(), read(YAML, """
+            id: k
+            environment-id: env
+            type: %s
+            auth:
+              type: service-account
+            """.formatted(KubernetesAPIModule.TYPE.name())).auth()
+        );
+    }
+
+    @Test
+    void theAuthIsWritten()
+    {
+        JsonNode json = JSON.valueToTree(asset("KUBECONFIG_PROD"));
+        JsonNode yaml = YAML.valueToTree(asset("KUBECONFIG_PROD"));
+
+        assertEquals("kubeconfig", json.at("/auth/type").asText());
+        assertEquals("KUBECONFIG_PROD", json.at("/auth/key").asText());
+        assertFalse(json.has("kubeconfigKey") || json.has("context"), json.toString());
+        assertTrue(json.has("readTimeout") && yaml.has("read-timeout"), json + " " + yaml);
+        assertFalse(yaml.has("kubeconfig-key") || yaml.has("context") || yaml.has("readTimeout"), yaml.toString());
     }
 
     @Test
@@ -60,7 +138,7 @@ public class KubernetesAPIAssetTest
 
         assertEquals(new KubernetesAPICloudProfile(ServerProvider.aws, "m5.xlarge", Country.WORLD, Lifetime.ofYears(5)), inferred.profile());
         assertEquals(asset.identity(), inferred.identity());
-        assertEquals(asset.kubeconfigKey(), inferred.kubeconfigKey());
+        assertEquals(asset.auth(), inferred.auth());
     }
 
     @Test
@@ -78,6 +156,21 @@ public class KubernetesAPIAssetTest
     void otherProfilesAreRejected()
     {
         assertThrows(IllegalArgumentException.class, () -> asset("KUBECONFIG_PROD").withProfile(new AssetProfile() {}));
+    }
+
+    private static KubernetesAPIAsset read(ObjectMapper mapper, String asset) throws IOException
+    {
+        return assertInstanceOf(KubernetesAPIAsset.class, mapper.readValue(asset, Asset.class));
+    }
+
+    private static KubernetesAPIAsset serviceAccount()
+    {
+        return withAuth(new KubernetesAPIServiceAccountAuth());
+    }
+
+    private static KubernetesAPIAsset withAuth(KubernetesAPIAuth auth)
+    {
+        return new KubernetesAPIAsset(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), auth, null, Optional.empty(), Period.ZERO, null);
     }
 
     private static KubernetesAPIAsset asset(String kubeconfigKey)

@@ -23,14 +23,12 @@ import java.util.Optional;
 import java.util.Set;
 
 @JsonClassDescription("Kubernetes cluster whose container CPU usage is polled from its API")
-// Assets persisted with a kubeconfig path still load, but the path is never read: they need a kubeconfigKey
+// Assets persisted with a kubeconfig path still load, but the path is never read: they need an auth
 @JsonIgnoreProperties({"configPath", "config-path"})
 public record KubernetesAPIAsset(
     @JsonUnwrapped AssetIdentity identity,
-    @NotNull @JsonPropertyDescription("Secret holding the kubeconfig contents") SecretKey kubeconfigKey,
+    @NotNull @Valid @JsonPropertyDescription("How the cluster's API is reached: a kubeconfig held by a secret, or the ServiceAccount of Wombat's pod") KubernetesAPIAuth auth,
     @JsonPropertyDescription("Namespaces to poll, all namespaces when empty or omitted") Set<String> namespaces,
-    @JsonPropertyDescription("Kubeconfig context to target, the active one when omitted") Optional<String> context,
-    // The kebab-case @JsonAlias read assets persisted before 0.15, when properties were named that way
     @JsonPropertyDescription("Read timeout of the Kubernetes API requests (ISO-8601), the client's default when omitted") @JsonAlias("read-timeout") Optional<Duration> readTimeout,
     @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period,
     @NotNull @Valid @JsonPropertyDescription("Server hardware profile, inferred from the cluster when omitted") KubernetesAPIServerProfile profile
@@ -39,7 +37,21 @@ public record KubernetesAPIAsset(
     public KubernetesAPIAsset
     {
         namespaces = namespaces != null ? Set.copyOf(namespaces) : Set.of();
+        readTimeout = readTimeout != null ? readTimeout : Optional.empty();
         profile = profile != null ? profile : KubernetesAPIInferredProfile.DEFAULT;
+    }
+
+    /** An asset polled through a kubeconfig. */
+    public KubernetesAPIAsset(
+        AssetIdentity identity,
+        SecretKey kubeconfigKey,
+        Set<String> namespaces,
+        Optional<String> context,
+        Optional<Duration> readTimeout,
+        Period period,
+        KubernetesAPIServerProfile profile
+    ) {
+        this(identity, kubeconfigKey != null ? new KubernetesAPIKubeconfigAuth(kubeconfigKey, context) : null, namespaces, readTimeout, period, profile);
     }
 
     @Override
@@ -61,15 +73,17 @@ public record KubernetesAPIAsset(
             case BareServerProfile bare -> new KubernetesAPIBareServerProfile(bare.location(), bare.lifespan(), bare.cpu(), bare.ram(), bare.ssd(), bare.hdd(), bare.gpu());
             default -> throw new IllegalArgumentException("Asset-type " + this.type().name() + " cannot have a " + profile.getClass().getSimpleName() + " profile");
         };
-        return new KubernetesAPIAsset(this.identity, this.kubeconfigKey, this.namespaces, this.context, this.readTimeout, this.period, serverProfile);
+        return new KubernetesAPIAsset(this.identity, this.auth, this.namespaces, this.readTimeout, this.period, serverProfile);
     }
 
     @Override
     public Set<String> requiredSecretKeys()
     {
-        if (this.kubeconfigKey == null)
-            throw new IllegalStateException("Asset " + this.identity.id() + " declares no kubeconfig-key");
-
-        return Set.of(this.kubeconfigKey.value());
+        return switch (this.auth)
+        {
+            case KubernetesAPIKubeconfigAuth kubeconfig -> Set.of(kubeconfig.key().value());
+            case KubernetesAPIServiceAccountAuth serviceAccount -> Set.of();
+            case null -> throw new IllegalStateException("Asset " + this.identity.id() + " declares no auth");
+        };
     }
 }
