@@ -8,6 +8,7 @@ import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -85,11 +86,11 @@ public class KubernetesClientConfigTest
     }
 
     @Test
-    void inCluster_targetsTheClusterOfThePod(@TempDir Path serviceAccount) throws IOException
+    void serviceAccount_targetsTheClusterOfThePod(@TempDir Path serviceAccount) throws IOException
     {
         mountServiceAccount(serviceAccount, "first-token");
 
-        try (KubernetesClient client = KubernetesClientConfig.createInCluster(inCluster(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1", "KUBERNETES_SERVICE_PORT", "6443"), serviceAccount))
+        try (KubernetesClient client = KubernetesClientConfig.createWithServiceAccount(serviceAccount(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1", "KUBERNETES_SERVICE_PORT", "6443"), serviceAccount))
         {
             assertEquals("https://10.0.0.1:6443/", client.getMasterUrl().toString());
             assertEquals(serviceAccount.resolve("ca.crt").toString(), client.getConfiguration().getCaCertFile());
@@ -97,11 +98,11 @@ public class KubernetesClientConfigTest
     }
 
     @Test
-    void inCluster_bracketsAnIpv6Host(@TempDir Path serviceAccount) throws IOException
+    void serviceAccount_bracketsAnIpv6Host(@TempDir Path serviceAccount) throws IOException
     {
         mountServiceAccount(serviceAccount, "token");
 
-        try (KubernetesClient client = KubernetesClientConfig.createInCluster(inCluster(), Map.of("KUBERNETES_SERVICE_HOST", "fd00::1"), serviceAccount))
+        try (KubernetesClient client = KubernetesClientConfig.createWithServiceAccount(serviceAccount(), Map.of("KUBERNETES_SERVICE_HOST", "fd00::1"), serviceAccount))
         {
             assertEquals("https://[fd00::1]:443/", client.getMasterUrl().toString());
         }
@@ -109,11 +110,11 @@ public class KubernetesClientConfigTest
 
     /* The kubelet rotates the projected token: each request must send the current one. */
     @Test
-    void inCluster_readsTheTokenAgainOnEveryRequest(@TempDir Path serviceAccount) throws IOException
+    void serviceAccount_readsTheTokenAgainOnEveryRequest(@TempDir Path serviceAccount) throws IOException
     {
         mountServiceAccount(serviceAccount, "first-token\n");
 
-        try (KubernetesClient client = KubernetesClientConfig.createInCluster(inCluster(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1"), serviceAccount))
+        try (KubernetesClient client = KubernetesClientConfig.createWithServiceAccount(serviceAccount(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1"), serviceAccount))
         {
             assertEquals("first-token", client.getConfiguration().getOauthTokenProvider().getToken());
 
@@ -124,18 +125,18 @@ public class KubernetesClientConfigTest
     }
 
     @Test
-    void inCluster_failsOutsideAPod(@TempDir Path serviceAccount) throws IOException
+    void serviceAccount_failsOutsideAPod(@TempDir Path serviceAccount) throws IOException
     {
         IllegalStateException noHost = assertThrows(IllegalStateException.class,
-            () -> KubernetesClientConfig.createInCluster(inCluster(), Map.of(), serviceAccount));
-        assertTrue(noHost.getMessage().contains("in-cluster"), noHost.getMessage());
+            () -> KubernetesClientConfig.createWithServiceAccount(serviceAccount(), Map.of(), serviceAccount));
+        assertTrue(noHost.getMessage().contains("ServiceAccount"), noHost.getMessage());
 
         assertThrows(IllegalStateException.class,
-            () -> KubernetesClientConfig.createInCluster(inCluster(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1"), serviceAccount));
+            () -> KubernetesClientConfig.createWithServiceAccount(serviceAccount(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1"), serviceAccount));
 
         Files.writeString(serviceAccount.resolve("token"), "token");
         assertThrows(IllegalStateException.class,
-            () -> KubernetesClientConfig.createInCluster(inCluster(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1"), serviceAccount));
+            () -> KubernetesClientConfig.createWithServiceAccount(serviceAccount(), Map.of("KUBERNETES_SERVICE_HOST", "10.0.0.1"), serviceAccount));
     }
 
     private static void mountServiceAccount(Path directory, String token) throws IOException
@@ -144,11 +145,11 @@ public class KubernetesClientConfigTest
         Files.writeString(directory.resolve("ca.crt"), "not read until a request is made");
     }
 
-    private static KubernetesAPIAsset inCluster()
+    private static KubernetesAPIAsset serviceAccount()
     {
         return new KubernetesAPIAsset(
             AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            null, true, null, Optional.empty(), Optional.empty(), Period.ZERO, null
+            new KubernetesAPIServiceAccountAuth(), null, Optional.empty(), Period.ZERO, null
         );
     }
 

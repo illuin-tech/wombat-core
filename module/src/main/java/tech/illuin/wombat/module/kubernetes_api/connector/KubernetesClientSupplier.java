@@ -9,12 +9,12 @@ import java.util.function.Supplier;
 
 /**
  * Hands out a client built from the kubeconfig its secret currently holds: a rotated kubeconfig gets a new client, and
- * the one it replaces is closed. An in-cluster client is built once, its token being read on every request.
+ * the one it replaces is closed. A client authenticated by its pod's ServiceAccount is built once, its token being read on every request.
  */
 public final class KubernetesClientSupplier implements Supplier<KubernetesClient>, AutoCloseable
 {
     private final KubernetesAPIAsset properties;
-    /* null for an in-cluster client */
+    /* null for a ServiceAccount client */
     private final Secret kubeconfig;
     private String builtFrom;
     private KubernetesClient client;
@@ -27,7 +27,7 @@ public final class KubernetesClientSupplier implements Supplier<KubernetesClient
         this.get();
     }
 
-    /** Hands out {@code client}, an in-cluster one, which never needs rebuilding. */
+    /** Hands out {@code client}, authenticated by its pod's ServiceAccount, which never needs rebuilding. */
     public KubernetesClientSupplier(KubernetesClient client)
     {
         this.properties = null;

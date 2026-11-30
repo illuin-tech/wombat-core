@@ -111,7 +111,7 @@ class KubernetesClientSupplierTest
     }
 
     @Test
-    void handsOutAnInClusterClientAsIs()
+    void handsOutAServiceAccountClientAsIs()
     {
         KubernetesClient client = KubernetesClientConfig.create(asset(Optional.empty()), kubeconfig("first"));
         KubernetesClientSupplier clients = new KubernetesClientSupplier(client);

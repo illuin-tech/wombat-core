@@ -9,6 +9,8 @@ import io.fabric8.kubernetes.client.utils.Serialization;
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIKubeconfigAuth;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 
 public class KubernetesClientConfig
 {
@@ -24,9 +27,12 @@ public class KubernetesClientConfig
 
     public static KubernetesClientSupplier create(KubernetesAPIAsset properties, SecretResolver secrets)
     {
-        if (properties.inCluster())
-            return new KubernetesClientSupplier(createInCluster(properties, System.getenv(), SERVICE_ACCOUNT));
-        return new KubernetesClientSupplier(properties, secrets.requireAsync(properties.kubeconfigKey().value()));
+        return switch (properties.auth())
+        {
+            case KubernetesAPIKubeconfigAuth kubeconfig -> new KubernetesClientSupplier(properties, secrets.requireAsync(kubeconfig.key().value()));
+            case KubernetesAPIServiceAccountAuth serviceAccount -> new KubernetesClientSupplier(createWithServiceAccount(properties, System.getenv(), SERVICE_ACCOUNT));
+            case null -> throw new IllegalStateException("Asset " + properties.identity().id() + " declares no auth");
+        };
     }
 
     /**
@@ -38,7 +44,7 @@ public class KubernetesClientConfig
      *
      * @throws IllegalStateException when this process does not run in a Kubernetes pod with a mounted ServiceAccount token
      */
-    static KubernetesClient createInCluster(KubernetesAPIAsset properties, Map<String, String> environment, Path serviceAccount)
+    static KubernetesClient createWithServiceAccount(KubernetesAPIAsset properties, Map<String, String> environment, Path serviceAccount)
     {
         String host = environment.get("KUBERNETES_SERVICE_HOST");
         String port = environment.getOrDefault("KUBERNETES_SERVICE_PORT", "443");
@@ -47,7 +53,7 @@ public class KubernetesClientConfig
         if (host == null || host.isBlank() || !Files.isReadable(token) || !Files.isReadable(ca))
         {
             throw new IllegalStateException(
-                "Asset " + properties.identity().id() + " is in-cluster, but Wombat does not run in a Kubernetes pod with a ServiceAccount token mounted at " + serviceAccount
+                "Asset " + properties.identity().id() + " uses its pod's ServiceAccount, but Wombat does not run in a Kubernetes pod with a ServiceAccount token mounted at " + serviceAccount
             );
         }
 
@@ -91,7 +97,7 @@ public class KubernetesClientConfig
             throw new IllegalArgumentException("The kubeconfig of asset " + properties.identity().id() + " is blank");
 
         try {
-            return Config.fromKubeconfig(properties.context()
+            return Config.fromKubeconfig(context(properties)
                 .map(context -> selectContext(kubeconfig, context, properties))
                 .orElse(kubeconfig)
             );
@@ -99,6 +105,11 @@ public class KubernetesClientConfig
         catch (KubernetesClientException | YamlEngineException e) {
             throw new IllegalArgumentException("Cannot read the kubeconfig of asset " + properties.identity().id() + ": " + e.getMessage(), e);
         }
+    }
+
+    private static Optional<String> context(KubernetesAPIAsset properties)
+    {
+        return properties.auth() instanceof KubernetesAPIKubeconfigAuth kubeconfig ? kubeconfig.context() : Optional.empty();
     }
 
     /**

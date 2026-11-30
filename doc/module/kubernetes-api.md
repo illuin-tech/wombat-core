@@ -22,18 +22,22 @@ The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` (
 
 For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProvider` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 
-The secret referenced by `kubeconfig-key` must resolve to the full YAML content of a kubeconfig. It is parsed in memory, with no file behind it: certificates and keys must be inlined (`certificate-authority-data`, `client-certificate-data`, `client-key-data`), since relative file references have nothing to resolve against. The secret is read again on every poll and every profile inference: a rotated kubeconfig is used from the next one on, and one that cannot be used fails them until it is fixed.
+`auth` selects how the cluster's API is reached: `kubeconfig`, a kubeconfig held by a secret, or `service-account`, the ServiceAccount of Wombat's own pod ([below](#service-account)). Assets written before `auth`, with `kubeconfig-key` and `context` at their root, are still read, as a `kubeconfig` auth.
+
+The secret referenced by `auth.key` must resolve to the full YAML content of a kubeconfig. It is parsed in memory, with no file behind it: certificates and keys must be inlined (`certificate-authority-data`, `client-certificate-data`, `client-key-data`), since relative file references have nothing to resolve against. The secret is read again on every poll and every profile inference: a rotated kubeconfig is used from the next one on, and one that cannot be used fails them until it is fixed.
 
 With an empty `namespaces` whitelist, pod metrics are listed cluster-wide: the kubeconfig needs cluster-scoped read access to `pods.metrics.k8s.io`, and the namespace of its context is not used. For a kubeconfig restricted to some namespaces, list them in `namespaces`. A whitelisted namespace whose metrics cannot be listed, e.g. one the kubeconfig cannot read, is skipped with a warning while the others are still polled.
 
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment (e.g. `production`, `staging`).
-kubeconfig-key: "secrets.kubernetes.prod" # required unless in-cluster - Secret holding the kubeconfig contents, resolved by the configured secret resolver.
+auth: # required - How the cluster's API is reached.
+  type: "kubeconfig" # required - Auth type: `kubeconfig`, or `service-account` (see Service account).
+  key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents, resolved by the configured secret resolver.
+  context: "prod-cluster-ctx" # optional (default: active context) - Kubeconfig context name to target.
 namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
   - "payments-api"
   - "payments-worker"
-context: "prod-cluster-ctx" # optional (default: active context) - Kubeconfig context name to target. Not allowed with in-cluster.
 read-timeout: "PT10S" # optional (default: client default) - HTTP read timeout for Kubernetes API requests.
 period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `30s`, `1m`, `5m`, `1h`).
 profile: # optional (default: inferred from the cluster) - Server hardware profile configuration, a cloud instance type, a bare server specification or an inferred one (see Profile Types).
@@ -44,14 +48,15 @@ profile: # optional (default: inferred from the cluster) - Server hardware profi
   lifespan: "5y" # required - Expected operational lifespan of server hardware (e.g. `5y`, `60m`, `1825d`).
 ```
 
-### In-cluster
+### Service account
 
-When Wombat runs in the cluster it polls, e.g. a [worker](https://github.com/illuin-tech/wombat/blob/master/doc/distributed.md) next to the workloads, `in-cluster: true` replaces the kubeconfig: the asset is polled with the ServiceAccount of Wombat's pod, so no kubeconfig secret is needed, and nothing has to be rotated (the token Kubernetes mounts is read again on every request).
+When Wombat runs in the cluster it polls, e.g. a [worker](https://github.com/illuin-tech/wombat/blob/master/doc/distributed.md) next to the workloads, a `service-account` auth replaces the kubeconfig: the asset is polled with the ServiceAccount of Wombat's pod, so no kubeconfig secret is needed, and nothing has to be rotated (the token Kubernetes mounts is read again on every request).
 
 ```yaml
 id: "k8s-local-cluster" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-in-cluster: true # optional (default: false) - Polls the cluster Wombat runs in, with its pod's ServiceAccount, instead of a kubeconfig. Excludes kubeconfig-key and context.
+auth: # required - How the cluster's API is reached.
+  type: "service-account" # required - Polls the cluster Wombat runs in, with its pod's ServiceAccount: no other property.
 namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
   - "payments-api"
 profile: # optional (default: inferred from the cluster) - Server hardware profile configuration.
@@ -63,7 +68,7 @@ profile: # optional (default: inferred from the cluster) - Server hardware profi
 
 - The API server, token and CA come from what Kubernetes sets in every pod (`KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT`, `/var/run/secrets/kubernetes.io/serviceaccount`); a kubeconfig or `KUBERNETES_*` client settings in Wombat's environment are ignored. Outside a pod, or with `automountServiceAccountToken: false`, the asset's source fails to start.
 - The pod's ServiceAccount needs the access a kubeconfig would: `list` on `pods.metrics.k8s.io`, through a ClusterRole for an empty `namespaces` whitelist, or a Role in each listed namespace. Inferring the profile needs the access listed in [Inferred](#inferred).
-- All the in-cluster assets of an instance poll the same cluster, each with its own `namespaces` whitelist, e.g. one asset per namespace.
+- All the `service-account` assets of an instance poll the same cluster, each with its own `namespaces` whitelist, e.g. one asset per namespace.
 
 ## Profile Types
 
@@ -80,7 +85,9 @@ The nodes are bare servers, specified component by component: on-premises machin
 ```yaml
 id: "k8s-onprem-cluster" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-kubeconfig-key: "secrets.kubernetes.onprem" # required - Secret holding the kubeconfig contents.
+auth: # required - How the cluster's API is reached.
+  type: "kubeconfig" # required - Auth type.
+  key: "secrets.kubernetes.onprem" # required - Secret holding the kubeconfig contents.
 profile: # required - Server hardware profile configuration.
   type: "server" # required - Selects the bare server specification.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
@@ -108,12 +115,14 @@ A node's vCPU count, against which the measured CPU usage is set, is `units` × 
 
 ### `inferred`
 
-The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's ServiceAccount, [in-cluster](#in-cluster)), each time the asset is evaluated (the result is kept for an hour). Only the hardware is inferred: `location` and `lifespan` can still be set, and win over the defaults.
+The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)), each time the asset is evaluated (the result is kept for an hour). Only the hardware is inferred: `location` and `lifespan` can still be set, and win over the defaults.
 
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-kubeconfig-key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents.
+auth: # required - How the cluster's API is reached.
+  type: "kubeconfig" # required - Auth type.
+  key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents.
 profile: # optional - Omitting it entirely is the same as `type: inferred` with no other property.
   type: "inferred" # required - Selects the inferred profile.
   location: "FRA" # optional (default: `XXX`, the world average) - ISO 3166-1 alpha-3 (or alpha-2) country code.
@@ -168,7 +177,9 @@ A minimal configuration monitoring a single local or standard Kubernetes cluster
 ```yaml
 id: "k8s-prod-cluster-01"
 environment-id: "production"
-kubeconfig-key: "secrets.kubernetes.prod"
+auth:
+  type: "kubeconfig"
+  key: "secrets.kubernetes.prod"
 period: "5m"
 profile:
   provider: "aws"
@@ -182,7 +193,9 @@ Without a `profile`, the nodes' hardware is [inferred from the cluster](#inferre
 ```yaml
 id: "k8s-prod-cluster-01"
 environment-id: "production"
-kubeconfig-key: "secrets.kubernetes.prod"
+auth:
+  type: "kubeconfig"
+  key: "secrets.kubernetes.prod"
 period: "5m"
 ```
 
@@ -201,8 +214,10 @@ The scenario below demonstrates:
 # Asset 1: AWS EKS Payments Service Cluster
 id: "k8s-aws-fra-payments"
 environment-id: "production-eu"
-kubeconfig-key: "secrets.kubernetes.enterprise"
-context: "arn:aws:eks:eu-west-3:123456789012:cluster/prod-fra-payments"
+auth:
+  type: "kubeconfig"
+  key: "secrets.kubernetes.enterprise"
+  context: "arn:aws:eks:eu-west-3:123456789012:cluster/prod-fra-payments"
 namespaces:
   - "payments-api"
 read-timeout: "PT10S"
@@ -218,8 +233,10 @@ profile:
 # Asset 2: GCP GKE Analytics & Batch Cluster
 id: "k8s-gcp-deu-analytics"
 environment-id: "production-eu"
-kubeconfig-key: "secrets.kubernetes.enterprise"
-context: "gke_enterprise-analytics_europe-west3_prod-batch-cluster"
+auth:
+  type: "kubeconfig"
+  key: "secrets.kubernetes.enterprise"
+  context: "gke_enterprise-analytics_europe-west3_prod-batch-cluster"
 read-timeout: "PT15S"
 period: "2m"
 profile:
