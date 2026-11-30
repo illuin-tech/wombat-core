@@ -22,7 +22,7 @@ The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` (
 
 For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProvider` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 
-`auth` selects how the cluster's API is reached: `kubeconfig`, a kubeconfig held by a secret, or `service-account`, the ServiceAccount of Wombat's own pod ([below](#service-account)). Assets written before `auth`, with `kubeconfig-key` and `context` at their root, are still read, as a `kubeconfig` auth.
+`auth` selects how the cluster's API is reached: `kubeconfig`, a kubeconfig held by a secret, or `service-account`, the ServiceAccount of Wombat's own pod ([below](#service-account)).
 
 The secret referenced by `auth.key` must resolve to the full YAML content of a kubeconfig. It is parsed in memory, with no file behind it: certificates and keys must be inlined (`certificate-authority-data`, `client-certificate-data`, `client-key-data`), since relative file references have nothing to resolve against. The secret is read again on every poll and every profile inference: a rotated kubeconfig is used from the next one on, and one that cannot be used fails them until it is fixed.
 

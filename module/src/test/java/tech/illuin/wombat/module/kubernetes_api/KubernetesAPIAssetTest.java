@@ -1,6 +1,5 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
@@ -27,7 +26,6 @@ import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -107,31 +105,8 @@ public class KubernetesAPIAssetTest
         );
     }
 
-    /* Assets written before auth, persisted by the app or in provisioning files, are read as kubeconfig ones. */
     @Test
-    void aLegacyKubeconfigKeyIsReadAsAKubeconfigAuth() throws IOException
-    {
-        KubernetesAPIKubeconfigAuth expected = new KubernetesAPIKubeconfigAuth(SecretKey.of("KUBECONFIG_PROD"), Optional.of("prod"));
-
-        KubernetesAPIAsset json = read(JSON, """
-            {"id": "k", "environmentId": "env", "type": "%s", "kubeconfigKey": "KUBECONFIG_PROD", "context": "prod", "readTimeout": "PT10S"}""".formatted(KubernetesAPIModule.TYPE.name()));
-        KubernetesAPIAsset yaml = read(YAML, """
-            id: k
-            environment-id: env
-            type: %s
-            kubeconfig-key: KUBECONFIG_PROD
-            context: prod
-            read-timeout: PT10S
-            """.formatted(KubernetesAPIModule.TYPE.name()));
-
-        assertEquals(expected, json.auth());
-        assertEquals(json, yaml);
-        assertEquals(Optional.of(Duration.ofSeconds(10)), json.readTimeout());
-    }
-
-    /* Only the auth is written, so a legacy asset is migrated the next time it is saved. */
-    @Test
-    void onlyTheAuthIsWritten()
+    void theAuthIsWritten()
     {
         JsonNode json = JSON.valueToTree(asset("KUBECONFIG_PROD"));
         JsonNode yaml = YAML.valueToTree(asset("KUBECONFIG_PROD"));
@@ -141,16 +116,6 @@ public class KubernetesAPIAssetTest
         assertFalse(json.has("kubeconfigKey") || json.has("context"), json.toString());
         assertTrue(json.has("readTimeout") && yaml.has("read-timeout"), json + " " + yaml);
         assertFalse(yaml.has("kubeconfig-key") || yaml.has("context") || yaml.has("readTimeout"), yaml.toString());
-    }
-
-    @Test
-    void anAuthCannotBeMixedWithALegacyKubeconfigKey()
-    {
-        String json = """
-            {"id": "k", "environmentId": "env", "type": "%s", "auth": {"type": "service-account"}, "%s": "prod"}""";
-
-        for (String legacy : List.of("kubeconfigKey", "context"))
-            assertThrows(JsonMappingException.class, () -> read(JSON, json.formatted(KubernetesAPIModule.TYPE.name(), legacy)), legacy);
     }
 
     @Test
