@@ -22,6 +22,20 @@ public class KubernetesStaticModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Models the activity of a Kubernetes cluster from declared scenarios (constant load, daytime traffic,
+            scheduled batches), with no connection to the cluster.
+
+            It fits footprint forecasts during system design, and what-if studies such as resizing nodes or moving to
+            another region or provider.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/kubernetes-static)
+            """);
+    }
+
+    @Override
     public Optional<Class<? extends Asset>> assetClass()
     {
         return Optional.of(KubernetesStaticAsset.class);

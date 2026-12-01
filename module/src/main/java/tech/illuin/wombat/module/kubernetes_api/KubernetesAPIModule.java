@@ -26,6 +26,21 @@ public class KubernetesAPIModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Sources the CPU and memory usage of a Kubernetes cluster's pods and nodes from the [Kubernetes Metrics
+            API](https://kubernetes.io/docs/tasks/debug/debug-cluster/resource-metrics-pipeline/), through a kubeconfig
+            or the ServiceAccount of Wombat's own pod.
+
+            It fits live clusters, on-premises or managed (EKS, GKE, AKS…), with no metrics stack of their own. The
+            hardware of the cluster can be declared, or inferred from its nodes.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/kubernetes-api)
+            """);
+    }
+
+    @Override
     public Optional<Class<? extends Asset>> assetClass()
     {
         return Optional.of(KubernetesAPIAsset.class);

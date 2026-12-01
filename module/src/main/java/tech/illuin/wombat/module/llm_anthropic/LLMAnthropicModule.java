@@ -23,6 +23,20 @@ public class LLMAnthropicModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Reads the output tokens consumed per Claude model from the [Anthropic Admin API usage
+            report](https://docs.anthropic.com/en/api/usage-cost-api), on demand.
+
+            It fits an organization using Claude through the Anthropic API: Anthropic stays the system of record, and
+            nothing is polled nor stored in Wombat.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-anthropic)
+            """);
+    }
+
+    @Override
     public Optional<Class<? extends Asset>> assetClass()
     {
         return Optional.of(LLMAnthropicAsset.class);

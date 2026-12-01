@@ -28,6 +28,20 @@ public class KeplerModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Sources the CPU usage and electric power of Kubernetes containers from the metrics a
+            [Kepler](https://sustainable-computing.io/) instance exports to Prometheus.
+
+            It fits bare-metal nodes whose CPUs expose energy meters (RAPL or hwmon): their power is measured rather
+            than modeled. Managed cloud node pools expose no such meters.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/kepler)
+            """);
+    }
+
+    @Override
     public Optional<Class<? extends Asset>> assetClass()
     {
         return Optional.of(KeplerAsset.class);

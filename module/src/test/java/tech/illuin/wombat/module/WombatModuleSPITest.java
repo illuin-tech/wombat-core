@@ -15,6 +15,8 @@ import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
@@ -79,4 +81,19 @@ public class WombatModuleSPITest
         assertEquals("tech.illuin.wombat-module.boavizta", BoaviztaModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.ecologits", EcologitsModule.TYPE.name());
     }
+
+    @Test
+    void modules_describeThemselvesAndLinkToTheirDocumentation()
+    {
+        for (WombatModule module : CoreModules.all())
+        {
+            String localName = module.type().localName();
+            String description = module.description().orElse("");
+            assertTrue(!description.isBlank(), localName + " has no description");
+            assertTrue(description.contains("(" + DOCS + localName + ")"), localName + " does not link to its documentation");
+            assertTrue(Files.exists(Path.of("..", "doc", "module", localName + ".md")), localName + " has no documentation page");
+        }
+    }
+
+    private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";
 }

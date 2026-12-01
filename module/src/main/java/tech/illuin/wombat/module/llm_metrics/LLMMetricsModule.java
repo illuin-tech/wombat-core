@@ -23,6 +23,19 @@ public class LLMMetricsModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Resolves the activity of LLM assets from the metrics sourced for them: requests and tokens per model.
+
+            It serves every asset of the family whose own module resolves no activity, typically sourced ones such as
+            `llm-prometheus`.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-metrics)
+            """);
+    }
+
+    @Override
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
         return Optional.of((services, asset) -> new LLMActivityResolver(services.metrics().llm()));

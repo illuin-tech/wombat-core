@@ -25,6 +25,16 @@ public interface WombatModule
     ModuleType type();
 
     /**
+     * @return what the module is for, in Markdown, linking to its documentation; empty when it has none
+     *         <p>
+     *         It states the module's intent, not its full documentation: that belongs in the pages it links to.
+     */
+    default Optional<String> description()
+    {
+        return Optional.empty();
+    }
+
+    /**
      * @return the class the assets of the module's {@code AssetType} are read as; empty for a {@code FamilyType}, which
      *         defines no asset
      */
