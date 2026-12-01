@@ -25,12 +25,11 @@ public class LLMStaticModule implements WombatModule
     public Optional<String> description()
     {
         return Optional.of("""
-            Models the requests and tokens of LLM usage from declared yearly volumes per model and the scenarios that
-            shape them over time (constant, daytime, nightly batches), with no connection nor credentials.
+            Models the requests and tokens of LLM usage from declared yearly volumes per model and the scenarios that shape them over time (constant, daytime, nightly batches), with no connection nor credentials.
 
             It fits footprint and cost forecasts of AI features before they reach production.
 
-            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-static)
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-static)\
             """);
     }
 

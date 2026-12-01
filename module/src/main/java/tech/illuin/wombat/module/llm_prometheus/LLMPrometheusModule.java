@@ -26,12 +26,11 @@ public class LLMPrometheusModule implements WombatModule
     public Optional<String> description()
     {
         return Optional.of("""
-            Sources the requests and tokens per model of LLM serving engines and gateways (vLLM, LiteLLM, Ollama, TGI…)
-            from [Prometheus](https://prometheus.io/docs/prometheus/latest/querying/basics/), with PromQL expressions.
+            Sources the requests and tokens per model of LLM serving engines and gateways (vLLM, LiteLLM, Ollama, TGI…) from [Prometheus](https://prometheus.io/docs/prometheus/latest/querying/basics/), with PromQL expressions.
 
             It fits self-hosted models and API gateways that expose their usage as Prometheus metrics.
 
-            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-prometheus)
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-prometheus)\
             """);
     }
 

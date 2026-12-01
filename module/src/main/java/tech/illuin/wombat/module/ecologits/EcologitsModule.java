@@ -27,12 +27,11 @@ public class EcologitsModule implements WombatModule
     public Optional<String> description()
     {
         return Optional.of("""
-            Estimates the environmental impacts of LLM inferences with [EcoLogits](https://ecologits.ai/), from the
-            model, its provider and the tokens it generates.
+            Estimates the environmental impacts of LLM inferences with [EcoLogits](https://ecologits.ai/), from the model, its provider and the tokens it generates.
 
             It serves every asset of the family with an LLM profile, calling the public EcoLogits API or a self-hosted instance.
 
-            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/ecologits)
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/ecologits)\
             """);
     }
 

@@ -21,9 +21,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceLoader;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class WombatModuleSPITest
@@ -92,8 +94,12 @@ public class WombatModuleSPITest
             assertTrue(!description.isBlank(), localName + " has no description");
             assertTrue(description.contains("(" + DOCS + localName + ")"), localName + " does not link to its documentation");
             assertTrue(Files.exists(Path.of("..", "doc", "module", localName + ".md")), localName + " has no documentation page");
+            /* A paragraph is one line, so that any client can lay it out */
+            assertFalse(PARAGRAPH_BREAK.matcher(description).replaceAll("").contains("\n"), localName + " breaks a line within a paragraph");
+            assertFalse(description.endsWith("\n"), localName + " ends with a line break");
         }
     }
 
     private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";
+    private static final Pattern PARAGRAPH_BREAK = Pattern.compile("\n\n");
 }

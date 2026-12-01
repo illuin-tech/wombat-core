@@ -27,13 +27,11 @@ public class BoaviztaModule implements WombatModule
     public Optional<String> description()
     {
         return Optional.of("""
-            Estimates the environmental impacts (GHG emissions, primary energy, abiotic depletion) of server and
-            container workloads with [BoaviztAPI](https://doc.api.boavizta.org/), covering both the use and the
-            manufacture of the hardware.
+            Estimates the environmental impacts (GHG emissions, primary energy, abiotic depletion) of server and container workloads with [BoaviztAPI](https://doc.api.boavizta.org/), covering both the use and the manufacture of the hardware.
 
             It serves every asset of the family with a server profile, calling the public BoaviztAPI or a self-hosted instance.
 
-            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/boavizta)
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/boavizta)\
             """);
     }
 
