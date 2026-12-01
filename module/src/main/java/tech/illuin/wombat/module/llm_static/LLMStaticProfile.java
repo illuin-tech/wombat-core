@@ -49,11 +49,21 @@ public record LLMStaticProfile(
         @NotNull @JsonPropertyDescription("Country where inference is assumed to occur") Country location,
         @NotNull @PositiveOrZero @JsonPropertyDescription("Requests in a 365-day year, spread along the scenarios' shape") Long requestPerYear,
         @NotNull @PositiveOrZero @JsonPropertyDescription("Mean output tokens of a request") Integer outputTokenPerRequest,
+        @PositiveOrZero @JsonPropertyDescription("Mean prompt tokens of a request, read from a cache or not, left unmodeled when omitted") Integer inputTokenPerRequest,
+        @PositiveOrZero @JsonPropertyDescription("Mean cached prompt tokens of a request, part of inputTokenPerRequest, left unmodeled when omitted") Integer cachedInputTokenPerRequest,
         @NotNull @NotEmpty @JsonPropertyDescription("Traffic scenarios, the busiest applicable one drawing the shape at each instant") List<@Valid Scenario> scenarios
     ) {
         public ModelConfig
         {
             scenarios = scenarios != null ? List.copyOf(scenarios) : List.of();
+        }
+
+        /**
+         * A model whose prompts are left unmodeled.
+         */
+        public ModelConfig(LLMProvider provider, String model, Country location, Long requestPerYear, Integer outputTokenPerRequest, List<Scenario> scenarios)
+        {
+            this(provider, model, location, requestPerYear, outputTokenPerRequest, null, null, scenarios);
         }
     }
 }

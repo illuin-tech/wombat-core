@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.WombatSource;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static java.util.Collections.emptyList;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 public class LLMPrometheusSource implements WombatSource
 {
@@ -61,7 +63,7 @@ public class LLMPrometheusSource implements WombatSource
                 prometheusAsset.profile().provider(),
                 prometheusAsset.profile().model(),
                 prometheusAsset.profile().location(),
-                outputTokens,
+                TokenUsage.of(OUTPUT, outputTokens),
                 1 //TODO: this should be modeled, at least as an optional metric ; we could use different strategies such "as-reported" or "inferred based on typical output-token sizes"
             ));
 

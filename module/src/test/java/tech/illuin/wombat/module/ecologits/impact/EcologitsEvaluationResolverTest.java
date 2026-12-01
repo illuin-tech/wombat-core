@@ -5,6 +5,7 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
@@ -28,6 +29,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class EcologitsEvaluationResolverTest
 {
@@ -60,8 +63,8 @@ class EcologitsEvaluationResolverTest
         TestLLMProfile profile = new TestLLMProfile(LLMProvider.mistralai, "group-profile", FRANCE);
         TestAsset asset = new TestAsset(LLM_TYPE, profile);
 
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 1000L, 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, 3000L, 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0);
 
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
         LLMActivityData activity = new LLMActivityData(
@@ -108,6 +111,19 @@ class EcologitsEvaluationResolverTest
         assertEquals("kWh", impact.footprint().energy().unit());
     }
 
+    /** Ecologits prices output tokens, so a service whose source measured none is left out. */
+    @Test
+    void resolve_skipsAServiceWithoutOutputTokens() throws Exception
+    {
+        TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(LLMProvider.mistralai, "mistral-large", FRANCE));
+        LLMServiceActivity service = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(INPUT, 1000L), 10.0);
+        TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
+
+        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("mistral-large"), range, Map.of("mistral-large", service)));
+
+        assertTrue(impact.serviceImpacts().isEmpty());
+    }
+
     /** ISO 3166 has no code for the world, Ecologits names its electricity mix WOR. */
     @Test
     void resolve_worldLocation_requestsTheWorldElectricityMix() throws Exception
@@ -119,7 +135,7 @@ class EcologitsEvaluationResolverTest
         });
 
         TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(LLMProvider.google_genai, "gemini-2.5-pro", Country.WORLD));
-        LLMServiceActivity service = new LLMServiceActivity(LLMProvider.google_genai, "gemini-2.5-pro", Country.WORLD, 1000L, 10.0);
+        LLMServiceActivity service = new LLMServiceActivity(LLMProvider.google_genai, "gemini-2.5-pro", Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
         capturing.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("gemini-2.5-pro"), range, Map.of("gemini-2.5-pro", service)));
 

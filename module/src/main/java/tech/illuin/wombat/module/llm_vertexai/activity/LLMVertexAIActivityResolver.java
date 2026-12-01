@@ -8,6 +8,8 @@ import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.*;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
@@ -19,6 +21,9 @@ import tech.illuin.wombat.module.llm_vertexai.connector.model.GoogleQueryRespons
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 public class LLMVertexAIActivityResolver implements WombatActivityResolver
 {
@@ -116,7 +121,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
 
     private static String buildFilter(Set<String> models)
     {
-        String filter = "metric.type=\"aiplatform.googleapis.com/publisher/online_serving/token_count\" AND metric.labels.type=\"output\"";
+        String filter = "metric.type=\"aiplatform.googleapis.com/publisher/online_serving/token_count\" AND (metric.labels.type=\"input\" OR metric.labels.type=\"output\")";
         if (!models.isEmpty())
         {
             filter += " AND (" + models.stream().sorted()
@@ -143,25 +148,43 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
             String model = series.resource().labels().model();
             if (!models.isEmpty() && !models.contains(model))
                 continue;
+            Optional<TokenKind> kind = kind(series);
+            if (kind.isEmpty())
+                continue;
 
             Country location = GoogleRegion.fromIdentifier(series.resource().labels().location())
                 .map(GoogleRegion::country)
                 .orElse(Country.WORLD);
 
-            ModelUsage modelUsage = usage.computeIfAbsent(model, key -> new ModelUsage(location, new TreeMap<>()));
+            TreeMap<Instant, Long> points = usage.computeIfAbsent(model, key -> new ModelUsage(location, new EnumMap<>(TokenKind.class))).points()
+                .computeIfAbsent(kind.get(), key -> new TreeMap<>());
             for (GoogleQueryResponse.Point point : series.points())
             {
                 Optional<Instant> pointEnd = point.endTime();
                 if (pointEnd.isEmpty())
                     continue;
-                modelUsage.points().merge(pointEnd.get(), Math.max(0L, Math.round(point.numericValue())), Long::sum);
+                points.merge(pointEnd.get(), Math.max(0L, Math.round(point.numericValue())), Long::sum);
             }
         }
     }
 
-    private static long tokensIn(TreeMap<Instant, Long> tokensPerPointEnd, TimeRange slot)
+    /* The metric's type label tells input tokens from output ones */
+    private static Optional<TokenKind> kind(GoogleQueryResponse.TimeSeries series)
     {
-        return tokensPerPointEnd.subMap(slot.start(), false, slot.end(), true).values().stream()
+        String type = series.metric() == null || series.metric().labels() == null ? null : series.metric().labels().type();
+        return switch (type == null ? "" : type)
+        {
+            case "input" -> Optional.of(INPUT);
+            case "output" -> Optional.of(OUTPUT);
+            default -> Optional.empty();
+        };
+    }
+
+    private static long tokensIn(ModelUsage modelUsage, TokenKind kind, TimeRange slot)
+    {
+        if (modelUsage == null || !modelUsage.points().containsKey(kind))
+            return 0L;
+        return modelUsage.points().get(kind).subMap(slot.start(), false, slot.end(), true).values().stream()
             .mapToLong(Long::longValue)
             .sum();
     }
@@ -174,8 +197,9 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         resolvedModels.stream().sorted().forEach(model -> {
             ModelUsage modelUsage = usage.get(model);
             Country location = modelUsage == null ? Country.WORLD : modelUsage.location();
-            long tokens = modelUsage == null ? 0L : tokensIn(modelUsage.points(), slot);
-            services.put(model, new LLMServiceActivity(LLMProvider.google_genai, model, location, tokens, (double) tokens / profile.outputTokensPerRequest()));
+            long outputTokens = tokensIn(modelUsage, OUTPUT, slot);
+            TokenUsage tokens = TokenUsage.of(INPUT, tokensIn(modelUsage, INPUT, slot)).with(OUTPUT, outputTokens);
+            services.put(model, new LLMServiceActivity(LLMProvider.google_genai, model, location, tokens, (double) outputTokens / profile.outputTokensPerRequest()));
         });
         return services.isEmpty()
             ? Optional.empty()
@@ -183,5 +207,5 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         ;
     }
 
-    private record ModelUsage(Country location, TreeMap<Instant, Long> points) {}
+    private record ModelUsage(Country location, Map<TokenKind, TreeMap<Instant, Long>> points) {}
 }

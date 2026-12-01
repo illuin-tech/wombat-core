@@ -8,6 +8,7 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -31,6 +32,9 @@ import java.util.Set;
 
 import static java.time.DayOfWeek.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class LLMStaticActivityResolverTest
 {
@@ -59,13 +63,29 @@ class LLMStaticActivityResolverTest
         assertEquals(LLMProvider.mistralai, a1.provider());
         assertEquals("mistral-large-latest", a1.model());
         assertEquals(100.0, a1.requestCount(), 100.0 * EXACT);
-        assertEquals(50_000L, a1.outputTokenCount());
+        assertEquals(50_000L, a1.tokens().by(OUTPUT).orElseThrow());
 
         LLMServiceActivity a2 = llmActivity.services().get("gpt-4o");
         assertEquals(LLMProvider.openai, a2.provider());
         assertEquals("gpt-4o", a2.model());
         assertEquals(200.0, a2.requestCount(), 200.0 * EXACT);
-        assertEquals(200_000L, a2.outputTokenCount());
+        assertEquals(200_000L, a2.tokens().by(OUTPUT).orElseThrow());
+    }
+
+    @Test
+    void resolve_modelsThePromptTokensOnlyWhenTheModelSetsThem()
+    {
+        /* 1 request a second each */
+        LLMStaticProfile.ModelConfig prompted = new LLMStaticProfile.ModelConfig(
+            LLMProvider.mistralai, "mistral-large-latest", Country.FRANCE, 31_536_000L, 500, 5000, 4000, List.of(new ConstantScenario())
+        );
+        LLMStaticProfile.ModelConfig plain = model(LLMProvider.openai, "gpt-4o", 31_536_000, 500, new ConstantScenario());
+
+        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
+            .orElseThrow().activity().getFirst();
+
+        assertEquals(TokenUsage.of(INPUT, 500_000).with(CACHED_INPUT, 400_000).with(OUTPUT, 50_000), llmActivity.services().get("mistral-large-latest").tokens());
+        assertEquals(TokenUsage.of(OUTPUT, 50_000), llmActivity.services().get("gpt-4o").tokens());
     }
 
     @Test
@@ -80,7 +100,7 @@ class LLMStaticActivityResolverTest
 
         assertEquals(Set.of("mistral-large-latest"), llmActivity.services().keySet());
         assertEquals(100.0, llmActivity.requestCount(), 100.0 * EXACT);
-        assertEquals(50_000L, llmActivity.outputTokenCount());
+        assertEquals(50_000L, llmActivity.tokens().by(OUTPUT).orElseThrow());
     }
 
     @Test
@@ -96,7 +116,7 @@ class LLMStaticActivityResolverTest
         {
             assertEquals(ActivityRegime.MODELED, slot.regime());
             assertEquals(3600.0, slot.requestCount(), 3600.0 * EXACT);
-            assertEquals(720_000L, slot.outputTokenCount());
+            assertEquals(720_000L, slot.tokens().by(OUTPUT).orElseThrow());
         }
     }
 
@@ -218,7 +238,7 @@ class LLMStaticActivityResolverTest
         List<LLMActivityData> slots = this.slots(asset, range);
         return new Totals(
             slots.stream().mapToDouble(LLMActivityData::requestCount).sum(),
-            slots.stream().mapToDouble(LLMActivityData::outputTokenCount).sum(),
+            slots.stream().mapToDouble(data -> data.tokens().by(OUTPUT).orElseThrow()).sum(),
             slots.size()
         );
     }

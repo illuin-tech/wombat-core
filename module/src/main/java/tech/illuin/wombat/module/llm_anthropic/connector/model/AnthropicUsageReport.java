@@ -22,7 +22,14 @@ public record AnthropicUsageReport(
     public record Result(
         @JsonProperty("model") String model,
         @JsonProperty("uncached_input_tokens") long uncachedInputTokens,
+        @JsonProperty("cache_creation") CacheCreation cacheCreation,
         @JsonProperty("cache_read_input_tokens") long cacheReadInputTokens,
         @JsonProperty("output_tokens") long outputTokens
+    ) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CacheCreation(
+        @JsonProperty("ephemeral_1h_input_tokens") long ephemeral1hInputTokens,
+        @JsonProperty("ephemeral_5m_input_tokens") long ephemeral5mInputTokens
     ) {}
 }

@@ -14,7 +14,7 @@ The **Ecologits Module** estimates the multi-criteria environmental footprint of
 
 It defines no asset-type: it can serve every asset of the `LLM` family whose profile is an LLM profile (`LLMProfile`), unless the asset's own module brings an impact-resolver that accepts it.
 
-A model EcoLogits does not know is left out of the asset's impact.
+A model EcoLogits does not know is left out of the asset's impact. EcoLogits estimates an inference from its output tokens alone: a service whose source measures no output tokens is left out too, and input tokens do not change its impact.
 
 ## Settings
 

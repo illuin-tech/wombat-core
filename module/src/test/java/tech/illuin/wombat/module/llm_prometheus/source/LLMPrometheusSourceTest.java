@@ -31,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class LLMPrometheusSourceTest
 {
@@ -69,7 +70,7 @@ class LLMPrometheusSourceTest
         assertEquals(LLMProvider.mistralai, llmData.provider());
         assertEquals("mistral-large-latest", llmData.model());
         assertEquals(Country.FRANCE, llmData.location());
-        assertEquals(420L, llmData.outputTokens());
+        assertEquals(420L, llmData.tokens().by(OUTPUT).orElseThrow());
     }
 
     @Test

@@ -342,7 +342,7 @@ public class MySimulationActivityResolver implements WombatActivityResolver
                 profile.provider(),
                 profile.model(),
                 profile.location(),
-                simulatedTokens,
+                TokenUsage.of(TokenKind.OUTPUT, simulatedTokens),
                 simulatedRequests
             );
 

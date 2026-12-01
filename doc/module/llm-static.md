@@ -19,7 +19,7 @@ Use this module when:
 ## How the traffic is modeled
 
 Each model states **how much** traffic it gets, and its scenarios say **when**:
-- `request-per-year` is the model's volume over a 365-day year, and `output-token-per-request` the mean size of its requests: a model's tokens are always its requests times that figure.
+- `request-per-year` is the model's volume over a 365-day year, and `output-token-per-request` the mean size of its requests: a model's tokens are always its requests times that figure. `input-token-per-request` and `cached-input-token-per-request` model its prompts the same way; when omitted, its prompt tokens are left unmodeled rather than counted as 0.
 - Each scenario draws a curve (constant, daytime user activity, nightly batch) at a `level`. At each instant, the busiest applicable scenario draws the model's shape: the scenarios describe one model's behaviour, they do not add up.
 - The shape is scaled so that its area over an average 365-day year is the model's volume. A `level` has no unit: only its ratio to the model's other scenarios matters. It defaults to `1.0`.
 
@@ -44,6 +44,8 @@ profile: # required - Multi-model profile configuration.
       location: "USA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code (e.g. `USA`, `FRA`, `IRL`).
       request-per-year: 2000000 # required - Requests in a 365-day year, spread along the scenarios' shape.
       output-token-per-request: 350 # required - Mean output tokens of a request.
+      input-token-per-request: 4000 # optional - Mean prompt tokens of a request, read from a cache or not, left unmodeled when omitted.
+      cached-input-token-per-request: 3000 # optional - Mean cached prompt tokens of a request, part of input-token-per-request, left unmodeled when omitted.
       scenarios: # required - The shape of the traffic, the busiest applicable scenario winning at each instant.
         # Constant scenario
         - type: constant

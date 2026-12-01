@@ -23,6 +23,8 @@ import tech.illuin.wombat.core.evaluation.impact.llm.LLMImpact;
 
 import java.util.*;
 
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
+
 public class EcologitsEvaluationResolver implements WombatEvaluationResolver
 {
     private final EcologitsClient client;
@@ -61,11 +63,17 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             String serviceId = entry.getKey();
             LLMServiceActivity serviceActivity = entry.getValue();
 
-            if (serviceActivity.requestCount() <= 0 || serviceActivity.outputTokenCount() <= 0)
+            Optional<Long> outputTokens = serviceActivity.tokens().by(OUTPUT);
+            if (outputTokens.isEmpty())
+            {
+                logger.warn("Provided activity data for service {} has no output tokens measured, which Ecologits needs", serviceId);
+                continue;
+            }
+            if (serviceActivity.requestCount() <= 0 || outputTokens.get() <= 0)
             {
                 logger.warn(
                     "Provided activity data for service {} was measured at 0 on one or more key metrics (requestCount={}, outputTokenCount={})",
-                    serviceId, serviceActivity.requestCount(), serviceActivity.outputTokenCount()
+                    serviceId, serviceActivity.requestCount(), outputTokens.get()
                 );
                 continue;
             }
@@ -74,7 +82,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             String model = serviceActivity.model() != null ? serviceActivity.model() : serviceId;
             Country location = serviceActivity.location();
             /* We estimate a mean token count per request */
-            long tokenPerRequest = Math.round(serviceActivity.outputTokenCount() / serviceActivity.requestCount());
+            long tokenPerRequest = Math.round(outputTokens.get() / serviceActivity.requestCount());
 
             if (provider == null)
                 throw new WombatEvaluationException("No provider specified for LLM service " + serviceId + " (asset " + asset.identity().id() + ")");
@@ -96,7 +104,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
                 model,
                 location,
                 footprint,
-                serviceActivity.outputTokenCount(),
+                serviceActivity.tokens(),
                 serviceActivity.requestCount()
             );
             serviceImpacts.add(serviceImpact);

@@ -16,6 +16,7 @@ import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
@@ -316,7 +317,7 @@ class WombatCoreTest
             LLMProvider.mistralai,
             "test",
             FRANCE,
-            0L,
+            TokenUsage.NONE,
             0
         ))
     ));

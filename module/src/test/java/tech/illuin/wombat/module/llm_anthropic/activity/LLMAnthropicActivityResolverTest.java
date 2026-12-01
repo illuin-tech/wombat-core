@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.secret.MissingSecretException;
@@ -16,6 +17,7 @@ import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
 import tech.illuin.wombat.module.llm_anthropic.connector.AnthropicAdminClient;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport.Bucket;
+import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport.CacheCreation;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport.Result;
 
 import java.time.Duration;
@@ -30,6 +32,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class LLMAnthropicActivityResolverTest
 {
@@ -57,10 +62,24 @@ class LLMAnthropicActivityResolverTest
         LLMServiceActivity opus = data.services().get("claude-opus-5-5");
         assertEquals(LLMProvider.anthropic, opus.provider());
         assertEquals(FRANCE, opus.location());
-        assertEquals(2500, opus.outputTokenCount());
+        assertEquals(2500, opus.tokens().by(OUTPUT).orElseThrow());
         assertEquals(5.0, opus.requestCount());
-        assertEquals(250, data.services().get("claude-haiku-5-5").outputTokenCount());
+        assertEquals(250, data.services().get("claude-haiku-5-5").tokens().by(OUTPUT).orElseThrow());
         verify(this.client, times(2)).usageReport(any(), any(), any(), anyInt(), any(), any(), any(), any());
+    }
+
+    /* The report counts uncached, cache-creation and cache-read input apart, all three being prompt tokens */
+    @Test
+    void countsEveryPromptTokenAsInput_andTheCacheReadsAsCachedInput() throws WombatActivityException
+    {
+        when(this.client.usageReport(any(), any(), any(), anyInt(), any(), any(), any(), any())).thenReturn(new AnthropicUsageReport(
+            List.of(new Bucket(H0, H1, List.of(new Result("claude-opus-5-5", 100, new CacheCreation(30, 20), 400, 50)))),
+            false, null
+        ));
+
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
+
+        assertEquals(TokenUsage.of(INPUT, 550).with(CACHED_INPUT, 400).with(OUTPUT, 50), data.services().get("claude-opus-5-5").tokens());
     }
 
     @Test
@@ -105,10 +124,10 @@ class LLMAnthropicActivityResolverTest
         assertEquals(3, activity.activity().size());
         LLMActivityData h0 = (LLMActivityData) activity.activity().getFirst();
         assertEquals(new TimeRange(START, START.plusSeconds(3600), Duration.ofHours(1)), h0.range());
-        assertEquals(1000, h0.services().get("claude-opus-5-5").outputTokenCount());
-        assertEquals(250, h0.services().get("claude-haiku-5-5").outputTokenCount());
+        assertEquals(1000, h0.services().get("claude-opus-5-5").tokens().by(OUTPUT).orElseThrow());
+        assertEquals(250, h0.services().get("claude-haiku-5-5").tokens().by(OUTPUT).orElseThrow());
         assertEquals(Set.of("claude-opus-5-5"), ((LLMActivityData) activity.activity().get(1)).services().keySet());
-        assertEquals(1000, ((LLMActivityData) activity.activity().get(2)).services().get("claude-opus-5-5").outputTokenCount());
+        assertEquals(1000, ((LLMActivityData) activity.activity().get(2)).services().get("claude-opus-5-5").tokens().by(OUTPUT).orElseThrow());
         verify(this.client, times(2)).usageReport(any(), any(), eq("1h"), anyInt(), any(), any(), any(), any());
     }
 
@@ -135,13 +154,13 @@ class LLMAnthropicActivityResolverTest
     {
         when(this.client.usageReport(any(), any(), any(), anyInt(), any(), any(), any(), isNull())).thenReturn(new AnthropicUsageReport(
             List.of(
-                new Bucket(H0, H1, List.of(new Result("claude-opus-5-5", 10, 0, 1000), new Result("claude-haiku-5-5", 10, 0, 250))),
-                new Bucket(H1, H2, List.of(new Result("claude-opus-5-5", 10, 0, 500)))
+                new Bucket(H0, H1, List.of(new Result("claude-opus-5-5", 10, null, 0, 1000), new Result("claude-haiku-5-5", 10, null, 0, 250))),
+                new Bucket(H1, H2, List.of(new Result("claude-opus-5-5", 10, null, 0, 500)))
             ),
             true, "page_2"
         ));
         when(this.client.usageReport(any(), any(), any(), anyInt(), any(), any(), any(), eq("page_2"))).thenReturn(new AnthropicUsageReport(
-            List.of(new Bucket(H2, H3, List.of(new Result("claude-opus-5-5", 10, 0, 1000)))),
+            List.of(new Bucket(H2, H3, List.of(new Result("claude-opus-5-5", 10, null, 0, 1000)))),
             false, null
         ));
     }

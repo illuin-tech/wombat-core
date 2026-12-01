@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 
 import java.time.Instant;
@@ -19,6 +21,9 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
 
 class MicrometerLLMMetricResolverTest
@@ -48,14 +53,14 @@ class MicrometerLLMMetricResolverTest
         assertEquals(LLMProvider.mistralai, activity1.provider());
         assertEquals("mistral-large", activity1.model());
         assertEquals(Country.FRANCE, activity1.location());
-        assertEquals(100L, activity1.outputTokenCount());
+        assertEquals(TokenUsage.of(OUTPUT, 100), activity1.tokens());
         assertEquals(2.0, activity1.requestCount());
 
         LLMServiceActivity activity2 = activities.get("service-2");
         assertEquals(LLMProvider.openai, activity2.provider());
         assertEquals("gpt-4o", activity2.model());
         assertEquals(Country.US, activity2.location());
-        assertEquals(250L, activity2.outputTokenCount());
+        assertEquals(TokenUsage.of(OUTPUT, 250), activity2.tokens());
         assertEquals(5.0, activity2.requestCount());
     }
 
@@ -70,7 +75,7 @@ class MicrometerLLMMetricResolverTest
             TAG_LLM_MODEL, "gpt-4o",
             TAG_LLM_LOCATION, "USA"
         );
-        DistributionSummary.builder(METRIC_LLM_OUTPUT_TOKENS).tags(tagsWithoutService).register(this.registry).record(100.0);
+        DistributionSummary.builder(METRIC_LLM_TOKENS).tags(tagsWithoutService).tag(TAG_LLM_TOKEN_KIND, OUTPUT.name()).register(this.registry).record(100.0);
 
         Map<String, LLMServiceActivity> activities = this.resolver.serviceActivitiesPerBucket(HOUR, "asset-1").getOrDefault(0L, Map.of());
         assertTrue(activities.isEmpty());
@@ -88,7 +93,7 @@ class MicrometerLLMMetricResolverTest
             TAG_LLM_MODEL, "gpt-4o",
             TAG_LLM_LOCATION, "UNKNOWN_CODE"
         );
-        DistributionSummary.builder(METRIC_LLM_OUTPUT_TOKENS).tags(tags).register(this.registry).record(150.0);
+        DistributionSummary.builder(METRIC_LLM_TOKENS).tags(tags).tag(TAG_LLM_TOKEN_KIND, OUTPUT.name()).register(this.registry).record(150.0);
         DistributionSummary.builder(METRIC_LLM_REQUEST_COUNT).tags(tags).register(this.registry).record(3.0);
 
         Map<String, LLMServiceActivity> activities = this.resolver.serviceActivitiesPerBucket(HOUR, "asset-1").getOrDefault(0L, Map.of());
@@ -98,7 +103,7 @@ class MicrometerLLMMetricResolverTest
         assertEquals(LLMProvider.openai, activity.provider());
         assertEquals("gpt-4o", activity.model());
         org.junit.jupiter.api.Assertions.assertNull(activity.location());
-        assertEquals(150L, activity.outputTokenCount());
+        assertEquals(TokenUsage.of(OUTPUT, 150), activity.tokens());
         assertEquals(3.0, activity.requestCount());
     }
 
@@ -115,8 +120,21 @@ class MicrometerLLMMetricResolverTest
         assertEquals(LLMProvider.openai, activity.provider());
         assertEquals("gpt-4o", activity.model());
         assertEquals(Country.US, activity.location());
-        assertEquals(250L, activity.outputTokenCount());
+        assertEquals(TokenUsage.of(OUTPUT, 250), activity.tokens());
         assertEquals(5.0, activity.requestCount());
+    }
+
+    @Test
+    void serviceActivitiesPerBucket_foldsTheKindsOfAServiceIntoOneUsage()
+    {
+        recordLLMMetric("asset-1", "service-1", LLMProvider.openai, "gpt-4o", "USA", 100, 2);
+        recordTokens("asset-1", "service-1", INPUT, 5000);
+        recordTokens("asset-1", "service-1", CACHED_INPUT, 4000);
+
+        LLMServiceActivity activity = this.resolver.serviceActivitiesPerBucket(HOUR, "asset-1").get(0L).get("service-1");
+
+        assertEquals(TokenUsage.of(INPUT, 5000).with(CACHED_INPUT, 4000).with(OUTPUT, 100), activity.tokens());
+        assertEquals(2.0, activity.requestCount());
     }
 
     @Test
@@ -137,12 +155,37 @@ class MicrometerLLMMetricResolverTest
         Map<Long, Map<String, LLMServiceActivity>> perSlot = this.resolver.serviceActivitiesPerBucket(range, "asset-1");
 
         assertEquals(Set.of(0L, 3600_000L), perSlot.keySet());
-        assertEquals(100L, perSlot.get(3600_000L).get("service-1").outputTokenCount());
+        assertEquals(TokenUsage.of(OUTPUT, 100), perSlot.get(3600_000L).get("service-1").tokens());
+    }
+
+    private void recordTokens(String assetId, String serviceId, TokenKind kind, double tokens)
+    {
+        DistributionSummary.builder(METRIC_LLM_TOKENS)
+            .tags(tags(assetId, serviceId, LLMProvider.openai, "gpt-4o", "USA"))
+            .tag(TAG_LLM_TOKEN_KIND, kind.name())
+            .register(this.registry)
+            .record(tokens);
     }
 
     private void recordLLMMetric(String assetId, String serviceId, LLMProvider provider, String model, String countryCode, double tokens, double requests)
     {
-        Tags tags = Tags.of(
+        Tags tags = tags(assetId, serviceId, provider, model, countryCode);
+
+        DistributionSummary.builder(METRIC_LLM_TOKENS)
+            .tags(tags)
+            .tag(TAG_LLM_TOKEN_KIND, OUTPUT.name())
+            .register(this.registry)
+            .record(tokens);
+
+        DistributionSummary.builder(METRIC_LLM_REQUEST_COUNT)
+            .tags(tags)
+            .register(this.registry)
+            .record(requests);
+    }
+
+    private static Tags tags(String assetId, String serviceId, LLMProvider provider, String model, String countryCode)
+    {
+        return Tags.of(
             TAG_ENVIRONMENT, "env-1",
             TAG_ASSET, assetId,
             TAG_ASSET_TYPE, "llm",
@@ -151,15 +194,5 @@ class MicrometerLLMMetricResolverTest
             TAG_LLM_MODEL, model,
             TAG_LLM_LOCATION, countryCode
         );
-
-        DistributionSummary.builder(METRIC_LLM_OUTPUT_TOKENS)
-            .tags(tags)
-            .register(this.registry)
-            .record(tokens);
-
-        DistributionSummary.builder(METRIC_LLM_REQUEST_COUNT)
-            .tags(tags)
-            .register(this.registry)
-            .record(requests);
     }
 }

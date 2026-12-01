@@ -24,20 +24,22 @@ public record LLMActivityData(
         LLMProvider provider,
         String model,
         Country location,
-        long outputTokenCount,
+        TokenUsage tokens,
         double requestCount
     ) {
         this(
             regime,
             Set.of(serviceId),
             range,
-            Map.of(serviceId, new LLMServiceActivity(provider, model, location, outputTokenCount, requestCount))
+            Map.of(serviceId, new LLMServiceActivity(provider, model, location, tokens, requestCount))
         );
     }
 
-    public long outputTokenCount()
+    public TokenUsage tokens()
     {
-        return this.services.values().stream().mapToLong(LLMServiceActivity::outputTokenCount).sum();
+        return this.services.values().stream()
+            .map(LLMServiceActivity::tokens)
+            .reduce(TokenUsage.NONE, TokenUsage::plus);
     }
 
     public double requestCount()
