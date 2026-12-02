@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -77,14 +78,14 @@ public class KubernetesAPIModuleTest
     }
 
     @Test
-    void providesAProfileResolverKeepingADeclaredProfile() throws Exception
+    void providesAProfileResolverRejectingADeclaredProfile() throws Exception
     {
         KubernetesAPICloudProfile declared = new KubernetesAPICloudProfile(ServerProvider.aws, "m5.xlarge", Country.FRANCE, Lifetime.ofYears(5));
 
         try (KubernetesProfileResolver resolver = (KubernetesProfileResolver) this.module.profileResolver().orElseThrow().create(services(Map.of()), asset(declared)))
         {
-            assertTrue(resolver.accept(asset(declared)));
-            // A declared profile needs no cluster, hence no kubeconfig
+            assertFalse(resolver.accept(asset(declared)));
+            // Handed one anyway, e.g. after an edit not refreshed yet, it keeps it without a cluster, hence without a kubeconfig
             assertSame(declared, resolver.resolve(asset(declared)));
         }
     }

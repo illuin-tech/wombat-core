@@ -80,17 +80,18 @@ public final class KeplerProfileResolver implements WombatProfileResolver
     }
 
     /**
-     * Serves every Kepler asset: whether its profile is left to infer is a setting an edit may change, so it is read on
-     * each {@link #resolve(Asset)}.
+     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
+     * picked up once the asset is refreshed, which chooses its profile resolver again.
      */
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KeplerAsset;
+        return asset.profile() instanceof KeplerInferredProfile;
     }
 
     /**
-     * @return the inferred profile of an asset declaring a {@link KeplerInferredProfile}, the declared profile otherwise
+     * @return the inferred profile of an asset declaring a {@link KeplerInferredProfile}, the declared profile of an
+     * asset edited to declare one and not refreshed yet
      */
     @Override
     public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
