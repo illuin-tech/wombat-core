@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.EnvironmentSecretResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.llm_vertexai.activity.LLMVertexAIActivityResolver;
 
 import java.util.List;
@@ -69,6 +70,7 @@ public class LLMVertexAIModuleTest
         return new WombatServices(
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+            TermResolver.DIRECT,
             List.of()
         );
     }

@@ -2,7 +2,8 @@ package tech.illuin.wombat.module.llm_prometheus;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -13,6 +14,7 @@ import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.secret.SecretKey;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.llm_prometheus.source.LLMPrometheusSource;
 
 import java.util.List;
@@ -62,6 +64,7 @@ public class LLMPrometheusModuleTest
         return new WombatServices(
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+            TermResolver.DIRECT,
             List.of()
         );
     }
@@ -71,7 +74,7 @@ public class LLMPrometheusModuleTest
         return new LLMPrometheusAsset(
             AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE),
             "http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO,
-            new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
     }
 }

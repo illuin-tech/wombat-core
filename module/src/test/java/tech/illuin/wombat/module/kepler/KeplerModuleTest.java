@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.kepler.profile.KeplerProfileResolver;
 import tech.illuin.wombat.module.kepler.source.KeplerSource;
 
@@ -71,6 +72,7 @@ class KeplerModuleTest
         return new WombatServices(
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+            TermResolver.DIRECT,
             List.of()
         );
     }

@@ -2,7 +2,8 @@ package tech.illuin.wombat.module.llm_prometheus;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.secret.SecretKey;
 
@@ -49,7 +50,7 @@ public class LLMPrometheusAssetTest
     {
         return new LLMPrometheusAsset(
             AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE), "http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO,
-            new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
     }
 }

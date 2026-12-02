@@ -1,9 +1,10 @@
 package tech.illuin.wombat.module.service.prometheus;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.secret.EnvironmentSecretResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretResolver;
@@ -56,7 +57,7 @@ public class PrometheusClientConfigTest
         return new LLMPrometheusAsset(
             AssetIdentity.of(id, "env", LLMPrometheusModule.TYPE),
             "http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO,
-            new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
     }
 }

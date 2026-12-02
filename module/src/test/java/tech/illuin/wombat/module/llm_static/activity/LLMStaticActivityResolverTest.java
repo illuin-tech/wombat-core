@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.llm_static.activity;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
@@ -10,7 +11,7 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
@@ -51,8 +52,8 @@ class LLMStaticActivityResolverTest
     void resolve_multiModelStaticProfile_computesActivityForEachModel()
     {
         /* 1 and 2 requests a second */
-        LLMStaticProfile.ModelConfig m1 = model(LLMProvider.mistralai, "mistral-large-latest", 31_536_000, 500, new ConstantScenario());
-        LLMStaticProfile.ModelConfig m2 = model(LLMProvider.openai, "gpt-4o", 63_072_000, 1000, new ConstantScenario());
+        LLMStaticProfile.ModelConfig m1 = model(ModelProviderId.of("mistralai"), "mistral-large-latest", 31_536_000, 500, new ConstantScenario());
+        LLMStaticProfile.ModelConfig m2 = model(ModelProviderId.of("openai"), "gpt-4o", 63_072_000, 1000, new ConstantScenario());
 
         Optional<AssetActivity> activityOpt = this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null);
         assertTrue(activityOpt.isPresent());
@@ -60,14 +61,14 @@ class LLMStaticActivityResolverTest
         assertEquals(2, llmActivity.services().size());
 
         LLMServiceActivity a1 = llmActivity.services().get("mistral-large-latest");
-        assertEquals(LLMProvider.mistralai, a1.provider());
-        assertEquals("mistral-large-latest", a1.model());
+        assertEquals(ModelProviderId.of("mistralai"), a1.provider());
+        assertEquals(ModelId.of("mistral-large-latest"), a1.model());
         assertEquals(100.0, a1.requestCount(), 100.0 * EXACT);
         assertEquals(50_000L, a1.tokens().by(OUTPUT).orElseThrow());
 
         LLMServiceActivity a2 = llmActivity.services().get("gpt-4o");
-        assertEquals(LLMProvider.openai, a2.provider());
-        assertEquals("gpt-4o", a2.model());
+        assertEquals(ModelProviderId.of("openai"), a2.provider());
+        assertEquals(ModelId.of("gpt-4o"), a2.model());
         assertEquals(200.0, a2.requestCount(), 200.0 * EXACT);
         assertEquals(200_000L, a2.tokens().by(OUTPUT).orElseThrow());
     }
@@ -77,9 +78,9 @@ class LLMStaticActivityResolverTest
     {
         /* 1 request a second each */
         LLMStaticProfile.ModelConfig prompted = new LLMStaticProfile.ModelConfig(
-            LLMProvider.mistralai, "mistral-large-latest", Country.FRANCE, 31_536_000L, 500, 5000, 4000, List.of(new ConstantScenario())
+            ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, 31_536_000L, 500, 5000, 4000, List.of(new ConstantScenario())
         );
-        LLMStaticProfile.ModelConfig plain = model(LLMProvider.openai, "gpt-4o", 31_536_000, 500, new ConstantScenario());
+        LLMStaticProfile.ModelConfig plain = model(ModelProviderId.of("openai"), "gpt-4o", 31_536_000, 500, new ConstantScenario());
 
         LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
             .orElseThrow().activity().getFirst();
@@ -91,8 +92,8 @@ class LLMStaticActivityResolverTest
     @Test
     void resolvesFilteredModelsWithAssetFilter()
     {
-        LLMStaticProfile.ModelConfig m1 = model(LLMProvider.mistralai, "mistral-large-latest", 31_536_000, 500, new ConstantScenario());
-        LLMStaticProfile.ModelConfig m2 = model(LLMProvider.openai, "gpt-4o", 63_072_000, 1000, new ConstantScenario());
+        LLMStaticProfile.ModelConfig m1 = model(ModelProviderId.of("mistralai"), "mistral-large-latest", 31_536_000, 500, new ConstantScenario());
+        LLMStaticProfile.ModelConfig m2 = model(ModelProviderId.of("openai"), "gpt-4o", 63_072_000, 1000, new ConstantScenario());
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("env-test", Set.of(new AssetFilter.Asset("llm-asset", Set.of("mistral-large-latest")))));
 
         LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), filter)
@@ -264,12 +265,12 @@ class LLMStaticActivityResolverTest
 
     private static LLMStaticProfile.ModelConfig model(long requestPerYear, int outputTokenPerRequest, Scenario... scenarios)
     {
-        return model(LLMProvider.openai, "gpt-4o", requestPerYear, outputTokenPerRequest, scenarios);
+        return model(ModelProviderId.of("openai"), "gpt-4o", requestPerYear, outputTokenPerRequest, scenarios);
     }
 
-    private static LLMStaticProfile.ModelConfig model(LLMProvider provider, String name, long requestPerYear, int outputTokenPerRequest, Scenario... scenarios)
+    private static LLMStaticProfile.ModelConfig model(ModelProviderId provider, String name, long requestPerYear, int outputTokenPerRequest, Scenario... scenarios)
     {
-        return new LLMStaticProfile.ModelConfig(provider, name, Country.FRANCE, requestPerYear, outputTokenPerRequest, List.of(scenarios));
+        return new LLMStaticProfile.ModelConfig(provider, ModelId.of(name), Country.FRANCE, requestPerYear, outputTokenPerRequest, List.of(scenarios));
     }
 
     /* A constant at a tenth of an office-hours bell on weekdays: the shape the samples ship */

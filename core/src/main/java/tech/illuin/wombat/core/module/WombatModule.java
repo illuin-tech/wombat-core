@@ -51,6 +51,15 @@ public interface WombatModule
         return Optional.empty();
     }
 
+    /**
+     * @return the factory of the vocabulary the module speaks, with the terms of it the module knows; empty when it has
+     *         none of its own, e.g. when it passes on the terms users write
+     */
+    default Optional<ReferentialFactory> referential()
+    {
+        return Optional.empty();
+    }
+
     default void close() {}
 
     default Optional<ProcessorFactory<WombatSource>> source()

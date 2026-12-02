@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 
 import java.time.Instant;
 import java.util.List;
@@ -39,7 +40,7 @@ class LLMMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         LLMMetricResolver metrics = mock(LLMMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), List.of());
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, List.of());
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("llm", "env", "tech.illuin.wombat-module.llm-prometheus"));
 

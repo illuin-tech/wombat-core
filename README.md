@@ -316,8 +316,8 @@ public record MySimulationAsset(
     public AssetType type() { return MySimulationModule.TYPE; }
 
     public record MySimulationProfile(
-        LLMProvider provider,
-        String model,
+        ModelProviderId provider,
+        ModelId model,
         Country location,
         long baseTokens
     ) implements LLMProfile {}
@@ -389,6 +389,17 @@ A module never builds its components upfront: each method of `WombatModule` retu
 * a factory may return the same instance for every asset, such an instance must then not implement `AutoCloseable` since it would be closed along with the first asset to go ; release its resources from `WombatModule.close()` instead
 * a factory failing leaves nothing behind: its exception propagates to the call that needed the component, and building it is attempted again the next time it is needed
 * a credential should not be captured by the factory either, since a secret rotated in its resolver would then go unseen until the asset is refreshed: the factory takes a `Secret` from `SecretResolver.requireAsync(key)`, which checks the key is bound, and the component reads it with `fetch()` on each use, failing its call when the secret is no longer bound or no longer usable
+
+#### Terms in components
+
+Models and their providers are `Term`s: a key in a `Vocabulary`, written `vocabulary:key` (e.g. `hf:Qwen/Qwen3-32B`), or a bare key in Wombat's own vocabulary (e.g. `anthropic`). See the [type glossary](doc/type-glossary.md#term).
+
+* a module whose names come from a system of its own declares that vocabulary through `WombatModule.referential()`, a `ReferentialFactory` the core calls once, when it registers the module ; no two modules may declare the same vocabulary
+* the `Referential` it builds tells its `vocabulary()` and lists the `terms()` it knows ; building it must stay cheap (e.g. building a client), while `terms()` may call the system, which its callers then cache. It has the module's settings and the secrets only, no asset: a module whose listing needs credentials takes them in its own settings, or lists statically. If it implements `AutoCloseable`, it is closed with the core
+* the terms a module knows upfront are best held as constants rather than written out: an enum implementing `KnownTerm` gives each constant's term (`MyProvider.aws.term()`), and builds a static referential (`services -> Referential.of(VOCABULARY, MyProvider.values())`)
+* a component producing terms writes them in its own vocabulary, e.g. `ModelId.of(VOCABULARY, model)` for the model ids an API reports
+* a component carrying terms keeps them whole: it stores, groups and compares them as written
+* a component calling a system with a vocabulary of its own translates them where it builds its request, with the `TermResolver` of its services (`services.terms()`): `resolve(term, vocabulary)` gives the term in that vocabulary, and says whether it was already in it (`EXACT`), translated (`TRANSLATED`) or only guessed by keeping its key (`GUESSED`) ; the system may still not know the term, which the component reports rather than failing
 
 ## How to build
 

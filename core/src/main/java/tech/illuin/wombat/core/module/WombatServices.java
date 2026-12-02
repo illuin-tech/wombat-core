@@ -2,6 +2,7 @@ package tech.illuin.wombat.core.module;
 
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 
 import java.util.HashSet;
 import java.util.List;
@@ -16,18 +17,21 @@ import java.util.Set;
  *
  * @param secrets  the credentials assets reference by key
  * @param metrics  the metrics sourced so far, for the components resolving activity out of them
+ * @param terms    the translation of terms, for the components calling a system with a vocabulary of its own
  * @param settings the settings of the modules that have some, at most one per module; a module given none applies its
  *                 defaults
  */
 public record WombatServices(
     SecretResolver secrets,
     MetricResolvers metrics,
+    TermResolver terms,
     List<ModuleSettings> settings
 ) {
     public WombatServices
     {
         Objects.requireNonNull(secrets, "secrets cannot be null");
         Objects.requireNonNull(metrics, "metrics cannot be null");
+        Objects.requireNonNull(terms, "terms cannot be null");
         settings = List.copyOf(Objects.requireNonNull(settings, "settings cannot be null"));
 
         Set<String> names = new HashSet<>();

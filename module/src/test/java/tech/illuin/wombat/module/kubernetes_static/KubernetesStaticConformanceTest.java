@@ -7,8 +7,9 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
+import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerProvider;
 import tech.illuin.wombat.module.conformance.ConformanceCore;
 import tech.illuin.wombat.module.conformance.ConformanceSidecars;
 import tech.illuin.wombat.module.kubernetes_static.scenario.BatchActivityScenario;
@@ -36,9 +37,9 @@ class KubernetesStaticConformanceTest
 {
     private static final CanonicalBoavizta boavizta = new CanonicalBoavizta(ConformanceSidecars.boaviztaUri());
     private static final ConformanceCore core = new ConformanceCore(new KubernetesStaticModule(), boavizta);
-    private static final String INSTANCE_TYPE = "c5.2xlarge";
+    private static final CloudInstanceId INSTANCE_TYPE = CloudInstanceId.of("c5.2xlarge");
     /* A lifespan equal to Boavizta's default lifetime keeps H1 out of the cases that are meant to match */
-    private static final Lifetime DEFAULT_LIFETIME = Lifetime.ofHours((long) boavizta.defaultHoursLifeTime("aws", INSTANCE_TYPE, "FRA"));
+    private static final Lifetime DEFAULT_LIFETIME = Lifetime.ofHours((long) boavizta.defaultHoursLifeTime("aws", INSTANCE_TYPE.key(), "FRA"));
     private static final Instant MONDAY_START = Instant.parse("2026-11-02T00:00:00Z");
 
     @Test
@@ -77,7 +78,7 @@ class KubernetesStaticConformanceTest
     {
         return new KubernetesStaticAsset(
             AssetIdentity.of("k8s-conformance", "conformance", KubernetesStaticModule.TYPE),
-            new KubernetesStaticProfile(ServerProvider.aws, INSTANCE_TYPE, Country.FRANCE, lifespan, nodeCount, ZoneOffset.UTC, List.of(scenarios))
+            new KubernetesStaticProfile(BoaviztaServerProvider.aws.term(), INSTANCE_TYPE, Country.FRANCE, lifespan, nodeCount, ZoneOffset.UTC, List.of(scenarios))
         );
     }
 

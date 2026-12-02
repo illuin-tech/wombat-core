@@ -13,6 +13,8 @@ import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -23,6 +25,8 @@ public final class WombatCore implements AutoCloseable
 {
     /* Ordered: the family modules of a family are tried in registration order */
     private final Map<String, WombatModule> modules;
+    /* By module name, built when the module is registered */
+    private final Map<String, Referential> referentials;
     private final WombatContextProvider contextProvider;
     private final WombatServices services;
     private final WombatMetricPersister persister;
@@ -39,6 +43,7 @@ public final class WombatCore implements AutoCloseable
         this.services = services;
         this.persister = persister;
         this.modules = new LinkedHashMap<>();
+        this.referentials = new LinkedHashMap<>();
         for (WombatModule module : modules)
             this.register(module);
         this.reportMissingFeatures();
@@ -63,7 +68,16 @@ public final class WombatCore implements AutoCloseable
             default -> {}
         }
 
+        Optional<Referential> referential = module.referential().map(factory -> factory.create(this.services));
+        Optional<Vocabulary> vocabulary = referential.map(Referential::vocabulary);
+        if (vocabulary.filter(Vocabulary.WOMBAT::equals).isPresent())
+            throw new IllegalArgumentException("Module " + name + " declares vocabulary " + Vocabulary.WOMBAT + ", which belongs to Wombat itself");
+        Optional<String> declaring = vocabulary.flatMap(this::declaringModule);
+        if (declaring.isPresent())
+            throw new IllegalArgumentException("Module " + name + " declares vocabulary " + vocabulary.get() + ", already declared by module " + declaring.get());
+
         this.modules.put(name, module);
+        referential.ifPresent(built -> this.referentials.put(name, built));
         logger.info("Registered module {} under {}", module.getClass().getSimpleName(), name);
     }
 
@@ -103,9 +117,19 @@ public final class WombatCore implements AutoCloseable
         return calculator;
     }
 
+    /**
+     * @return the referentials of the registered modules, by module name, in registration order
+     */
+    public Map<String, Referential> referentials()
+    {
+        return Collections.unmodifiableMap(this.referentials);
+    }
+
     @Override
     public void close()
     {
+        for (Referential referential : this.referentials.values())
+            closeQuietly(referential);
         for (WombatModule module : this.modules.values())
             module.close();
     }
@@ -136,6 +160,29 @@ public final class WombatCore implements AutoCloseable
         return this.modules.values().stream()
             .filter(module -> isServedBy(type, module.type()))
             .anyMatch(module -> feature.apply(module).isPresent());
+    }
+
+    private Optional<String> declaringModule(Vocabulary vocabulary)
+    {
+        return this.referentials.entrySet().stream()
+            .filter(entry -> entry.getValue().vocabulary().equals(vocabulary))
+            .map(Map.Entry::getKey)
+            .findFirst();
+    }
+
+    /* A referential failing to close must not prevent closing the others, nor the modules. */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private static void closeQuietly(Referential referential)
+    {
+        if (!(referential instanceof AutoCloseable closeable))
+            return;
+
+        try {
+            closeable.close();
+        }
+        catch (Exception e) {
+            logger.error("Could not close the referential of vocabulary {}: {}", referential.vocabulary(), e.getMessage(), e);
+        }
     }
 
     private static boolean isServedBy(AssetType type, ModuleType moduleType)

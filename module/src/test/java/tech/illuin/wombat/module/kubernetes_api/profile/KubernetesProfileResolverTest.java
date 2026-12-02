@@ -7,10 +7,11 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -123,7 +124,7 @@ class KubernetesProfileResolverTest
 
     private static ServerProfile profile(String instanceType)
     {
-        return new InferredCloudServerProfile(ServerProvider.aws, instanceType, Country.FRANCE, Lifetime.ofYears(4), 1, KubernetesProfileOrigin.NODES, List.of());
+        return new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of(instanceType), Country.FRANCE, Lifetime.ofYears(4), 1, KubernetesProfileOrigin.NODES, List.of());
     }
 
     private static Asset asset(AssetProfile profile)

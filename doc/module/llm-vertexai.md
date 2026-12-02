@@ -5,13 +5,14 @@
 | **Technical Name** | `tech.illuin.wombat-module.llm-vertexai`                   |
 | **Family**         | `LLM`                                                      |
 | **Java Class**     | `tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule` |
-| **Components**     | `activity-resolver` (`LLMVertexAIActivityResolver`)        |
+| **Components**     | `activity-resolver` (`LLMVertexAIActivityResolver`), `referential`        |
+| **Vocabulary**     | `vertexai`: the model ids Cloud Monitoring reports |
 
 ## Description
 
 The **LLM Vertex AI Module** resolves LLM activity on demand from the [Google Cloud Monitoring API](https://cloud.google.com/monitoring/api/v3) (`projects.timeSeries.list`), reading the input and output token volumes of LLM workloads running on Google Cloud, such as Gemini models served through Vertex AI.
 
-Unlike source-based modules, nothing is polled nor stored in Wombat's metric store: whenever activity is requested for a time range, the resolver queries that range with pagination, aligned on its resolution (`ALIGN_SUM` / `REDUCE_SUM`) and grouped by model. Each aligned point is attributed to the slot ending at its `endTime`. Each model is a separate service, with request count derived from its output tokens using `output-tokens-per-request`.
+Unlike source-based modules, nothing is polled nor stored in Wombat's metric store: whenever activity is requested for a time range, the resolver queries that range with pagination, aligned on its resolution (`ALIGN_SUM` / `REDUCE_SUM`) and grouped by model. Each aligned point is attributed to the slot ending at its `endTime`. Each model is a separate service, identified by its Vertex AI model id, with request count derived from its output tokens using `output-tokens-per-request`. Its model is that id in the `vertexai` vocabulary (e.g. `vertexai:gemini-2.5-pro`, see [`Term`](../type-glossary.md#term)), with `google_genai` as provider.
 
 The module builds the Cloud Monitoring filter internally, selecting `aiplatform.googleapis.com/publisher/online_serving/token_count` with its `input` and `output` token types. Cloud Monitoring does not tell cached input tokens apart. The optional `models` list narrows the query by `resource.labels.model_user_id`; omitted or empty means all visible models. There is no user-supplied filter or `dynamic-profile`.
 
@@ -39,7 +40,7 @@ Requests are authenticated with an OAuth2 bearer token scoped to `https://www.go
 
 The module registers the asset type `tech.illuin.wombat-module.llm-vertexai` (`LLMVertexAIAsset`) with a profile configuration (`LLMVertexAIProfile`).
 
-For cross-cutting data formats such as `Country` and `LLMProvider`, refer to the [Generic Type Glossary](../type-glossary.md).
+For cross-cutting data formats such as `Country`, `ModelProviderId` and `ModelId`, refer to the [Generic Type Glossary](../type-glossary.md).
 
 ```yaml
 id: "vertex-gemini-flash" # required - Unique identifier for the asset.

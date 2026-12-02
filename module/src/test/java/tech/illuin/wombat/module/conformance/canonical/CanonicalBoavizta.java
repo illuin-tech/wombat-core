@@ -12,6 +12,7 @@ import tech.illuin.wombat.core.activity.kubernetes.RelativeCPUUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.boavizta.impact.BoaviztaEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClientConfig;
@@ -55,7 +56,7 @@ public final class CanonicalBoavizta implements CanonicalEngine
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         /* Decimals as sent, so that each figure's last digit tells how Boavizta rounded it */
         this.mapper = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-        this.resolver = new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(uri.toString(), null));
+        this.resolver = new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(uri.toString(), null), TermResolver.DIRECT);
     }
 
     @Override
@@ -82,8 +83,8 @@ public final class CanonicalBoavizta implements CanonicalEngine
             .toList();
 
         return this.instance(
-            profile.provider().name(),
-            profile.instanceType(),
+            profile.provider().key(),
+            profile.instanceType().key(),
             profile.location() == Country.WORLD ? WORLD_LOCATION : profile.location().alpha3(),
             (double) profile.lifespan().asHours(),
             totalHours,

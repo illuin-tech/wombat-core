@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.llm_anthropic.activity;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.core.activity.WombatActivityException;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
@@ -9,7 +10,7 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
@@ -60,7 +61,8 @@ class LLMAnthropicActivityResolverTest
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         LLMServiceActivity opus = data.services().get("claude-opus-5-5");
-        assertEquals(LLMProvider.anthropic, opus.provider());
+        assertEquals(ModelProviderId.of("anthropic"), opus.provider());
+        assertEquals(ModelId.of(LLMAnthropicModule.VOCABULARY, "claude-opus-5-5"), opus.model());
         assertEquals(FRANCE, opus.location());
         assertEquals(2500, opus.tokens().by(OUTPUT).orElseThrow());
         assertEquals(5.0, opus.requestCount());

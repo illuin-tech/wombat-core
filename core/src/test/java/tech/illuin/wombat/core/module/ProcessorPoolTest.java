@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 
 import java.util.List;
 import java.util.Set;
@@ -30,6 +31,7 @@ class ProcessorPoolTest
     private static final WombatServices SERVICES = new WombatServices(
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+        TermResolver.DIRECT,
         List.of()
     );
 

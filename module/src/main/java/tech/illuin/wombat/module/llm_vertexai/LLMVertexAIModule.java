@@ -2,11 +2,15 @@ package tech.illuin.wombat.module.llm_vertexai;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.llm_vertexai.activity.LLMVertexAIActivityResolver;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleClientConfig;
 
@@ -15,6 +19,9 @@ import java.util.Optional;
 public class LLMVertexAIModule implements WombatModule
 {
     public static final AssetType TYPE = AssetType.of("tech.illuin", "wombat-module", "llm-vertexai", ActivityRegime.MEASURED, ServiceFamily.LLM);
+    /** The model ids of its API, as reported in its usage */
+    public static final Vocabulary VOCABULARY = Vocabulary.of("vertexai");
+    public static final ModelProviderId PROVIDER = ModelProviderId.of("google_genai");
 
     @Override
     public AssetType type()
@@ -38,6 +45,12 @@ public class LLMVertexAIModule implements WombatModule
     public Optional<Class<? extends Asset>> assetClass()
     {
         return Optional.of(LLMVertexAIAsset.class);
+    }
+
+    @Override
+    public Optional<ReferentialFactory> referential()
+    {
+        return Optional.of(services -> Referential.of(VOCABULARY));
     }
 
     @Override

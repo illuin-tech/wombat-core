@@ -5,7 +5,8 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Container;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Node;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Pod;
@@ -85,7 +86,7 @@ public class KubernetesProfileInference
                 return Optional.empty();
             }
 
-            Optional<ServerProvider> clusterProvider = inventory.apiServerHost().flatMap(CloudPlacement::apiServerProvider);
+            Optional<ServerProviderId> clusterProvider = inventory.apiServerHost().flatMap(CloudPlacement::apiServerProvider);
             List<NodeKind> kinds = nodes.stream()
                 .sorted(Comparator.comparing(Node::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(node -> NodeKind.of(node, clusterProvider))
@@ -102,7 +103,15 @@ public class KubernetesProfileInference
             if (kind.isCloud())
             {
                 logger.info("Inferred a {} {} profile in {} from {} node(s)", kind.provider(), kind.instanceType(), location.alpha3(), dominant.size());
-                return Optional.of(new InferredCloudServerProfile(kind.provider(), kind.instanceType(), location, lifespan, dominant.size(), KubernetesProfileOrigin.NODES, warnings));
+                return Optional.of(new InferredCloudServerProfile(
+                    kind.provider(),
+                    CloudInstanceId.of(kind.instanceType()),
+                    location,
+                    lifespan,
+                    dominant.size(),
+                    KubernetesProfileOrigin.NODES,
+                    warnings
+                ));
             }
 
             if (kind.capacity().cpuCores() <= 0)
@@ -273,14 +282,14 @@ public class KubernetesProfileInference
      * @param instanceType null when unknown
      */
     private record NodeKind(
-        ServerProvider provider,
+        ServerProviderId provider,
         String instanceType,
         ResourceAmount capacity
     ) {
         /**
          * @param clusterProvider the provider of the managed API server, for nodes that do not tell theirs
          */
-        static NodeKind of(Node node, Optional<ServerProvider> clusterProvider)
+        static NodeKind of(Node node, Optional<ServerProviderId> clusterProvider)
         {
             return new NodeKind(
                 CloudPlacement.provider(node.providerId(), node.labels()).or(() -> clusterProvider).orElse(null),

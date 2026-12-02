@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
@@ -30,7 +31,7 @@ class AssetJsonTest
     private static final LLMStaticAsset ASSET = new LLMStaticAsset(
         AssetIdentity.of("llm", "env", LLMStaticModule.TYPE),
         new LLMStaticProfile(List.of(new LLMStaticProfile.ModelConfig(
-            LLMProvider.mistralai, "mistral-large-latest", Country.FRANCE, 1000L, 500, List.of(new ConstantScenario())
+            ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.FRANCE, 1000L, 500, List.of(new ConstantScenario())
         )))
     );
 

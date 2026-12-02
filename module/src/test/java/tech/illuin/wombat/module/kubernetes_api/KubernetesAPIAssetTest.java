@@ -17,7 +17,8 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 import tech.illuin.wombat.module.kubernetes_api.profile.InferredBareServerProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.InferredCloudServerProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileOrigin;
@@ -84,7 +85,7 @@ public class KubernetesAPIAssetTest
     void anInferredProfileKeepsTheAuth()
     {
         KubernetesAPIAsset inferred = serviceAccount()
-            .withProfile(new InferredCloudServerProfile(ServerProvider.aws, "m5.xlarge", Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
+            .withProfile(new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of("m5.xlarge"), Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
 
         assertEquals(new KubernetesAPIServiceAccountAuth(), inferred.auth());
     }
@@ -134,9 +135,9 @@ public class KubernetesAPIAssetTest
     void anInferredCloudProfileBecomesADeclaredOne()
     {
         KubernetesAPIAsset asset = asset("KUBECONFIG_PROD");
-        KubernetesAPIAsset inferred = asset.withProfile(new InferredCloudServerProfile(ServerProvider.aws, "m5.xlarge", Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
+        KubernetesAPIAsset inferred = asset.withProfile(new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of("m5.xlarge"), Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
 
-        assertEquals(new KubernetesAPICloudProfile(ServerProvider.aws, "m5.xlarge", Country.WORLD, Lifetime.ofYears(5)), inferred.profile());
+        assertEquals(new KubernetesAPICloudProfile(CloudProvider.aws.term(), CloudInstanceId.of("m5.xlarge"), Country.WORLD, Lifetime.ofYears(5)), inferred.profile());
         assertEquals(asset.identity(), inferred.identity());
         assertEquals(asset.auth(), inferred.auth());
     }

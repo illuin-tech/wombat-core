@@ -5,13 +5,13 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.module.llm_static.scenario.Scenario;
 
 import java.time.ZoneId;
@@ -36,7 +36,7 @@ public record LLMStaticProfile(
         this(ZoneOffset.UTC, models);
     }
 
-    public LLMStaticProfile(LLMProvider provider, String model, Country location, long requestPerYear, int outputTokenPerRequest, List<Scenario> scenarios)
+    public LLMStaticProfile(ModelProviderId provider, ModelId model, Country location, long requestPerYear, int outputTokenPerRequest, List<Scenario> scenarios)
     {
         this(ZoneOffset.UTC, List.of(new ModelConfig(provider, model, location, requestPerYear, outputTokenPerRequest, scenarios)));
     }
@@ -44,8 +44,8 @@ public record LLMStaticProfile(
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonClassDescription("Model, its traffic volume and the scenarios that shape it")
     public record ModelConfig(
-        @NotNull @JsonPropertyDescription("Foundation model provider") LLMProvider provider,
-        @NotBlank @JsonPropertyDescription("Model identifier, as listed by Ecologits") String model,
+        @NotNull @JsonPropertyDescription("Foundation model provider") ModelProviderId provider,
+        @NotNull @JsonPropertyDescription("Model identifier, as listed by Ecologits") ModelId model,
         @NotNull @JsonPropertyDescription("Country where inference is assumed to occur") Country location,
         @NotNull @PositiveOrZero @JsonPropertyDescription("Requests in a 365-day year, spread along the scenarios' shape") Long requestPerYear,
         @NotNull @PositiveOrZero @JsonPropertyDescription("Mean output tokens of a request") Integer outputTokenPerRequest,
@@ -61,7 +61,7 @@ public record LLMStaticProfile(
         /**
          * A model whose prompts are left unmodeled.
          */
-        public ModelConfig(LLMProvider provider, String model, Country location, Long requestPerYear, Integer outputTokenPerRequest, List<Scenario> scenarios)
+        public ModelConfig(ModelProviderId provider, ModelId model, Country location, Long requestPerYear, Integer outputTokenPerRequest, List<Scenario> scenarios)
         {
             this(provider, model, location, requestPerYear, outputTokenPerRequest, null, null, scenarios);
         }

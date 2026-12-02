@@ -11,8 +11,9 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
+import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleClient;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleRegion;
@@ -199,7 +200,13 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
             Country location = modelUsage == null ? Country.WORLD : modelUsage.location();
             long outputTokens = tokensIn(modelUsage, OUTPUT, slot);
             TokenUsage tokens = TokenUsage.of(INPUT, tokensIn(modelUsage, INPUT, slot)).with(OUTPUT, outputTokens);
-            services.put(model, new LLMServiceActivity(LLMProvider.google_genai, model, location, tokens, (double) outputTokens / profile.outputTokensPerRequest()));
+            services.put(model, new LLMServiceActivity(
+                LLMVertexAIModule.PROVIDER,
+                ModelId.of(LLMVertexAIModule.VOCABULARY, model),
+                location,
+                tokens,
+                (double) outputTokens / profile.outputTokensPerRequest()
+            ));
         });
         return services.isEmpty()
             ? Optional.empty()

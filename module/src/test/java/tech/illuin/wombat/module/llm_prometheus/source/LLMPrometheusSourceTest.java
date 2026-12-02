@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.node.TextNode;
 import feign.FeignException;
 import feign.Request;
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
@@ -40,8 +41,8 @@ class LLMPrometheusSourceTest
     {
         PrometheusClient client = mock(PrometheusClient.class);
         LLMPrometheusProfile profile = new LLMPrometheusProfile(
-            LLMProvider.mistralai,
-            "mistral-large-latest",
+            ModelProviderId.of("mistralai"),
+            ModelId.of("mistral-large-latest"),
             FRANCE,
             new LLMPrometheusProfile.DynamicProfile("sum(vllm:num_tokens_total)")
         );
@@ -67,8 +68,8 @@ class LLMPrometheusSourceTest
 
         LLMData llmData = (LLMData) dataList.getFirst();
         assertEquals("mistral-large-latest", llmData.serviceId());
-        assertEquals(LLMProvider.mistralai, llmData.provider());
-        assertEquals("mistral-large-latest", llmData.model());
+        assertEquals(ModelProviderId.of("mistralai"), llmData.provider());
+        assertEquals(ModelId.of("mistral-large-latest"), llmData.model());
         assertEquals(Country.FRANCE, llmData.location());
         assertEquals(420L, llmData.tokens().by(OUTPUT).orElseThrow());
     }
@@ -101,7 +102,7 @@ class LLMPrometheusSourceTest
         return new LLMPrometheusAsset(
             AssetIdentity.of("llm-prom", "prod", LLMPrometheusModule.TYPE),
             "http://localhost:9090", null, "user", SecretKey.of("PROM_PASSWORD"), Period.ZERO,
-            new LLMPrometheusProfile(LLMProvider.mistralai, "m", FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
+            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
         );
     }
 }

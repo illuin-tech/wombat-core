@@ -79,7 +79,7 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
             Map<String, LLMServiceActivity> serviceActivities = new LinkedHashMap<>();
             for (LLMStaticProfile.ModelConfig modelConfig : profile.models())
             {
-                String serviceId = modelConfig.model();
+                String serviceId = modelConfig.model().value();
                 if (!serviceIds.isEmpty() && !serviceIds.contains(serviceId))
                     continue;
 

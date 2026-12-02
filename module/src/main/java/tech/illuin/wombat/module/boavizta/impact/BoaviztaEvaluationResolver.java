@@ -8,7 +8,6 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaInstanceConfigResponse;
@@ -28,6 +27,9 @@ import tech.illuin.wombat.core.asset.profile.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ServerSpecification;
 
 import java.time.Duration;
@@ -37,6 +39,7 @@ import java.util.stream.Collectors;
 public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 {
     private final BoaviztaClient client;
+    private final TermResolver terms;
 
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
     private static final double FULL_LOAD = 100.0;
@@ -47,9 +50,10 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     private static final Logger logger = LoggerFactory.getLogger(BoaviztaEvaluationResolver.class);
 
-    public BoaviztaEvaluationResolver(BoaviztaClient client)
+    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms)
     {
         this.client = client;
+        this.terms = terms;
     }
 
     @Override
@@ -210,7 +214,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         return switch (profile) {
             case CloudServerProfile cloud -> this.client.getInstanceImpact(
                 true, (int) lifespanHours, CRITERIA,
-                new BoaviztaCloudInstanceImpactRequest(getProvider(cloud.provider()), cloud.instanceType(), usage)
+                new BoaviztaCloudInstanceImpactRequest(this.provider(cloud), this.instanceType(cloud), usage)
             );
             case BareServerProfile server -> this.client.getServerImpact(
                 true, (int) lifespanHours, CRITERIA,
@@ -390,7 +394,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     public ServerSpecification computeSpecification(ServerProfile profile)
     {
         return switch (profile) {
-            case CloudServerProfile cloud -> convert(this.client.getInstanceConfig(getProvider(cloud.provider()), cloud.instanceType()));
+            case CloudServerProfile cloud -> convert(this.client.getInstanceConfig(this.provider(cloud), this.instanceType(cloud)));
             case BareServerProfile server -> convert(server);
         };
     }
@@ -419,10 +423,17 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         );
     }
 
-    private static BoaviztaServerProvider getProvider(ServerProvider provider)
+    /* Boavizta knows its providers by name, and its instance types by the ids of their providers' offers */
+    private BoaviztaServerProvider provider(CloudServerProfile cloud)
     {
-        return BoaviztaServerProvider.forName(provider)
-            .orElseThrow(() -> new IllegalArgumentException("Unsupported Server provider: " + provider));
+        ServerProviderId provider = cloud.provider();
+        return BoaviztaServerProvider.forKey(this.terms.resolve(provider, BoaviztaModule.VOCABULARY).term().key())
+            .orElseThrow(() -> new IllegalArgumentException("Boavizta does not know cloud provider " + provider));
+    }
+
+    private String instanceType(CloudServerProfile cloud)
+    {
+        return this.terms.resolve(cloud.instanceType(), BoaviztaModule.VOCABULARY).term().key();
     }
 
     private static String getLocation(Country location)

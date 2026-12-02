@@ -1,7 +1,15 @@
 package tech.illuin.wombat.module;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
+import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
+import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.module.WombatServices;
+import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.kepler.KeplerModule;
@@ -19,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -27,9 +36,17 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 public class WombatModuleSPITest
 {
+    private static final WombatServices SERVICES = new WombatServices(
+        SecretResolver.standard(),
+        new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+        TermResolver.DIRECT,
+        List.of()
+    );
+
     @Test
     void serviceLoader_discoversAllBuiltInModules()
     {
@@ -98,6 +115,19 @@ public class WombatModuleSPITest
             assertFalse(PARAGRAPH_BREAK.matcher(description).replaceAll("").contains("\n"), localName + " breaks a line within a paragraph");
             assertFalse(description.endsWith("\n"), localName + " ends with a line break");
         }
+    }
+
+    @Test
+    void coreModules_declareDistinctVocabularies()
+    {
+        List<Vocabulary> vocabularies = CoreModules.all().stream()
+            .map(WombatModule::referential)
+            .flatMap(Optional::stream)
+            .map(factory -> factory.create(SERVICES))
+            .map(Referential::vocabulary)
+            .toList();
+
+        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits")), vocabularies);
     }
 
     private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";

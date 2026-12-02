@@ -8,12 +8,13 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 
 @JsonClassDescription("Served model and the PromQL query measuring its output tokens")
 public record LLMPrometheusProfile(
-    @NotNull @JsonPropertyDescription("Model provider") LLMProvider provider,
-    @NotBlank @JsonPropertyDescription("Model identifier") String model,
+    @NotNull @JsonPropertyDescription("Model provider") ModelProviderId provider,
+    @NotNull @JsonPropertyDescription("Model identifier") ModelId model,
     @NotNull @JsonPropertyDescription("Country where inference occurs") Country location,
     // The kebab-case @JsonAlias read assets persisted before 0.15, when properties were named that way
     @NotNull @Valid @JsonPropertyDescription("PromQL query configuration") @JsonAlias("dynamic-profile") DynamicProfile dynamicProfile
