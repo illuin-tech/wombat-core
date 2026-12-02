@@ -17,11 +17,12 @@ public final class MicrometerTags
     public static final String TAG_POWER_COVERS = "wombat.power.covers";
     public static final String TAG_POWER_STATE = "wombat.power.state";
 
-    public static final String METRIC_LLM_OUTPUT_TOKENS = "wombat.llm.output-tokens";
+    public static final String METRIC_LLM_TOKENS = "wombat.llm.tokens";
     public static final String METRIC_LLM_REQUEST_COUNT = "wombat.llm.request-count";
     public static final String TAG_LLM_PROVIDER = "wombat.llm.provider";
     public static final String TAG_LLM_MODEL = "wombat.llm.model";
     public static final String TAG_LLM_LOCATION = "wombat.llm.location";
+    public static final String TAG_LLM_TOKEN_KIND = "wombat.llm.token-kind";
 
     private MicrometerTags() {}
 }

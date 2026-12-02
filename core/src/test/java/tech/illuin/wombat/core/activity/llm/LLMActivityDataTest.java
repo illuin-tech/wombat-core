@@ -12,6 +12,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class LLMActivityDataTest
 {
@@ -20,8 +22,8 @@ class LLMActivityDataTest
     @Test
     void multiServiceActivityData_computesTotalsCorrectly()
     {
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 500L, 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, 1500L, 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(INPUT, 8000).with(OUTPUT, 500), 10.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, TokenUsage.of(OUTPUT, 1500), 30.0);
 
         LLMActivityData activityData = new LLMActivityData(
             ActivityRegime.MODELED,
@@ -31,7 +33,7 @@ class LLMActivityDataTest
         );
 
         assertEquals(ServiceFamily.LLM, activityData.family());
-        assertEquals(2000L, activityData.outputTokenCount());
+        assertEquals(TokenUsage.of(INPUT, 8000).with(OUTPUT, 2000), activityData.tokens());
         assertEquals(40.0, activityData.requestCount());
         assertEquals(2, activityData.services().size());
         assertEquals(Set.of("mistral-large", "gpt-4o"), activityData.serviceIds());
@@ -47,11 +49,11 @@ class LLMActivityDataTest
             LLMProvider.mistralai,
             "mistral-large",
             FRANCE,
-            1234L,
+            TokenUsage.of(OUTPUT, 1234),
             5
         );
 
-        assertEquals(1234L, activityData.outputTokenCount());
+        assertEquals(TokenUsage.of(OUTPUT, 1234), activityData.tokens());
         assertEquals(5.0, activityData.requestCount());
         assertEquals(1, activityData.services().size());
     }

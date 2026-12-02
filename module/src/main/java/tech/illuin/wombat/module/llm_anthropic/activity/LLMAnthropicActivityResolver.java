@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -25,6 +26,9 @@ import java.time.Instant;
 import java.util.*;
 
 import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 public class LLMAnthropicActivityResolver implements WombatActivityResolver
 {
@@ -48,21 +52,21 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
     {
         LLMAnthropicAsset anthropicAsset = (LLMAnthropicAsset) asset;
         LLMAnthropicProfile profile = anthropicAsset.profile();
-        Map<String, Map<Long, Long>> usage = this.usage(anthropicAsset, range, BucketWidth.forResolution(range.resolution()));
+        Map<String, Map<Long, TokenUsage>> usage = this.usage(anthropicAsset, range, BucketWidth.forResolution(range.resolution()));
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
 
         List<TimeRange> slots = range.split();
         long rangeStart = toEpochMs(range.start());
         long resolutionMs = range.resolution().toMillis();
 
-        Map<Long, Map<String, Long>> tokensPerSlot = new HashMap<>();
+        Map<Long, Map<String, TokenUsage>> tokensPerSlot = new HashMap<>();
         usage.forEach((model, perBucket) -> {
             if (!filteredServiceIds.isEmpty() && !filteredServiceIds.contains(model))
                 return;
             perBucket.forEach((bucketStart, tokens) -> {
                 long slotIndex = Math.clamp(Math.floorDiv(bucketStart - rangeStart, resolutionMs), 0, slots.size() - 1);
                 tokensPerSlot.computeIfAbsent(rangeStart + slotIndex * resolutionMs, s -> new LinkedHashMap<>())
-                    .merge(model, tokens, Long::sum);
+                    .merge(model, tokens, TokenUsage::plus);
             });
         });
 
@@ -76,9 +80,9 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
             : Optional.of(new AssetActivity(asset.identity(), activities));
     }
 
-    private static Optional<ActivityData> resolveSlot(LLMAnthropicProfile profile, TimeRange range, Set<String> filteredServiceIds, Map<Long, Map<String, Long>> tokensPerSlot)
+    private static Optional<ActivityData> resolveSlot(LLMAnthropicProfile profile, TimeRange range, Set<String> filteredServiceIds, Map<Long, Map<String, TokenUsage>> tokensPerSlot)
     {
-        Map<String, Long> tokensPerModel = tokensPerSlot.getOrDefault(toEpochMs(range.start()), Map.of());
+        Map<String, TokenUsage> tokensPerModel = tokensPerSlot.getOrDefault(toEpochMs(range.start()), Map.of());
         if (tokensPerModel.isEmpty())
             return Optional.empty();
 
@@ -88,19 +92,19 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
             model,
             profile.location(),
             tokens,
-            (double) tokens / profile.outputTokensPerRequest()
+            (double) tokens.by(OUTPUT).orElse(0L) / profile.outputTokensPerRequest()
         )));
 
         Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;
         return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, resolvedServiceIds, range, activities));
     }
 
-    private Map<String, Map<Long, Long>> usage(LLMAnthropicAsset asset, TimeRange range, BucketWidth width) throws WombatActivityException
+    private Map<String, Map<Long, TokenUsage>> usage(LLMAnthropicAsset asset, TimeRange range, BucketWidth width) throws WombatActivityException
     {
         return fetch(this.client, asset.profile(), range.start(), range.end(), width, asset.identity().id());
     }
 
-    private static Map<String, Map<Long, Long>> fetch(
+    private static Map<String, Map<Long, TokenUsage>> fetch(
         AnthropicAdminClient adminClient,
         LLMAnthropicProfile profile,
         Instant start,
@@ -111,7 +115,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
     {
         logger.debug("Fetching Anthropic usage for asset {} over [{}, {}) with {} buckets", assetId, start, end, width.code);
 
-        Map<String, Map<Long, Long>> usage = new TreeMap<>();
+        Map<String, Map<Long, TokenUsage>> usage = new TreeMap<>();
         String page = null;
         try {
             do {
@@ -138,7 +142,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
                         if (result.model() == null)
                             continue;
                         usage.computeIfAbsent(result.model(), m -> new TreeMap<>())
-                            .merge(bucketStart, result.outputTokens(), Long::sum);
+                            .merge(bucketStart, tokens(result), TokenUsage::plus);
                     }
                 }
                 page = report.hasMore() ? report.nextPage() : null;
@@ -149,6 +153,16 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
             throw new WombatActivityException("Anthropic usage report failed for asset " + assetId + ": " + e.getMessage(), e);
         }
         return usage;
+    }
+
+    /* The report counts uncached, cache-read and cache-creation input apart, all three being prompt tokens */
+    private static TokenUsage tokens(AnthropicUsageReport.Result result)
+    {
+        AnthropicUsageReport.CacheCreation creation = result.cacheCreation();
+        long cacheCreationTokens = creation == null ? 0L : creation.ephemeral1hInputTokens() + creation.ephemeral5mInputTokens();
+        return TokenUsage.of(INPUT, result.uncachedInputTokens() + cacheCreationTokens + result.cacheReadInputTokens())
+            .with(CACHED_INPUT, result.cacheReadInputTokens())
+            .with(OUTPUT, result.outputTokens());
     }
 
     private static List<String> nullIfEmpty(List<String> values)

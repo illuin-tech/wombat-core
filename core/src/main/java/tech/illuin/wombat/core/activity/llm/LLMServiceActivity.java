@@ -7,6 +7,11 @@ public record LLMServiceActivity(
     LLMProvider provider,
     String model,
     Country location,
-    long outputTokenCount,
+    TokenUsage tokens,
     double requestCount
-) {}
+) {
+    public LLMServiceActivity
+    {
+        tokens = tokens != null ? tokens : TokenUsage.NONE;
+    }
+}

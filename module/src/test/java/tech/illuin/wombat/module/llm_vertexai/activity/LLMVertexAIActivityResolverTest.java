@@ -12,6 +12,7 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.LLMProvider;
@@ -32,11 +33,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class LLMVertexAIActivityResolverTest
 {
     private static final String PROJECT = "projects/macro-theater-402700";
-    private static final String BASE_FILTER = "metric.type=\"aiplatform.googleapis.com/publisher/online_serving/token_count\" AND metric.labels.type=\"output\"";
+    private static final String BASE_FILTER = "metric.type=\"aiplatform.googleapis.com/publisher/online_serving/token_count\" AND (metric.labels.type=\"input\" OR metric.labels.type=\"output\")";
     private static final String FILTER = BASE_FILTER + " AND (resource.labels.model_user_id=\"gemini-2.5-flash\")";
     private static final String MODEL = "gemini-2.5-flash";
     private static final Instant START = Instant.parse("2026-10-06T20:00:00Z");
@@ -64,7 +67,7 @@ class LLMVertexAIActivityResolverTest
     void emitsOneActivityPerSlotWithProviderModelLocationAndRequests() throws Exception
     {
         when(this.client.query(any(), any(), any(), any(), any(), isNull())).thenReturn(response("""
-            {"timeSeries":[{"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"us-central1"}},"points":[
+            {"timeSeries":[{"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"us-central1"}},"points":[
               {"interval":{"endTime":"2026-10-06T23:00:00Z"},"value":{"int64Value":"250"}},
               {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"1000"}}
             ]}]}
@@ -83,11 +86,11 @@ class LLMVertexAIActivityResolverTest
         assertEquals(LLMProvider.google_genai, service.provider());
         assertEquals(MODEL, service.model());
         assertEquals(Country.US, service.location());
-        assertEquals(1000L, service.outputTokenCount());
+        assertEquals(1000L, service.tokens().by(OUTPUT).orElseThrow());
         assertEquals(2.0d, service.requestCount());
 
-        assertEquals(0L, ((LLMActivityData) activity.activity().get(1)).outputTokenCount());
-        assertEquals(250L, ((LLMActivityData) activity.activity().get(2)).outputTokenCount());
+        assertEquals(0L, ((LLMActivityData) activity.activity().get(1)).tokens().by(OUTPUT).orElseThrow());
+        assertEquals(250L, ((LLMActivityData) activity.activity().get(2)).tokens().by(OUTPUT).orElseThrow());
         assertEquals(0.5d, ((LLMActivityData) activity.activity().get(2)).requestCount());
     }
 
@@ -96,17 +99,17 @@ class LLMVertexAIActivityResolverTest
     {
         when(this.client.query(any(), any(), any(), any(), any(), isNull())).thenReturn(response("""
             {"timeSeries":[
-              {"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"100"}}]},
-              {"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"doubleValue":50.4}}]}
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"100"}}]},
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"doubleValue":50.4}}]}
             ],"nextPageToken":"p2"}
             """));
         when(this.client.query(any(), any(), any(), any(), any(), eq("p2"))).thenReturn(response("""
-            {"timeSeries":[{"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"7"}}]}]}
+            {"timeSeries":[{"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"7"}}]}]}
             """));
 
         AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
 
-        assertEquals(157L, ((LLMActivityData) activity.activity().getFirst()).outputTokenCount());
+        assertEquals(157L, ((LLMActivityData) activity.activity().getFirst()).tokens().by(OUTPUT).orElseThrow());
         verify(this.client, times(2)).query(any(), any(), any(), any(), any(), any());
     }
 
@@ -114,7 +117,7 @@ class LLMVertexAIActivityResolverTest
     void ignoresPointsOutsideTheRangeOrWithoutInterval() throws Exception
     {
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("""
-            {"timeSeries":[{"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[
+            {"timeSeries":[{"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[
               {"interval":{"endTime":"2026-10-06T20:00:00Z"},"value":{"int64Value":"9"}},
               {"interval":{"endTime":"2026-10-06T23:00:01Z"},"value":{"int64Value":"9"}},
               {"value":{"int64Value":"9"}}
@@ -123,7 +126,7 @@ class LLMVertexAIActivityResolverTest
 
         AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
 
-        activity.activity().forEach(data -> assertEquals(0L, ((LLMActivityData) data).outputTokenCount()));
+        activity.activity().forEach(data -> assertEquals(0L, ((LLMActivityData) data).tokens().by(OUTPUT).orElseThrow()));
     }
 
     @Test
@@ -134,7 +137,7 @@ class LLMVertexAIActivityResolverTest
         AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
 
         assertEquals(3, activity.activity().size());
-        activity.activity().forEach(data -> assertEquals(0L, ((LLMActivityData) data).outputTokenCount()));
+        activity.activity().forEach(data -> assertEquals(0L, ((LLMActivityData) data).tokens().by(OUTPUT).orElseThrow()));
     }
 
     @Test
@@ -201,9 +204,9 @@ class LLMVertexAIActivityResolverTest
             new LLMVertexAIProfile(500, null));
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("""
             {"timeSeries":[
-              {"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[
                 {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"1000"}}]},
-              {"resource":{"labels":{"model_user_id":"gemini-2.5-pro"}},"points":[
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-pro"}},"points":[
                 {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"250"}}]}
             ]}
             """));
@@ -212,8 +215,8 @@ class LLMVertexAIActivityResolverTest
         LLMActivityData first = (LLMActivityData) activity.activity().getFirst();
 
         assertEquals(Set.of(MODEL, "gemini-2.5-pro"), first.serviceIds());
-        assertEquals(1000L, first.services().get(MODEL).outputTokenCount());
-        assertEquals(250L, first.services().get("gemini-2.5-pro").outputTokenCount());
+        assertEquals(1000L, first.services().get(MODEL).tokens().by(OUTPUT).orElseThrow());
+        assertEquals(250L, first.services().get("gemini-2.5-pro").tokens().by(OUTPUT).orElseThrow());
         verify(this.client).query("folders/123", BASE_FILTER, START.toString(), THREE_HOURS.end().toString(), "3600s", null);
     }
 
@@ -244,6 +247,30 @@ class LLMVertexAIActivityResolverTest
             START.toString(), THREE_HOURS.end().toString(), "3600s", null);
     }
 
+    /* The type label tells input from output series, and a type the resolver doesn't know is left out */
+    @Test
+    void readsInputAndOutputTokensApart() throws Exception
+    {
+        when(this.client.query(any(), any(), any(), any(), any(), isNull())).thenReturn(response("""
+            {"timeSeries":[
+              {"metric":{"labels":{"type":"input"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"us-central1"}},"points":[
+                {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"40000"}}
+              ]},
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"us-central1"}},"points":[
+                {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"1000"}}
+              ]},
+              {"metric":{"labels":{"type":"unknown"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"us-central1"}},"points":[
+                {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"7"}}
+              ]}
+            ]}
+            """));
+
+        LLMActivityData first = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
+
+        assertEquals(TokenUsage.of(INPUT, 40000).with(OUTPUT, 1000), first.services().get(MODEL).tokens());
+        assertEquals(2.0, first.services().get(MODEL).requestCount());
+    }
+
     @Test
     void rejectsUsageWithoutModelLabels() throws Exception
     {
@@ -269,9 +296,9 @@ class LLMVertexAIActivityResolverTest
     {
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("""
             {"timeSeries":[
-              {"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"europe-west9"}},"points":[
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash","location":"europe-west9"}},"points":[
                 {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"500"}}]},
-              {"resource":{"labels":{"model_user_id":"gemini-2.5-pro","location":"unknown-region"}},"points":[
+              {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-pro","location":"unknown-region"}},"points":[
                 {"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"300"}}]}
             ]}
             """));

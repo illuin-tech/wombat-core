@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;
 import tech.illuin.wombat.core.source.persistence.micrometer.mapped.MappedMicrometerMetricPersister.Value;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
@@ -34,10 +35,13 @@ public class LLMMapper implements MappedMicrometerMetricPersister.Mapper
     {
         LLMData llmData = asLLMData(data);
 
-        return List.of(
-            new Value(METRIC_LLM_OUTPUT_TOKENS, llmData.outputTokens()),
+        List<Value> values = new ArrayList<>(List.of(
             new Value(METRIC_LLM_REQUEST_COUNT, llmData.requests())
-        );
+        ));
+        llmData.tokens().counts().forEach((kind, count) -> values.add(
+            new Value(METRIC_LLM_TOKENS, count, List.of(Tag.of(TAG_LLM_TOKEN_KIND, kind.name())))
+        ));
+        return values;
     }
 
     private static LLMData asLLMData(MetricData data)

@@ -15,9 +15,16 @@ public record GoogleQueryResponse(
 ) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TimeSeries(
+        @JsonProperty("metric") Metric metric,
         @JsonProperty("resource") Resource resource,
         @JsonProperty("points") List<Point> points
     ) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Metric(@JsonProperty("labels") MetricLabels labels) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record MetricLabels(@JsonProperty("type") String type) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Resource(@JsonProperty("labels") Labels labels) {}

@@ -8,7 +8,7 @@ Property names follow the format: configuration files (YAML) are written in keba
 
 ### `ServiceFamily`
 
-Represents a category of services which exhibit specific properties that define what their activity consist of ; for instance the activity of an `LLM` is defined in Wombat by the output-token count and the number of requests made.
+Represents a category of services which exhibit specific properties that define what their activity consist of ; for instance the activity of an `LLM` is defined in Wombat by its token counts and the number of requests made.
 Some parts of the Wombat pipeline will need to check the ServiceFamily in order to delegate data processing to the appropriate implementation.
 
 - **Supported Values**:
@@ -178,7 +178,10 @@ Workload volume metrics associated with a specific generative AI microservice.
   provider: "openai" # required - Foundation model provider (`anthropic`, `mistralai`, `openai`, etc.).
   model: "gpt-4o" # required - Model identifier.
   location: "USA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
-  output-token-count: 1500000 # required - Total number of generated output/completion tokens.
+  tokens: # required - Token counts by kind (`TokenUsage`), a kind left out being one its source does not measure.
+    INPUT: 45000000 # optional - Every prompt token, read from a cache or not.
+    CACHED_INPUT: 30000000 # optional - The prompt tokens read from a cache, which INPUT counts as well.
+    OUTPUT: 1500000 # optional - Every generated token, reasoning included.
   request-count: 4500.0 # required - Total number of inference API requests.
   ```
 - **Usage**: Used in `LLMActivityData` services mapping.

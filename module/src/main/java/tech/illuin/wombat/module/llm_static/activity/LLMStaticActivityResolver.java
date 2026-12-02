@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
@@ -32,6 +33,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 public class LLMStaticActivityResolver implements WombatActivityResolver
 {
@@ -90,13 +95,11 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
                         requestCount += modelConfig.requestPerYear() * shape * hours(subSlot.resolution()) / area;
                     }
                 }
-                long outputTokenCount = Math.round(requestCount * modelConfig.outputTokenPerRequest());
-
                 serviceActivities.put(serviceId, new LLMServiceActivity(
                     modelConfig.provider(),
                     modelConfig.model(),
                     modelConfig.location(),
-                    outputTokenCount,
+                    tokens(modelConfig, requestCount),
                     requestCount
                 ));
             }
@@ -111,6 +114,17 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
         }
 
         return Optional.of(new AssetActivity(asset.identity(), activities));
+    }
+
+    /* Each count follows the requests, the prompt tokens only when the model sets them */
+    private static TokenUsage tokens(LLMStaticProfile.ModelConfig modelConfig, double requestCount)
+    {
+        TokenUsage tokens = TokenUsage.of(OUTPUT, Math.round(requestCount * modelConfig.outputTokenPerRequest()));
+        if (modelConfig.inputTokenPerRequest() != null)
+            tokens = tokens.with(INPUT, Math.round(requestCount * modelConfig.inputTokenPerRequest()));
+        if (modelConfig.cachedInputTokenPerRequest() != null)
+            tokens = tokens.with(CACHED_INPUT, Math.round(requestCount * modelConfig.cachedInputTokenPerRequest()));
+        return tokens;
     }
 
     private static Duration resolveSamplingStep(Duration slotResolution)

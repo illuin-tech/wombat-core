@@ -22,6 +22,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
+
 /**
  * Ecologits called per request, as its own calculator does: each hour's requests times the impacts of one request of
  * that hour's tokens per request. A range is read as its midpoint, as Wombat reads it.
@@ -98,7 +100,7 @@ public final class CanonicalEcologits implements CanonicalEngine
         String provider = activity.provider().name();
         String model = activity.model() != null ? activity.model() : serviceId;
         String zone = activity.location() == Country.WORLD ? WORLD_ZONE : activity.location().alpha3();
-        double tokens = activity.outputTokenCount() / activity.requestCount();
+        double tokens = activity.tokens().by(OUTPUT).orElseThrow() / activity.requestCount();
 
         long floor = (long) Math.floor(tokens);
         CanonicalImpacts lower = this.request(provider, model, floor, zone);

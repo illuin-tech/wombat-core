@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.activity.WombatActivityException;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
@@ -27,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
 import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 @ExtendWith(MockitoExtension.class)
 class LLMActivityResolverTest
@@ -98,8 +100,8 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(filter.filterServiceIds(asset)).thenReturn(Set.of("mistral-large", "gpt-4o"));
 
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 500L, 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, 1500L, 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(
             t0, Map.of("mistral-large", s1),
             t1, Map.of("gpt-4o", s2)
@@ -119,7 +121,7 @@ class LLMActivityResolverTest
         assertEquals(ActivityRegime.MODELED, data1.regime());
         assertEquals(Set.of("mistral-large", "gpt-4o"), data1.serviceIds());
         assertEquals(1, data1.services().size());
-        assertEquals(500L, data1.outputTokenCount());
+        assertEquals(500L, data1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(10.0, data1.requestCount());
 
         // Verify Slot 2
@@ -129,7 +131,7 @@ class LLMActivityResolverTest
         assertEquals(ActivityRegime.MODELED, data2.regime());
         assertEquals(Set.of("mistral-large", "gpt-4o"), data2.serviceIds());
         assertEquals(1, data2.services().size());
-        assertEquals(1500L, data2.outputTokenCount());
+        assertEquals(1500L, data2.tokens().by(OUTPUT).orElseThrow());
         assertEquals(30.0, data2.requestCount());
     }
 
@@ -143,7 +145,7 @@ class LLMActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
 
-        LLMServiceActivity activity = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 500L, 10.0);
+        LLMServiceActivity activity = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("mistral-large", activity)));
 
         Optional<AssetActivity> result = resolver.resolve(asset, range, null);
@@ -154,7 +156,7 @@ class LLMActivityResolverTest
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
         assertEquals(START, data.range().start());
         assertEquals(mid, data.range().end());
-        assertEquals(500L, data.outputTokenCount());
+        assertEquals(500L, data.tokens().by(OUTPUT).orElseThrow());
     }
 
     @Test
@@ -166,8 +168,8 @@ class LLMActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
 
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 500L, 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, 1500L, 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0);
         Map<String, LLMServiceActivity> reported = Map.of("svc-1", s1, "svc-2", s2);
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
@@ -179,7 +181,7 @@ class LLMActivityResolverTest
 
         assertEquals(Set.of("svc-1", "svc-2"), data.serviceIds());
         assertEquals(2, data.services().size());
-        assertEquals(2000L, data.outputTokenCount());
+        assertEquals(2000L, data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data.requestCount());
     }
 
@@ -194,13 +196,13 @@ class LLMActivityResolverTest
         when(filter.filterServiceIds(asset)).thenReturn(Set.of("matched-by-key", "gpt-4o"));
 
         // Match 1: key is in filter ("matched-by-key")
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "other-model", FRANCE, 100L, 2.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "other-model", FRANCE, TokenUsage.of(OUTPUT, 100L), 2.0);
 
         // Match 2: model is in filter ("gpt-4o")
-        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, 200L, 4.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, TokenUsage.of(OUTPUT, 200L), 4.0);
 
         // No match: neither key nor model is in filter
-        LLMServiceActivity s3 = new LLMServiceActivity(LLMProvider.mistralai, "unrelated-model", FRANCE, 300L, 6.0);
+        LLMServiceActivity s3 = new LLMServiceActivity(LLMProvider.mistralai, "unrelated-model", FRANCE, TokenUsage.of(OUTPUT, 300L), 6.0);
 
         Map<String, LLMServiceActivity> reported = Map.of(
             "matched-by-key", s1,
@@ -220,7 +222,7 @@ class LLMActivityResolverTest
         assertTrue(data.services().containsKey("matched-by-key"));
         assertTrue(data.services().containsKey("arbitrary-key"));
         assertFalse(data.services().containsKey("unrelated-key"));
-        assertEquals(300L, data.outputTokenCount()); // 100 + 200
+        assertEquals(300L, data.tokens().by(OUTPUT).orElseThrow()); // 100 + 200
         assertEquals(6.0, data.requestCount()); // 2.0 + 4.0
     }
 
@@ -234,7 +236,7 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(filter.filterServiceIds(asset)).thenReturn(Set.of("non-existent-filter"));
 
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 500L, 10.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("svc-1", s1)));
 
         Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
@@ -251,7 +253,7 @@ class LLMActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
 
-        LLMServiceActivity activity = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, 500L, 10.0);
+        LLMServiceActivity activity = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(
             t0, Map.of("mistral-large", activity),
             t2, Map.of("mistral-large", activity)

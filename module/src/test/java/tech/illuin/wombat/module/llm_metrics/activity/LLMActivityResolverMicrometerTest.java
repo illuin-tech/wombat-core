@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 import static tech.illuin.wombat.core.source.persistence.micrometer.MicrometerTags.*;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 @ExtendWith(MockitoExtension.class)
 class LLMActivityResolverMicrometerTest
@@ -128,21 +129,21 @@ class LLMActivityResolverMicrometerTest
         assertEquals(ActivityRegime.MODELED, data1.regime());
         assertEquals(Set.of("mistral-service", "openai-service"), data1.serviceIds());
         assertEquals(2, data1.services().size());
-        assertEquals(2000L, data1.outputTokenCount());
+        assertEquals(2000L, data1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data1.requestCount());
 
         LLMServiceActivity mistral1 = data1.services().get("mistral-service");
         assertEquals(LLMProvider.mistralai, mistral1.provider());
         assertEquals("mistral-large", mistral1.model());
         assertEquals(Country.FRANCE, mistral1.location());
-        assertEquals(500L, mistral1.outputTokenCount());
+        assertEquals(500L, mistral1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(10.0, mistral1.requestCount());
 
         LLMServiceActivity openai1 = data1.services().get("openai-service");
         assertEquals(LLMProvider.openai, openai1.provider());
         assertEquals("gpt-4o", openai1.model());
         assertEquals(Country.US, openai1.location());
-        assertEquals(1500L, openai1.outputTokenCount());
+        assertEquals(1500L, openai1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(30.0, openai1.requestCount());
 
         // Validate Slot 2
@@ -152,7 +153,7 @@ class LLMActivityResolverMicrometerTest
         assertEquals(ActivityRegime.MODELED, data2.regime());
         assertEquals(Set.of("mistral-service", "openai-service"), data2.serviceIds());
         assertEquals(2, data2.services().size());
-        assertEquals(2000L, data2.outputTokenCount());
+        assertEquals(2000L, data2.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data2.requestCount());
     }
 
@@ -172,7 +173,7 @@ class LLMActivityResolverMicrometerTest
 
         assertEquals(Set.of("svc-1", "svc-2"), data.serviceIds());
         assertEquals(2, data.services().size());
-        assertEquals(2000L, data.outputTokenCount());
+        assertEquals(2000L, data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data.requestCount());
     }
 
@@ -198,7 +199,7 @@ class LLMActivityResolverMicrometerTest
         assertTrue(data.services().containsKey("matched-by-key"));
         assertTrue(data.services().containsKey("arbitrary-key"));
         assertFalse(data.services().containsKey("unrelated-key"));
-        assertEquals(300L, data.outputTokenCount()); // 100 + 200
+        assertEquals(300L, data.tokens().by(OUTPUT).orElseThrow()); // 100 + 200
         assertEquals(6.0, data.requestCount()); // 2.0 + 4.0
     }
 
@@ -231,7 +232,7 @@ class LLMActivityResolverMicrometerTest
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
         assertEquals(Set.of("svc-1"), data.serviceIds());
         assertEquals(1, data.services().size());
-        assertEquals(500L, data.outputTokenCount());
+        assertEquals(500L, data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(10.0, data.requestCount());
     }
 
@@ -247,8 +248,9 @@ class LLMActivityResolverMicrometerTest
             TAG_LLM_LOCATION, countryCode
         );
 
-        DistributionSummary.builder(METRIC_LLM_OUTPUT_TOKENS)
+        DistributionSummary.builder(METRIC_LLM_TOKENS)
             .tags(tags)
+            .tag(TAG_LLM_TOKEN_KIND, OUTPUT.name())
             .register(this.registry)
             .record(tokens);
 

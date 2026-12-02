@@ -9,7 +9,7 @@
 
 ## Description
 
-The **LLM Anthropic Module** queries the [Anthropic Admin API usage report](https://docs.anthropic.com/en/api/usage-cost-api) on demand to retrieve the output tokens consumed per Claude model over the evaluated time range.
+The **LLM Anthropic Module** queries the [Anthropic Admin API usage report](https://docs.anthropic.com/en/api/usage-cost-api) on demand to retrieve the tokens consumed per Claude model over the evaluated time range.
 
 Unlike source-based modules, it does not poll nor persist metrics in Wombat's metric store: usage is fetched from Anthropic whenever an evaluation or a timeline is requested, Anthropic being the system of record.
 
@@ -44,7 +44,7 @@ profile: # required - Usage scope and request estimation.
 ### Behavior
 
 - **Services**: each Claude model reported by Anthropic becomes a service of the asset, identified by its model identifier (e.g. `claude-sonnet-5-5`), with `anthropic` as provider.
-- **Activity**: only output tokens are accounted for. The request count is estimated as `output tokens / output-tokens-per-request`.
+- **Activity**: input tokens (uncached, written to the cache and read from it), cached input tokens (read from the cache) and output tokens are accounted for. The usage report counts no requests, so the request count is estimated as `output tokens / output-tokens-per-request`.
 - **Bucketing**: the usage report is fetched in a single paginated call, with daily buckets when the evaluation resolution is a whole number of days and hourly buckets otherwise. Usage is resolved per evaluation slot, the finest granularity being one hour.
 - **Empty usage**: time slots without any reported usage produce no activity, so an asset with no usage over the evaluated range yields no evaluation.
 
