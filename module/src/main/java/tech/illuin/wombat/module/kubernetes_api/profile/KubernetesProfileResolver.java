@@ -45,17 +45,18 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
     }
 
     /**
-     * Serves every asset of the type it is registered for: whether an asset's profile is left to infer is a setting an
-     * edit may change, so it is read on each {@link #resolve(Asset)} rather than decided once here.
+     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
+     * picked up once the asset is refreshed, which chooses its profile resolver again.
      */
     @Override
     public boolean accept(Asset asset)
     {
-        return true;
+        return asset.profile() instanceof InferableServerProfile;
     }
 
     /**
-     * @return the inferred profile of an asset declaring an {@link InferableServerProfile}, the declared profile otherwise
+     * @return the inferred profile of an asset declaring an {@link InferableServerProfile}, the declared profile of an
+     * asset edited to declare one and not refreshed yet
      */
     @Override
     public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException

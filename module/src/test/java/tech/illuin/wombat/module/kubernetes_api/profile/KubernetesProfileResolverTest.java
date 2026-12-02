@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,13 +66,13 @@ class KubernetesProfileResolverTest
     );
 
     @Test
-    void acceptsEveryAssetAndKeepsADeclaredProfileWithoutInferring() throws ProfileInferenceException
+    void acceptsOnlyAssetsLeftToInferAndKeepsADeclaredProfileWithoutInferring() throws ProfileInferenceException
     {
-        // Accepting does not depend on the profile, which an edit of the asset may switch to or from an inferred one
         ServerProfile declared = profile("m5.large");
         assertTrue(this.resolver.accept(asset(NO_HINTS)));
-        assertTrue(this.resolver.accept(asset(declared)));
+        assertFalse(this.resolver.accept(asset(declared)));
 
+        // An asset edited to declare its profile is still handed to the resolver until it is refreshed
         assertSame(declared, this.resolver.resolve(asset(declared)));
         verify(this.inference, times(0)).infer(any(), any(), any());
     }
