@@ -6,7 +6,8 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.module.llm_static.scenario.BatchActivityScenario;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
 import tech.illuin.wombat.module.llm_static.scenario.Scenario;
@@ -57,8 +58,8 @@ class LLMStaticProfileTest
         assertEquals(1, profile.models().size());
 
         LLMStaticProfile.ModelConfig model = profile.models().get(0);
-        assertEquals(LLMProvider.openai, model.provider());
-        assertEquals("gpt-4o", model.model());
+        assertEquals(ModelProviderId.of("openai"), model.provider());
+        assertEquals(ModelId.of("gpt-4o"), model.model());
         assertSame(Country.FRANCE, model.location());
         assertEquals(1, model.scenarios().size());
 
@@ -98,8 +99,8 @@ class LLMStaticProfileTest
         assertEquals(1, profile.models().size());
 
         LLMStaticProfile.ModelConfig model = profile.models().get(0);
-        assertEquals(LLMProvider.mistralai, model.provider());
-        assertEquals("mistral-large-latest", model.model());
+        assertEquals(ModelProviderId.of("mistralai"), model.provider());
+        assertEquals(ModelId.of("mistral-large-latest"), model.model());
         assertSame(Country.GERMANY, model.location());
         assertEquals(5_000L, model.requestPerYear());
         assertEquals(100, model.outputTokenPerRequest());
@@ -180,8 +181,8 @@ class LLMStaticProfileTest
         LLMStaticProfile original = new LLMStaticProfile(
             ZoneId.of("Europe/Paris"),
             List.of(new LLMStaticProfile.ModelConfig(
-                LLMProvider.openai,
-                "gpt-4o",
+                ModelProviderId.of("openai"),
+                ModelId.of("gpt-4o"),
                 Country.FRANCE,
                 1_000_000L,
                 800,
@@ -255,8 +256,8 @@ class LLMStaticProfileTest
         assertEquals(1, profile.models().size());
 
         LLMStaticProfile.ModelConfig model = profile.models().getFirst();
-        assertEquals(LLMProvider.openai, model.provider());
-        assertEquals("gpt-4o", model.model());
+        assertEquals(ModelProviderId.of("openai"), model.provider());
+        assertEquals(ModelId.of("gpt-4o"), model.model());
         assertSame(Country.FRANCE, model.location());
         assertEquals(1, model.scenarios().size());
     }

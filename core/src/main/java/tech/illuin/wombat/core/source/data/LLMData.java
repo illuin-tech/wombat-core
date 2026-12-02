@@ -3,7 +3,8 @@ package tech.illuin.wombat.core.source.data;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 
 import java.util.Objects;
@@ -19,8 +20,8 @@ import java.util.Objects;
 )
 public record LLMData(
     String serviceId,
-    LLMProvider provider,
-    String model,
+    ModelProviderId provider,
+    ModelId model,
     Country location,
     TokenUsage tokens,
     long requests

@@ -3,7 +3,8 @@ package tech.illuin.wombat.module.kubernetes_api.profile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 
 import java.util.Map;
 import java.util.Optional;
@@ -19,7 +20,7 @@ class CloudPlacementTest
         "azure:///subscriptions/abc/resourceGroups/rg/providers/Microsoft.Compute/virtualMachineScaleSets/pool/virtualMachines/0, azure",
         "scaleway://instance/fr-par-1/abc, scaleway",
     })
-    void theProviderIdSchemeTellsTheProvider(String providerId, ServerProvider provider)
+    void theProviderIdSchemeTellsTheProvider(String providerId, ServerProviderId provider)
     {
         assertEquals(Optional.of(provider), CloudPlacement.provider(providerId, Map.of()));
     }
@@ -28,7 +29,7 @@ class CloudPlacementTest
     void openstackNodesAreOvhcloudOnesOnlyWithItsLabels()
     {
         assertEquals(Optional.empty(), CloudPlacement.provider("openstack:///abc", Map.of()));
-        assertEquals(Optional.of(ServerProvider.ovhcloud), CloudPlacement.provider("openstack:///abc", Map.of("node.k8s.ovh/type", "standard")));
+        assertEquals(Optional.of(CloudProvider.ovhcloud.term()), CloudPlacement.provider("openstack:///abc", Map.of("node.k8s.ovh/type", "standard")));
     }
 
     @Test
@@ -47,7 +48,7 @@ class CloudPlacementTest
         "abc.api.k8s.fr-par.scw.cloud, scaleway",
         "gke-abc.europe-west9.gke.goog, gcp",
     })
-    void managedApiServersTellTheirProvider(String host, ServerProvider provider)
+    void managedApiServersTellTheirProvider(String host, ServerProviderId provider)
     {
         assertEquals(Optional.of(provider), CloudPlacement.apiServerProvider(host));
     }

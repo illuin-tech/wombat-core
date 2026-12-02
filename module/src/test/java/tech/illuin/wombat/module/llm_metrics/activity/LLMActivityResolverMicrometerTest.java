@@ -18,7 +18,8 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -95,7 +96,7 @@ class LLMActivityResolverMicrometerTest
     @Test
     void resolve_whenTargetAssetHasNoMetrics_returnsEmpty() throws WombatActivityException
     {
-        recordLLMMetric("other-asset", "service-1", LLMProvider.openai, "gpt-4o", "USA", 500, 10);
+        recordLLMMetric("other-asset", "service-1", ModelProviderId.of("openai"), "gpt-4o", "USA", 500, 10);
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
@@ -106,8 +107,8 @@ class LLMActivityResolverMicrometerTest
     @Test
     void resolve_withMultipleSlots_resolvesActivityDataPerSlot() throws WombatActivityException
     {
-        recordLLMMetric(ASSET_ID, "mistral-service", LLMProvider.mistralai, "mistral-large", "FRA", 500, 10);
-        recordLLMMetric(ASSET_ID, "openai-service", LLMProvider.openai, "gpt-4o", "USA", 1500, 30);
+        recordLLMMetric(ASSET_ID, "mistral-service", ModelProviderId.of("mistralai"), "mistral-large", "FRA", 500, 10);
+        recordLLMMetric(ASSET_ID, "openai-service", ModelProviderId.of("openai"), "gpt-4o", "USA", 1500, 30);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
         when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("mistral-service", "openai-service"));
@@ -133,15 +134,15 @@ class LLMActivityResolverMicrometerTest
         assertEquals(40.0, data1.requestCount());
 
         LLMServiceActivity mistral1 = data1.services().get("mistral-service");
-        assertEquals(LLMProvider.mistralai, mistral1.provider());
-        assertEquals("mistral-large", mistral1.model());
+        assertEquals(ModelProviderId.of("mistralai"), mistral1.provider());
+        assertEquals(ModelId.of("mistral-large"), mistral1.model());
         assertEquals(Country.FRANCE, mistral1.location());
         assertEquals(500L, mistral1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(10.0, mistral1.requestCount());
 
         LLMServiceActivity openai1 = data1.services().get("openai-service");
-        assertEquals(LLMProvider.openai, openai1.provider());
-        assertEquals("gpt-4o", openai1.model());
+        assertEquals(ModelProviderId.of("openai"), openai1.provider());
+        assertEquals(ModelId.of("gpt-4o"), openai1.model());
         assertEquals(Country.US, openai1.location());
         assertEquals(1500L, openai1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(30.0, openai1.requestCount());
@@ -160,8 +161,8 @@ class LLMActivityResolverMicrometerTest
     @Test
     void resolve_whenFilterIsNull_defaultsToAllActivitiesAndUsesKeysAsServiceIds() throws WombatActivityException
     {
-        recordLLMMetric(ASSET_ID, "svc-1", LLMProvider.mistralai, "mistral-large", "FRA", 500, 10);
-        recordLLMMetric(ASSET_ID, "svc-2", LLMProvider.openai, "gpt-4o", "USA", 1500, 30);
+        recordLLMMetric(ASSET_ID, "svc-1", ModelProviderId.of("mistralai"), "mistral-large", "FRA", 500, 10);
+        recordLLMMetric(ASSET_ID, "svc-2", ModelProviderId.of("openai"), "gpt-4o", "USA", 1500, 30);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
@@ -180,9 +181,9 @@ class LLMActivityResolverMicrometerTest
     @Test
     void resolve_whenFilterMatchesKeyOrModel_filtersCorrectly() throws WombatActivityException
     {
-        recordLLMMetric(ASSET_ID, "matched-by-key", LLMProvider.mistralai, "other-model", "FRA", 100, 2);
-        recordLLMMetric(ASSET_ID, "arbitrary-key", LLMProvider.openai, "gpt-4o", "USA", 200, 4);
-        recordLLMMetric(ASSET_ID, "unrelated-key", LLMProvider.mistralai, "unrelated-model", "FRA", 300, 6);
+        recordLLMMetric(ASSET_ID, "matched-by-key", ModelProviderId.of("mistralai"), "other-model", "FRA", 100, 2);
+        recordLLMMetric(ASSET_ID, "arbitrary-key", ModelProviderId.of("openai"), "gpt-4o", "USA", 200, 4);
+        recordLLMMetric(ASSET_ID, "unrelated-key", ModelProviderId.of("mistralai"), "unrelated-model", "FRA", 300, 6);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
         when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("matched-by-key", "gpt-4o"));
@@ -206,7 +207,7 @@ class LLMActivityResolverMicrometerTest
     @Test
     void resolve_whenFilterExcludesAllActivities_returnsEmpty() throws WombatActivityException
     {
-        recordLLMMetric(ASSET_ID, "svc-1", LLMProvider.mistralai, "mistral-large", "FRA", 500, 10);
+        recordLLMMetric(ASSET_ID, "svc-1", ModelProviderId.of("mistralai"), "mistral-large", "FRA", 500, 10);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
         when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("non-existent-filter"));
@@ -220,8 +221,8 @@ class LLMActivityResolverMicrometerTest
     @Test
     void resolve_withMultipleAssetsInRegistry_isolatesTargetAssetActivities() throws WombatActivityException
     {
-        recordLLMMetric(ASSET_ID, "svc-1", LLMProvider.mistralai, "mistral-large", "FRA", 500, 10);
-        recordLLMMetric("other-asset", "svc-2", LLMProvider.openai, "gpt-4o", "USA", 1500, 30);
+        recordLLMMetric(ASSET_ID, "svc-1", ModelProviderId.of("mistralai"), "mistral-large", "FRA", 500, 10);
+        recordLLMMetric("other-asset", "svc-2", ModelProviderId.of("openai"), "gpt-4o", "USA", 1500, 30);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
@@ -236,14 +237,14 @@ class LLMActivityResolverMicrometerTest
         assertEquals(10.0, data.requestCount());
     }
 
-    private void recordLLMMetric(String assetId, String serviceId, LLMProvider provider, String model, String countryCode, double tokens, double requests)
+    private void recordLLMMetric(String assetId, String serviceId, ModelProviderId provider, String model, String countryCode, double tokens, double requests)
     {
         Tags tags = Tags.of(
             TAG_ENVIRONMENT, "env-1",
             TAG_ASSET, assetId,
             TAG_ASSET_TYPE, "llm",
             TAG_SERVICE, serviceId,
-            TAG_LLM_PROVIDER, provider.name(),
+            TAG_LLM_PROVIDER, provider.value(),
             TAG_LLM_MODEL, model,
             TAG_LLM_LOCATION, countryCode
         );

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -194,7 +195,7 @@ class AssetConfigurationTest
         assertEquals("env", kubernetes.identity().environmentId());
         assertNull(kubernetes.auth());
         assertEquals(Duration.ofSeconds(10), kubernetes.readTimeout().orElseThrow());
-        assertEquals("m5.large", assertInstanceOf(KubernetesAPICloudProfile.class, kubernetes.profile()).instanceType());
+        assertEquals(CloudInstanceId.of("m5.large"), assertInstanceOf(KubernetesAPICloudProfile.class, kubernetes.profile()).instanceType());
 
         LLMPrometheusAsset prometheus = assertInstanceOf(LLMPrometheusAsset.class, JSON.readValue("""
             {

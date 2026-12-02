@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.source.data.MetricData;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
+import tech.illuin.wombat.core.term.TermResolver;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ class AssetMonitorTest
     private static final WombatServices SERVICES = new WombatServices(
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+        TermResolver.DIRECT,
         List.of()
     );
 

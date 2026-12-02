@@ -59,7 +59,7 @@ public class LLMPrometheusSource implements WombatSource
             .map(res -> res.firstValue().orElse(0.0d))
             .map(value -> Math.max(0L, Math.round(value)))
             .map(outputTokens -> new LLMData(
-                prometheusAsset.profile().model(),
+                prometheusAsset.profile().model().value(),
                 prometheusAsset.profile().provider(),
                 prometheusAsset.profile().model(),
                 prometheusAsset.profile().location(),

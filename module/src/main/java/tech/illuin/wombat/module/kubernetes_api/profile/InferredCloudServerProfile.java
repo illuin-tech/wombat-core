@@ -5,7 +5,8 @@ import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 
 import java.util.List;
 
@@ -13,8 +14,8 @@ import java.util.List;
  * @param nodeCount the number of nodes of this instance type
  */
 public record InferredCloudServerProfile(
-    ServerProvider provider,
-    String instanceType,
+    ServerProviderId provider,
+    CloudInstanceId instanceType,
     Country location,
     Lifetime lifespan,
     int nodeCount,

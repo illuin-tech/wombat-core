@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_static.activity;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.Country;
@@ -10,7 +11,7 @@ import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.kubernetes.RelativeCPUUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticAsset;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticProfile;
@@ -42,8 +43,8 @@ public class KubernetesStaticActivityResolverTest
         KubernetesStaticAsset asset = new KubernetesStaticAsset(
             AssetIdentity.of("k8s-static-1", "env-test", KubernetesStaticModule.TYPE),
             new KubernetesStaticProfile(
-                ServerProvider.aws,
-                "m5.xlarge",
+                ServerProviderId.of("aws"),
+                CloudInstanceId.of("m5.xlarge"),
                 Country.FRANCE,
                 Lifetime.ofYears(5),
                 ZoneOffset.UTC,
@@ -79,8 +80,8 @@ public class KubernetesStaticActivityResolverTest
         KubernetesStaticAsset asset = new KubernetesStaticAsset(
             AssetIdentity.of("k8s-static-2", "env-test", KubernetesStaticModule.TYPE),
             new KubernetesStaticProfile(
-                ServerProvider.aws,
-                "c5.2xlarge",
+                ServerProviderId.of("aws"),
+                CloudInstanceId.of("c5.2xlarge"),
                 Country.GERMANY,
                 Lifetime.ofYears(4),
                 ZoneOffset.UTC,
@@ -121,8 +122,8 @@ public class KubernetesStaticActivityResolverTest
         KubernetesStaticAsset asset = new KubernetesStaticAsset(
             AssetIdentity.of("k8s-static-3", "env-test", KubernetesStaticModule.TYPE),
             new KubernetesStaticProfile(
-                ServerProvider.aws,
-                "m5.2xlarge",
+                ServerProviderId.of("aws"),
+                CloudInstanceId.of("m5.2xlarge"),
                 Country.FRANCE,
                 Lifetime.ofYears(5),
                 3,
@@ -153,8 +154,8 @@ public class KubernetesStaticActivityResolverTest
         KubernetesStaticAsset asset = new KubernetesStaticAsset(
             AssetIdentity.of("k8s-static-daily", "env-test", KubernetesStaticModule.TYPE),
             new KubernetesStaticProfile(
-                ServerProvider.aws,
-                "c5.2xlarge",
+                ServerProviderId.of("aws"),
+                CloudInstanceId.of("c5.2xlarge"),
                 Country.FRANCE,
                 Lifetime.ofYears(4),
                 ZoneOffset.UTC,
@@ -192,8 +193,8 @@ public class KubernetesStaticActivityResolverTest
         KubernetesStaticAsset asset = new KubernetesStaticAsset(
             AssetIdentity.of("k8s-resolutions", "env-test", KubernetesStaticModule.TYPE),
             new KubernetesStaticProfile(
-                ServerProvider.aws,
-                "c5.2xlarge",
+                ServerProviderId.of("aws"),
+                CloudInstanceId.of("c5.2xlarge"),
                 Country.FRANCE,
                 Lifetime.ofYears(4),
                 ZoneOffset.UTC,

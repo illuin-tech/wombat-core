@@ -7,7 +7,8 @@ import tech.illuin.wombat.core.activity.WombatActivityException;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.conformance.ConformanceCore;
 import tech.illuin.wombat.module.conformance.ConformanceSidecars;
@@ -44,7 +45,7 @@ class LLMStaticConformanceTest
     {
         TimeRange range = new TimeRange(MONDAY_START, MONDAY_START.plus(Duration.ofDays(1)), Duration.ofHours(1));
 
-        assertConforms(core, asset(model(LLMProvider.openai, "gpt-4o", 1_000_000, 1_000, new ConstantScenario())), range);
+        assertConforms(core, asset(model(ModelProviderId.of("openai"), "gpt-4o", 1_000_000, 1_000, new ConstantScenario())), range);
     }
 
     @Test
@@ -74,7 +75,7 @@ class LLMStaticConformanceTest
     {
         TimeRange range = new TimeRange(MONDAY_START, MONDAY_START.plus(Duration.ofDays(7)), Duration.ofHours(1));
 
-        assertConforms(core, asset(officeWeek(), model(LLMProvider.mistralai, "mistral-large-latest", 500_000, 500, new ConstantScenario())), range);
+        assertConforms(core, asset(officeWeek(), model(ModelProviderId.of("mistralai"), "mistral-large-latest", 500_000, 500, new ConstantScenario())), range);
     }
 
     private static LLMStaticAsset asset(LLMStaticProfile.ModelConfig... models)
@@ -82,17 +83,17 @@ class LLMStaticConformanceTest
         return new LLMStaticAsset(AssetIdentity.of("llm-conformance", "conformance", LLMStaticModule.TYPE), new LLMStaticProfile(List.of(models)));
     }
 
-    private static LLMStaticProfile.ModelConfig model(LLMProvider provider, String name, long requestPerYear, int outputTokenPerRequest, ConstantScenario scenario)
+    private static LLMStaticProfile.ModelConfig model(ModelProviderId provider, String name, long requestPerYear, int outputTokenPerRequest, ConstantScenario scenario)
     {
-        return new LLMStaticProfile.ModelConfig(provider, name, Country.FRANCE, requestPerYear, outputTokenPerRequest, List.of(scenario));
+        return new LLMStaticProfile.ModelConfig(provider, ModelId.of(name), Country.FRANCE, requestPerYear, outputTokenPerRequest, List.of(scenario));
     }
 
     /* A constant at a tenth of an office-hours bell on weekdays */
     private static LLMStaticProfile.ModelConfig officeWeek()
     {
         return new LLMStaticProfile.ModelConfig(
-            LLMProvider.openai,
-            "gpt-4o",
+            ModelProviderId.of("openai"),
+            ModelId.of("gpt-4o"),
             Country.FRANCE,
             1_100_000L,
             800,

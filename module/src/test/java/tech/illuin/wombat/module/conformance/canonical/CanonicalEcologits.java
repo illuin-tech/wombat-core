@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.module.ecologits.impact.EcologitsEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClientConfig;
 
 import java.io.IOException;
@@ -46,7 +47,7 @@ public final class CanonicalEcologits implements CanonicalEngine
         /* No h2c upgrade: the sidecars' servers drop the body of an upgraded POST */
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         this.mapper = new ObjectMapper();
-        this.resolver = new EcologitsEvaluationResolver(EcologitsClientConfig.create(uri.toString(), null));
+        this.resolver = new EcologitsEvaluationResolver(EcologitsClientConfig.create(uri.toString(), null), TermResolver.DIRECT);
     }
 
     @Override
@@ -97,8 +98,8 @@ public final class CanonicalEcologits implements CanonicalEngine
     /* Ecologits takes whole tokens and is affine in them: a fractional count lies on the line between its neighbours */
     private CanonicalImpacts perRequest(String serviceId, LLMServiceActivity activity)
     {
-        String provider = activity.provider().name();
-        String model = activity.model() != null ? activity.model() : serviceId;
+        String provider = activity.provider().key();
+        String model = activity.model() != null ? activity.model().key() : serviceId;
         String zone = activity.location() == Country.WORLD ? WORLD_ZONE : activity.location().alpha3();
         double tokens = activity.tokens().by(OUTPUT).orElseThrow() / activity.requestCount();
 

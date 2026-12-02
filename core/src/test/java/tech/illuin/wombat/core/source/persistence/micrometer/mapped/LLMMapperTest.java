@@ -4,7 +4,8 @@ import io.micrometer.core.instrument.Tag;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -30,7 +31,7 @@ class LLMMapperTest
     @Test
     void mapTags_includesProviderModelLocation()
     {
-        LLMData data = new LLMData("service-1", LLMProvider.mistralai, "mistral-large-latest", FRANCE, TokenUsage.of(OUTPUT, 500), 1000);
+        LLMData data = new LLMData("service-1", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(OUTPUT, 500), 1000);
         List<Tag> tags = this.mapper.mapTags(IDENTITY, TYPE_LLM, data);
 
         assertTrue(tags.contains(Tag.of(TAG_ENVIRONMENT, "env-1")));
@@ -45,7 +46,7 @@ class LLMMapperTest
     @Test
     void mapValues_mapsTheRequestsAndOneTokenValuePerKind()
     {
-        LLMData data = new LLMData("service-1", LLMProvider.mistralai, "mistral-large-latest", FRANCE, TokenUsage.of(INPUT, 4000).with(OUTPUT, 500), 1000);
+        LLMData data = new LLMData("service-1", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.of(INPUT, 4000).with(OUTPUT, 500), 1000);
 
         assertEquals(List.of(
             new Value(METRIC_LLM_REQUEST_COUNT, 1000),
@@ -57,7 +58,7 @@ class LLMMapperTest
     @Test
     void mapValues_mapsNoTokenValueForAKindNotMeasured()
     {
-        LLMData data = new LLMData("service-1", LLMProvider.mistralai, "mistral-large-latest", FRANCE, TokenUsage.NONE, 3);
+        LLMData data = new LLMData("service-1", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), FRANCE, TokenUsage.NONE, 3);
 
         assertEquals(List.of(new Value(METRIC_LLM_REQUEST_COUNT, 3)), this.mapper.mapValues(data));
     }

@@ -6,7 +6,8 @@ import tech.illuin.wombat.core.asset.profile.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Container;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Node;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Pod;
@@ -44,8 +45,8 @@ class KubernetesProfileInferenceTest
 
         var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of("payments"), NO_HINTS));
 
-        assertEquals(ServerProvider.aws, profile.provider());
-        assertEquals("m5.xlarge", profile.instanceType());
+        assertEquals(CloudProvider.aws.term(), profile.provider());
+        assertEquals(CloudInstanceId.of("m5.xlarge"), profile.instanceType());
         assertSame(Country.WORLD, profile.location());
         assertEquals(Lifetime.ofYears(5), profile.lifespan());
         assertEquals(2, profile.nodeCount());
@@ -94,8 +95,8 @@ class KubernetesProfileInferenceTest
 
         var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
 
-        assertEquals(ServerProvider.ovhcloud, profile.provider());
-        assertEquals("b3-8", profile.instanceType());
+        assertEquals(CloudProvider.ovhcloud.term(), profile.provider());
+        assertEquals(CloudInstanceId.of("b3-8"), profile.instanceType());
         assertSame(Country.WORLD, profile.location());
     }
 

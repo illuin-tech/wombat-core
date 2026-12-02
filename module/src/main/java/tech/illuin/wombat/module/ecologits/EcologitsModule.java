@@ -6,7 +6,10 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClientConfig;
+import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationRequest;
 import tech.illuin.wombat.module.ecologits.impact.EcologitsEvaluationResolver;
 
 import java.util.Optional;
@@ -16,6 +19,8 @@ import static tech.illuin.wombat.module.ecologits.EcologitsSettings.DEFAULT;
 public class EcologitsModule implements WombatModule
 {
     public static final FamilyType TYPE = FamilyType.of("tech.illuin", "wombat-module", "ecologits", ServiceFamily.LLM);
+    /** The providers and models the Ecologits API takes */
+    public static final Vocabulary VOCABULARY = Vocabulary.of("ecologits");
 
     @Override
     public FamilyType type()
@@ -42,11 +47,17 @@ public class EcologitsModule implements WombatModule
     }
 
     @Override
+    public Optional<Referential> referential()
+    {
+        return Optional.of(Referential.of(VOCABULARY, EcologitsEstimationRequest.Provider.values()));
+    }
+
+    @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
         return Optional.of((services, asset) -> {
             EcologitsSettings settings = services.settings(TYPE, EcologitsSettings.class).orElse(DEFAULT);
-            return new EcologitsEvaluationResolver(EcologitsClientConfig.create(settings.uri(), settings.proxyUrl()));
+            return new EcologitsEvaluationResolver(EcologitsClientConfig.create(settings.uri(), settings.proxyUrl()), services.terms());
         });
     }
 }

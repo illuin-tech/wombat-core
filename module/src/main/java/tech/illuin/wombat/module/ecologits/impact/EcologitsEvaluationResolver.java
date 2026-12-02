@@ -8,7 +8,11 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationRequest;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationResponse;
@@ -28,14 +32,16 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 public class EcologitsEvaluationResolver implements WombatEvaluationResolver
 {
     private final EcologitsClient client;
+    private final TermResolver terms;
 
     /** Ecologits' world electricity mix, ISO 3166 having no code for the world. */
     private static final String WORLD_ZONE = "WOR";
     private static final Logger logger = LoggerFactory.getLogger(EcologitsEvaluationResolver.class);
 
-    public EcologitsEvaluationResolver(EcologitsClient client)
+    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms)
     {
         this.client = client;
+        this.terms = terms;
     }
 
     @Override
@@ -53,11 +59,12 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
         Map<String, LLMServiceActivity> targetServices = new LinkedHashMap<>();
         Set<String> serviceFilter = llmActivityData.serviceIds();
         llmActivityData.services().forEach((serviceId, serviceActivity) -> {
-            if (serviceFilter == null || serviceFilter.isEmpty() || serviceFilter.contains(serviceId) || (serviceActivity.model() != null && serviceFilter.contains(serviceActivity.model())))
+            if (serviceFilter == null || serviceFilter.isEmpty() || serviceFilter.contains(serviceId) || (serviceActivity.model() != null && serviceFilter.contains(serviceActivity.model().value())))
                 targetServices.put(serviceId, serviceActivity);
         });
 
         List<ServiceImpact> serviceImpacts = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
         for (Map.Entry<String, LLMServiceActivity> entry : targetServices.entrySet())
         {
             String serviceId = entry.getKey();
@@ -78,8 +85,8 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
                 continue;
             }
 
-            LLMProvider provider = serviceActivity.provider();
-            String model = serviceActivity.model() != null ? serviceActivity.model() : serviceId;
+            ModelProviderId provider = serviceActivity.provider();
+            ModelId model = serviceActivity.model() != null ? serviceActivity.model() : ModelId.of(serviceId);
             Country location = serviceActivity.location();
             /* We estimate a mean token count per request */
             long tokenPerRequest = Math.round(outputTokens.get() / serviceActivity.requestCount());
@@ -87,10 +94,23 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             if (provider == null)
                 throw new WombatEvaluationException("No provider specified for LLM service " + serviceId + " (asset " + asset.identity().id() + ")");
 
-            EcologitsEstimationResponse estimation = this.estimate(provider, model, location, tokenPerRequest);
+            /* Ecologits knows its providers by name, and its models by the ids of their vendors' APIs */
+            Optional<EcologitsEstimationRequest.Provider> ecologitsProvider = EcologitsEstimationRequest.Provider.forKey(
+                this.terms.resolve(provider, EcologitsModule.VOCABULARY).term().key()
+            );
+            if (ecologitsProvider.isEmpty())
+            {
+                logger.warn("Ecologits does not know provider {} of service {} (asset {}), the service is left out of the impact", provider, serviceId, asset.identity().id());
+                warnings.add("Ecologits does not know provider " + provider + ": service " + serviceId + " is left out of the impact");
+                continue;
+            }
+
+            String modelName = this.terms.resolve(model, EcologitsModule.VOCABULARY).term().key();
+            EcologitsEstimationResponse estimation = this.estimate(ecologitsProvider.get(), modelName, location, tokenPerRequest);
             if (!validate(estimation))
             {
                 logger.error("Ecologits returned no impact estimation for model {} of provider {} (asset {}), the model may not be registered in Ecologits", model, provider, asset.identity().id());
+                warnings.add("Ecologits has no estimation for model " + model + " of provider " + provider + ": service " + serviceId + " is left out of the impact");
                 continue;
             }
 
@@ -123,18 +143,17 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             globalFootprint,
             serviceImpacts,
             ImpactProvider.ECOLOGITS,
-            activity.range()
+            activity.range(),
+            ProfileOrigin.DECLARED,
+            warnings
         );
     }
 
-    private EcologitsEstimationResponse estimate(LLMProvider provider, String model, Country location, long outputTokenCount)
+    private EcologitsEstimationResponse estimate(EcologitsEstimationRequest.Provider provider, String modelName, Country location, long outputTokenCount)
     {
-        EcologitsEstimationRequest.Provider ecologitsProvider = EcologitsEstimationRequest.Provider.forName(provider)
-            .orElseThrow(() -> new IllegalArgumentException("Unsupported LLM provider: " + provider));
-
         EcologitsEstimationRequest request = new EcologitsEstimationRequest(
-            ecologitsProvider,
-            model,
+            provider,
+            modelName,
             outputTokenCount,
             electricityMixZone(location)
         );

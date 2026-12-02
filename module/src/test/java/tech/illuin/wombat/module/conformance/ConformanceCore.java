@@ -20,6 +20,7 @@ import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.conformance.canonical.CanonicalEngine;
 import tech.illuin.wombat.module.conformance.canonical.CanonicalImpacts;
 
@@ -90,7 +91,7 @@ public final class ConformanceCore
         Context context = new Context(List.of(new Environment(ENVIRONMENT, List.of(asset))));
         return new WombatCore(
             () -> context,
-            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), List.of()),
+            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
             (identity, type, metrics) -> {},
             List.of(this.module, new EngineModule(this.engine))
         );

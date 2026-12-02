@@ -13,10 +13,11 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
 import tech.illuin.wombat.module.llm_anthropic.connector.AnthropicAdminClient;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport;
@@ -88,8 +89,8 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
 
         Map<String, LLMServiceActivity> activities = new LinkedHashMap<>();
         tokensPerModel.forEach((model, tokens) -> activities.put(model, new LLMServiceActivity(
-            LLMProvider.anthropic,
-            model,
+            LLMAnthropicModule.PROVIDER,
+            ModelId.of(LLMAnthropicModule.VOCABULARY, model),
             profile.location(),
             tokens,
             (double) tokens.by(OUTPUT).orElse(0L) / profile.outputTokensPerRequest()

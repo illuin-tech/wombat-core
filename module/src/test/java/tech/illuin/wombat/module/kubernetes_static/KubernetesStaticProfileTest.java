@@ -7,7 +7,8 @@ import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.module.kubernetes_static.scenario.BatchActivityScenario;
 import tech.illuin.wombat.module.kubernetes_static.scenario.ConstantScenario;
 import tech.illuin.wombat.module.kubernetes_static.scenario.Scenario;
@@ -52,8 +53,8 @@ class KubernetesStaticProfileTest
         KubernetesStaticProfile profile = this.objectMapper.readValue(json, KubernetesStaticProfile.class);
 
         assertNotNull(profile);
-        assertEquals(ServerProvider.aws, profile.provider());
-        assertEquals("m5.large", profile.instanceType());
+        assertEquals(ServerProviderId.of("aws"), profile.provider());
+        assertEquals(CloudInstanceId.of("m5.large"), profile.instanceType());
         assertSame(Country.FRANCE, profile.location());
         assertEquals(Lifetime.ofYears(5), profile.lifespan());
         assertEquals(ZoneId.of("Europe/Paris"), profile.zoneId());
@@ -86,8 +87,8 @@ class KubernetesStaticProfileTest
         KubernetesStaticProfile profile = this.yamlMapper.readValue(json, KubernetesStaticProfile.class);
 
         assertNotNull(profile);
-        assertEquals(ServerProvider.gcp, profile.provider());
-        assertEquals("e2-standard-4", profile.instanceType());
+        assertEquals(ServerProviderId.of("gcp"), profile.provider());
+        assertEquals(CloudInstanceId.of("e2-standard-4"), profile.instanceType());
         assertSame(Country.GERMANY, profile.location());
         assertEquals(Lifetime.ofYears(4), profile.lifespan());
         assertEquals(ZoneId.of("UTC"), profile.zoneId());
@@ -219,8 +220,8 @@ class KubernetesStaticProfileTest
     void serializesAndDeserializesRoundTrip() throws JsonProcessingException
     {
         KubernetesStaticProfile profile = new KubernetesStaticProfile(
-            ServerProvider.aws,
-            "m5.xlarge",
+            ServerProviderId.of("aws"),
+            CloudInstanceId.of("m5.xlarge"),
             Country.FRANCE,
             Lifetime.ofYears(5),
             ZoneId.of("Europe/Paris"),
@@ -242,8 +243,8 @@ class KubernetesStaticProfileTest
     void constructorDefaultsZoneIdAndScenariosWhenNull()
     {
         KubernetesStaticProfile profile = new KubernetesStaticProfile(
-            ServerProvider.aws,
-            "m5.large",
+            ServerProviderId.of("aws"),
+            CloudInstanceId.of("m5.large"),
             Country.FRANCE,
             Lifetime.ofYears(5),
             null,

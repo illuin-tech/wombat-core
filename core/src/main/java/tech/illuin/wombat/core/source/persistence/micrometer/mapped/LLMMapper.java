@@ -24,8 +24,8 @@ public class LLMMapper implements MappedMicrometerMetricPersister.Mapper
             Tag.of(TAG_ASSET, identity.id()),
             Tag.of(TAG_ASSET_TYPE, type.name()),
             Tag.of(TAG_SERVICE, data.serviceId()),
-            Tag.of(TAG_LLM_PROVIDER, llmData.provider().name()),
-            Tag.of(TAG_LLM_MODEL, llmData.model()),
+            Tag.of(TAG_LLM_PROVIDER, llmData.provider().value()),
+            Tag.of(TAG_LLM_MODEL, llmData.model().value()),
             Tag.of(TAG_LLM_LOCATION, llmData.location().alpha3())
         );
     }

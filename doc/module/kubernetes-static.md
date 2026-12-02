@@ -6,6 +6,7 @@
 | **Family**         | `KUBERNETES_CONTAINER`                                               |
 | **Java Class**     | `tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule` |
 | **Components**     | `activity-resolver` (`KubernetesStaticActivityResolver`)             |
+| **Vocabulary**     | None: passes on the [terms](../type-glossary.md#term) users write |
 
 ## Description
 
@@ -24,14 +25,14 @@ Loads are fractions of one node's capacity, from `0.0` to `1.0`. A scenario that
 
 The module registers the asset type `tech.illuin.wombat-module.kubernetes-static` (`KubernetesStaticAsset`) with a profile configuration (`KubernetesStaticProfile`).
 
-For cross-cutting data formats such as `Duration`, `Lifetime`, `Country`, `ServerProvider`, `ZoneId`, `ApplicabilityFilter`, `Curve`, and `Smoothing`, refer to the [Generic Type Glossary](../type-glossary.md).
+For cross-cutting data formats such as `Duration`, `Lifetime`, `Country`, `ServerProviderId`, `CloudInstanceId`, `ZoneId`, `ApplicabilityFilter`, `Curve`, and `Smoothing`, refer to the [Generic Type Glossary](../type-glossary.md).
 
 ```yaml
 id: "k8s-static-backend" # required - Unique identifier for the asset.
 environment-id: "production" # required - Identifier of the environment (e.g. `production`, `simulation`).
 profile: # required - Static profile configuration.
-  provider: "aws" # required - Infrastructure provider (`aws`, `azure`, `gcp`, `ovhcloud`, `scaleway`).
-  instance-type: "c5.2xlarge" # required - Machine instance type (e.g. `c5.2xlarge`, `n2-standard-8`).
+  provider: "aws" # required - Infrastructure provider, a `ServerProviderId` term (Boavizta knows `aws`, `azure`, `gcp`, `ovhcloud`, `scaleway`).
+  instance-type: "c5.2xlarge" # required - Machine instance type, a `CloudInstanceId` term (e.g. `c5.2xlarge`, `n2-standard-8`).
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code (e.g. `FRA`, `USA`, `DEU`).
   lifespan: "5y" # required - Operational lifespan of server hardware (e.g. `5y`, `60m`, `1825d`).
   node-count: 1 # optional (default: 1) - Number of identical worker nodes in the cluster.

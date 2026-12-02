@@ -6,6 +6,7 @@
 | **Family**         | `KUBERNETES_CONTAINER`                                         |
 | **Java Class**     | `tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule` |
 | **Components**     | `source` (`KubernetesAPISource`), `profileResolver` (`KubernetesProfileResolver`) |
+| **Vocabulary**     | None: passes on the [terms](../type-glossary.md#term) users write |
 
 ## Description
 
@@ -20,7 +21,7 @@ Use this module when:
 
 The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` (`KubernetesAPIAsset`) with an associated server profile (`KubernetesAPIServerProfile`), declared by the user or [inferred from the cluster](#inferred).
 
-For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProvider` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
+For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProviderId`, `CloudInstanceId` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 
 `auth` selects how the cluster's API is reached: `kubeconfig`, a kubeconfig held by a secret, or `service-account`, the ServiceAccount of Wombat's own pod ([below](#service-account)).
 
@@ -42,8 +43,8 @@ read-timeout: "PT10S" # optional (default: client default) - HTTP read timeout f
 period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `30s`, `1m`, `5m`, `1h`).
 profile: # optional (default: inferred from the cluster) - Server hardware profile configuration, a cloud instance type, a bare server specification or an inferred one (see Profile Types).
   type: "cloud" # optional (default: `cloud`) - Profile type: `cloud` for a provider's instance type, `server` for a bare server specification, `inferred` to read it from the cluster.
-  provider: "aws" # required - Infrastructure provider (`aws`, `azure`, `gcp`, `ovhcloud`, `scaleway`).
-  instance-type: "m5.2xlarge" # required - Machine or virtual instance specification (e.g. `m5.xlarge`, `n2-standard-4`).
+  provider: "aws" # required - Infrastructure provider, a `ServerProviderId` term (Boavizta knows `aws`, `azure`, `gcp`, `ovhcloud`, `scaleway`).
+  instance-type: "m5.2xlarge" # required - Machine or virtual instance specification, a `CloudInstanceId` term (e.g. `m5.xlarge`, `n2-standard-4`).
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code (e.g. `FRA`, `USA`, `DEU`).
   lifespan: "5y" # required - Expected operational lifespan of server hardware (e.g. `5y`, `60m`, `1825d`).
 ```

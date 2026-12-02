@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -15,6 +16,7 @@ import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.kubernetes_api.connector.KubernetesClientSupplier;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
@@ -80,7 +82,7 @@ public class KubernetesAPIModuleTest
     @Test
     void providesAProfileResolverRejectingADeclaredProfile() throws Exception
     {
-        KubernetesAPICloudProfile declared = new KubernetesAPICloudProfile(ServerProvider.aws, "m5.xlarge", Country.FRANCE, Lifetime.ofYears(5));
+        KubernetesAPICloudProfile declared = new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5));
 
         try (KubernetesProfileResolver resolver = (KubernetesProfileResolver) this.module.profileResolver().orElseThrow().create(services(Map.of()), asset(declared)))
         {
@@ -120,6 +122,7 @@ public class KubernetesAPIModuleTest
         return new WombatServices(
             new EnvironmentSecretResolver(secrets::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+            TermResolver.DIRECT,
             List.of()
         );
     }

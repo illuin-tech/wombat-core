@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.boavizta.impact.BoaviztaEvaluationResolver;
 
 import java.util.List;
@@ -72,6 +73,7 @@ class BoaviztaModuleTest
         return new WombatServices(
             SecretResolver.standard(),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+            TermResolver.DIRECT,
             settings
         );
     }

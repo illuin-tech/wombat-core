@@ -6,7 +6,8 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.Aggregation;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.MetricGroup;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.TagGroup;
@@ -69,8 +70,8 @@ public class MicrometerLLMMetricResolver implements LLMMetricResolver
         if (serviceId == null)
             return;
 
-        LLMProvider provider = group.tag(TAG_LLM_PROVIDER).map(LLMProvider::valueOf).orElse(null);
-        String model = group.tag(TAG_LLM_MODEL).orElse(null);
+        ModelProviderId provider = group.tag(TAG_LLM_PROVIDER).map(ModelProviderId::of).orElse(null);
+        ModelId model = group.tag(TAG_LLM_MODEL).map(ModelId::of).orElse(null);
         Country location = group.tag(TAG_LLM_LOCATION).flatMap(Country::ofCode).orElse(null);
 
         activities.merge(serviceId, new LLMServiceActivity(provider, model, location, tokens, requests),

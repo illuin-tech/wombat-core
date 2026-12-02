@@ -12,7 +12,8 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 
 import java.util.List;
 
@@ -27,7 +28,7 @@ class MetricDataTest
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final KubernetesData KUBERNETES = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 2048.0);
-    private static final LLMData LLM = new LLMData("chat", LLMProvider.mistralai, "mistral-large-latest", Country.ofCode("FRA").orElseThrow(), TokenUsage.of(INPUT, 4000).with(OUTPUT, 120), 1L);
+    private static final LLMData LLM = new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.ofCode("FRA").orElseThrow(), TokenUsage.of(INPUT, 4000).with(OUTPUT, 120), 1L);
 
     @Test
     void metricData_isTaggedWithItsFamily()

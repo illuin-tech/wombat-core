@@ -2,6 +2,8 @@ package tech.illuin.wombat.module;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.kepler.KeplerModule;
@@ -19,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -98,6 +101,18 @@ public class WombatModuleSPITest
             assertFalse(PARAGRAPH_BREAK.matcher(description).replaceAll("").contains("\n"), localName + " breaks a line within a paragraph");
             assertFalse(description.endsWith("\n"), localName + " ends with a line break");
         }
+    }
+
+    @Test
+    void coreModules_declareDistinctVocabularies()
+    {
+        List<Vocabulary> vocabularies = CoreModules.all().stream()
+            .map(WombatModule::referential)
+            .flatMap(Optional::stream)
+            .map(Referential::vocabulary)
+            .toList();
+
+        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits")), vocabularies);
     }
 
     private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";

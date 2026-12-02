@@ -13,6 +13,8 @@ import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 
 import java.util.*;
 import java.util.concurrent.ExecutorService;
@@ -63,6 +65,13 @@ public final class WombatCore implements AutoCloseable
             default -> {}
         }
 
+        Optional<Vocabulary> vocabulary = module.referential().map(Referential::vocabulary);
+        if (vocabulary.filter(Vocabulary.WOMBAT::equals).isPresent())
+            throw new IllegalArgumentException("Module " + name + " declares vocabulary " + Vocabulary.WOMBAT + ", which belongs to Wombat itself");
+        Optional<WombatModule> declaring = vocabulary.flatMap(this::declaringModule);
+        if (declaring.isPresent())
+            throw new IllegalArgumentException("Module " + name + " declares vocabulary " + vocabulary.get() + ", already declared by module " + declaring.get().type().name());
+
         this.modules.put(name, module);
         logger.info("Registered module {} under {}", module.getClass().getSimpleName(), name);
     }
@@ -103,6 +112,17 @@ public final class WombatCore implements AutoCloseable
         return calculator;
     }
 
+    /**
+     * @return the referentials of the registered modules, in registration order
+     */
+    public List<Referential> referentials()
+    {
+        return this.modules.values().stream()
+            .map(WombatModule::referential)
+            .flatMap(Optional::stream)
+            .toList();
+    }
+
     @Override
     public void close()
     {
@@ -136,6 +156,13 @@ public final class WombatCore implements AutoCloseable
         return this.modules.values().stream()
             .filter(module -> isServedBy(type, module.type()))
             .anyMatch(module -> feature.apply(module).isPresent());
+    }
+
+    private Optional<WombatModule> declaringModule(Vocabulary vocabulary)
+    {
+        return this.modules.values().stream()
+            .filter(module -> module.referential().map(Referential::vocabulary).filter(vocabulary::equals).isPresent())
+            .findFirst();
     }
 
     private static boolean isServedBy(AssetType type, ModuleType moduleType)

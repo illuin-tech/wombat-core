@@ -27,6 +27,7 @@ import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
+import tech.illuin.wombat.core.term.TermResolver;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ class AssetEvaluatorTest
     private static final WombatServices SERVICES = new WombatServices(
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+        TermResolver.DIRECT,
         List.of()
     );
     private static final TimeRange RANGE = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1_000));

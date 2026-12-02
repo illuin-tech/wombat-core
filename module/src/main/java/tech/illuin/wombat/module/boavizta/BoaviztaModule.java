@@ -6,7 +6,10 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClientConfig;
+import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerProvider;
 import tech.illuin.wombat.module.boavizta.impact.BoaviztaEvaluationResolver;
 
 import java.util.Optional;
@@ -16,6 +19,8 @@ import static tech.illuin.wombat.module.boavizta.BoaviztaSettings.DEFAULT;
 public class BoaviztaModule implements WombatModule
 {
     public static final FamilyType TYPE = FamilyType.of("tech.illuin", "wombat-module", "boavizta", ServiceFamily.KUBERNETES_CONTAINER);
+    /** The cloud providers and instance types the Boavizta API takes */
+    public static final Vocabulary VOCABULARY = Vocabulary.of("boavizta");
 
     @Override
     public FamilyType type()
@@ -42,11 +47,17 @@ public class BoaviztaModule implements WombatModule
     }
 
     @Override
+    public Optional<Referential> referential()
+    {
+        return Optional.of(Referential.of(VOCABULARY, BoaviztaServerProvider.values()));
+    }
+
+    @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
         return Optional.of((services, asset) -> {
             BoaviztaSettings settings = services.settings(TYPE, BoaviztaSettings.class).orElse(DEFAULT);
-            return new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(settings.uri(), settings.proxyUrl()));
+            return new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(settings.uri(), settings.proxyUrl()), services.terms());
         });
     }
 }

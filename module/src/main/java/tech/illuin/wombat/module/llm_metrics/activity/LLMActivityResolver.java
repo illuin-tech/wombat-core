@@ -55,7 +55,7 @@ public class LLMActivityResolver implements WombatActivityResolver
         {
             Map<String, LLMServiceActivity> filtered = new LinkedHashMap<>();
             activities.forEach((key, activity) -> {
-                if (filteredServiceIds.contains(key) || filteredServiceIds.contains(activity.model()))
+                if (filteredServiceIds.contains(key) || (activity.model() != null && filteredServiceIds.contains(activity.model().value())))
                     filtered.put(key, activity);
             });
             activities = filtered;

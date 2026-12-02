@@ -100,30 +100,41 @@ Geographical country location code, adhering to ISO 3166-1 alpha-3 (or alpha-2).
 - **World**: `XXX` stands for the world as a whole.
 - **Usage**: Used in server and cloud asset profiles to resolve localized carbon intensity factors (grid emissions).
 
-### `ServerProvider`
+### `ServerProviderId`
 
-Infrastructure and cloud hosting provider identifier.
+The infrastructure provider of a server, as a [`Term`](#term).
 
-- **Supported Values**:
-  - `aws` : Amazon Web Services
-  - `azure` : Microsoft Azure
-  - `gcp` : Google Cloud Platform
-  - `ovhcloud` : OVHcloud
-  - `scaleway` : Scaleway
-- **Usage**: Used in server profiles to look up instance architecture specifications and manufacturing footprints in the Boavizta dataset.
+- **Boavizta's providers**: `aws` (Amazon Web Services), `azure` (Microsoft Azure), `gcp` (Google Cloud Platform), `ovhcloud` (OVHcloud), `scaleway` (Scaleway). A provider Boavizta does not know fails the asset's evaluation, saying so.
+- **Usage**: Used in cloud server profiles to look up instance architecture specifications and manufacturing footprints in the Boavizta dataset.
 
-### `LLMProvider`
+### `CloudInstanceId`
 
-Foundation model and Generative AI provider identifier.
+The instance type of a cloud server, as a [`Term`](#term), e.g. `m5.xlarge`, `n2-standard-4`.
 
-- **Supported Values**:
-  - `anthropic` : Anthropic (e.g. Claude series)
-  - `mistralai` : Mistral AI (e.g. Mistral, Mixtral)
-  - `openai` : OpenAI (e.g. GPT-4o, GPT-4o-mini)
-  - `huggingface_hub` : Hugging Face Hub (open weights)
-  - `cohere` : Cohere
-  - `google_genai` : Google Gemini / Vertex AI
-- **Usage**: Used in LLM profiles (`llm-prometheus`, `llm-static`, `llm-simulated`) for token footprint modeling.
+- **Usage**: Used in cloud server profiles, with their `ServerProviderId`, to look up the instance in the Boavizta dataset.
+
+### `Term`
+
+The name of a thing in a vocabulary, i.e. the names some system gives to things (the model ids of a vendor's API, the providers Ecologits knows…).
+
+- **Format**: `vocabulary:key`, e.g. `hf:Qwen/Qwen3-32B`. The vocabulary is lowercase letters, digits and hyphens, starting with a letter.
+- **Wombat's vocabulary**: a term naming no vocabulary belongs to `wombat`, so `anthropic` and `wombat:anthropic` are the same term, written `anthropic`.
+- **Reading**: what precedes the first `:` is a vocabulary only when it has that format, so `anthropic.claude-3-5-sonnet-20240620-v1:0` is a key as a whole. A key that would otherwise read as another vocabulary keeps its prefix: `wombat:llama3:8b`.
+- **Vocabularies**: a term may name any vocabulary. Those declared by the built-in modules are `anthropic` (llm-anthropic's model ids), `vertexai` (llm-vertexai's model ids), `ecologits` (the providers and models the Ecologits API takes) and `boavizta` (the cloud providers and instance types the BoaviztAPI takes).
+- **Translation**: a component calling a system with a vocabulary of its own translates the term into it; until equivalences are known, it keeps the term's key, e.g. `anthropic:claude-sonnet-4-5` is sent to Ecologits as `claude-sonnet-4-5`.
+
+### `ModelProviderId`
+
+The provider of a model, as a [`Term`](#term).
+
+- **Ecologits' providers**: `anthropic`, `mistralai`, `openai`, `huggingface_hub` (open weights, whose model is a Hugging Face repository id), `cohere`, `google_genai`. A provider Ecologits does not know leaves its service out of the impact, with a warning.
+- **Usage**: Used in LLM profiles (`llm-prometheus`, `llm-static`, `llm-simulated`) and LLM activity.
+
+### `ModelId`
+
+A model, as a [`Term`](#term), e.g. `claude-sonnet-4-6`, `hf:Qwen/Qwen3-32B`.
+
+- **Usage**: Used in LLM profiles (`llm-prometheus`, `llm-static`, `llm-simulated`) and LLM activity. A model Ecologits has no estimation for leaves its service out of the impact, with a warning.
 
 ## 4. Activity & Metric Types
 
@@ -175,8 +186,8 @@ Workload volume metrics associated with a specific generative AI microservice.
 
 - **Structure**:
   ```yaml
-  provider: "openai" # required - Foundation model provider (`anthropic`, `mistralai`, `openai`, etc.).
-  model: "gpt-4o" # required - Model identifier.
+  provider: "openai" # required - Model provider, a `ModelProviderId`.
+  model: "gpt-4o" # required - Model, a `ModelId`.
   location: "USA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
   tokens: # required - Token counts by kind (`TokenUsage`), a kind left out being one its source does not measure.
     INPUT: 45000000 # optional - Every prompt token, read from a cache or not.

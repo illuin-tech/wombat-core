@@ -2,9 +2,10 @@ package tech.illuin.wombat.core.activity.llm;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
+import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.LLMProvider;
+import tech.illuin.wombat.core.asset.term.ModelProviderId;
 
 import java.time.Instant;
 import java.util.Map;
@@ -22,8 +23,8 @@ class LLMActivityDataTest
     @Test
     void multiServiceActivityData_computesTotalsCorrectly()
     {
-        LLMServiceActivity s1 = new LLMServiceActivity(LLMProvider.mistralai, "mistral-large", FRANCE, TokenUsage.of(INPUT, 8000).with(OUTPUT, 500), 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(LLMProvider.openai, "gpt-4o", FRANCE, TokenUsage.of(OUTPUT, 1500), 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 8000).with(OUTPUT, 500), 10.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500), 30.0);
 
         LLMActivityData activityData = new LLMActivityData(
             ActivityRegime.MODELED,
@@ -46,8 +47,8 @@ class LLMActivityDataTest
             ActivityRegime.MEASURED,
             "model-1",
             RANGE,
-            LLMProvider.mistralai,
-            "mistral-large",
+            ModelProviderId.of("mistralai"),
+            ModelId.of("mistral-large"),
             FRANCE,
             TokenUsage.of(OUTPUT, 1234),
             5

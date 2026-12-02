@@ -11,7 +11,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -51,8 +52,8 @@ class KubernetesAPIServerProfileTest
 
         KubernetesAPICloudProfile profile = assertInstanceOf(KubernetesAPICloudProfile.class, this.objectMapper.readValue(json, KubernetesAPIServerProfile.class));
 
-        assertEquals(ServerProvider.aws, profile.provider());
-        assertEquals("m5.large", profile.instanceType());
+        assertEquals(ServerProviderId.of("aws"), profile.provider());
+        assertEquals(CloudInstanceId.of("m5.large"), profile.instanceType());
         assertSame(Country.FRANCE, profile.location());
         assertEquals(Lifetime.ofYears(5), profile.lifespan());
         assertEquals(1, profile.nodeCount());
@@ -132,7 +133,7 @@ class KubernetesAPIServerProfileTest
 
     private static KubernetesAPICloudProfile cloud()
     {
-        return new KubernetesAPICloudProfile(ServerProvider.aws, "m5.large", Country.FRANCE, Lifetime.ofYears(5));
+        return new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), Country.FRANCE, Lifetime.ofYears(5));
     }
 
     private static KubernetesAPIBareServerProfile server(BareServerProfile.CPU cpu)

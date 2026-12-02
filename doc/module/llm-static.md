@@ -6,6 +6,7 @@
 | **Family**         | `LLM`                                                  |
 | **Java Class**     | `tech.illuin.wombat.module.llm_static.LLMStaticModule` |
 | **Components**     | `activity-resolver` (`LLMStaticActivityResolver`)      |
+| **Vocabulary**     | None: passes on the [terms](../type-glossary.md#term) users write |
 
 ## Description
 
@@ -31,7 +32,7 @@ The year is an average one: a model holds its volume over any 365-day year when 
 
 The module registers the asset type `tech.illuin.wombat-module.llm-static` (`LLMStaticAsset`) with a static profile configuration (`LLMStaticProfile`).
 
-For cross-cutting data formats such as `Duration`, `Country`, `LLMProvider`, `ZoneId`, `ApplicabilityFilter`, `Curve`, and `Smoothing`, refer to the [Generic Type Glossary](../type-glossary.md).
+For cross-cutting data formats such as `Duration`, `Country`, `ModelProviderId`, `ModelId`, `ZoneId`, `ApplicabilityFilter`, `Curve`, and `Smoothing`, refer to the [Generic Type Glossary](../type-glossary.md).
 
 ```yaml
 id: "llm-static-assistant" # required - Unique identifier for the asset.
@@ -39,8 +40,8 @@ environment-id: "production" # required - Identifier of the environment (e.g. `p
 profile: # required - Multi-model profile configuration.
   zone-id: "UTC" # optional (default: UTC) - Timezone the scenarios' times are evaluated in (e.g. `UTC`, `Europe/Paris`).
   models: # required - List of foundation models, their volumes and the scenarios that shape them.
-    - provider: "openai" # required - Foundation model provider (`anthropic`, `mistralai`, `openai`, etc.).
-      model: "gpt-5.5-pro" # required - Model identifier (e.g. `gpt-5.5-pro`, `claude-sonnet-4-6` ; see ecologits for their list of models https://github.com/mlco2/ecologits/blob/main/ecologits/data/models.json).
+    - provider: "openai" # required - Foundation model provider, a `ModelProviderId` term (`anthropic`, `mistralai`, `openai`, etc.).
+      model: "gpt-5.5-pro" # required - Model identifier, a `ModelId` term (e.g. `gpt-5.5-pro`, `claude-sonnet-4-6` ; see ecologits for their list of models https://github.com/mlco2/ecologits/blob/main/ecologits/data/models.json).
       location: "USA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code (e.g. `USA`, `FRA`, `IRL`).
       request-per-year: 2000000 # required - Requests in a 365-day year, spread along the scenarios' shape.
       output-token-per-request: 350 # required - Mean output tokens of a request.

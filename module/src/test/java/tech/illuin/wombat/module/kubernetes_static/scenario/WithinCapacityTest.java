@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProvider;
+import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticAsset;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticProfile;
@@ -91,7 +92,7 @@ class WithinCapacityTest
     {
         return new KubernetesStaticAsset(
             AssetIdentity.of("k8s-capacity", "env-test", KubernetesStaticModule.TYPE),
-            new KubernetesStaticProfile(ServerProvider.aws, "c5.2xlarge", Country.FRANCE, Lifetime.ofYears(4), 1, ZoneOffset.UTC, List.of(scenarios))
+            new KubernetesStaticProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.2xlarge"), Country.FRANCE, Lifetime.ofYears(4), 1, ZoneOffset.UTC, List.of(scenarios))
         );
     }
 }
