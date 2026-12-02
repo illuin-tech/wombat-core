@@ -23,6 +23,18 @@ public class KubernetesMetricsModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Resolves the activity of Kubernetes assets from persisted metrics sourced for them: CPU usage, container shares, locations and measured power.
+
+            It serves every asset of the family whose own module resolves no activity, typically sourced ones such as `kubernetes-api` or `kepler`.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/kubernetes-metrics)\
+            """);
+    }
+
+    @Override
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
         return Optional.of((services, asset) -> new KubernetesActivityResolver(services.metrics().kubernetes()));

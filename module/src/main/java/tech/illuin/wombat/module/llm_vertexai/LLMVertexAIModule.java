@@ -23,6 +23,18 @@ public class LLMVertexAIModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Reads the output tokens of the models served through Vertex AI, such as Gemini, from the [Google Cloud Monitoring API](https://cloud.google.com/monitoring/api/v3), on demand.
+
+            It fits LLM workloads on Google Cloud, scoped to a project, a folder or an organization: nothing is polled nor stored in Wombat.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/llm-vertexai)\
+            """);
+    }
+
+    @Override
     public Optional<Class<? extends Asset>> assetClass()
     {
         return Optional.of(LLMVertexAIAsset.class);

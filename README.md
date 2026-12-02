@@ -274,6 +274,8 @@ Custom modules enable tracking domain-specific assets , integrating custom activ
 
 A module bringing a methodology for a whole family rather than an asset-type, e.g. another impact estimation for LLMs, returns a `FamilyType` from `type()`, declares no asset class, and provides the same factories: see the [Ecologits module](module/src/main/java/tech/illuin/wombat/module/ecologits/EcologitsModule.java) for one with its own `ModuleSettings`.
 
+A module can give a short Markdown `description` saying what it is for, with a link to its documentation.
+
 Here is an example of a custom module providing modeled activity data for LLM traffic:
 
 ```java
@@ -285,6 +287,16 @@ public class MySimulationModule implements WombatModule
 
     @Override
     public AssetType type() { return TYPE; }
+
+    @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Models LLM traffic from declared volumes, for forecasts.
+
+            [Module documentation](https://example.com/my-simulated-llm)
+            """);
+    }
 
     @Override
     public Optional<Class<? extends Asset>> assetClass() { return Optional.of(MySimulationAsset.class); }
