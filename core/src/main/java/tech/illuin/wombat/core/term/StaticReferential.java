@@ -4,21 +4,21 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A referential whose terms are known upfront.
+ * A referential whose entries are known upfront.
  */
 record StaticReferential(
     Vocabulary vocabulary,
-    List<Term> terms
+    List<TermEntry> entries
 ) implements Referential
 {
     StaticReferential
     {
         Objects.requireNonNull(vocabulary, "vocabulary cannot be null");
-        terms = List.copyOf(terms);
-        for (Term term : terms)
+        entries = List.copyOf(entries);
+        for (TermEntry entry : entries)
         {
-            if (!term.vocabulary().equals(vocabulary))
-                throw new IllegalArgumentException("term " + term.value() + " is not in vocabulary " + vocabulary);
+            if (!entry.term().vocabulary().equals(vocabulary))
+                throw new IllegalArgumentException("term " + entry.term().value() + " is not in vocabulary " + vocabulary);
         }
     }
 }

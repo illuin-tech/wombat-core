@@ -10,7 +10,7 @@ public interface ReferentialFactory
      * <p>
      * Unlike a {@link ProcessorFactory}, it takes no asset: a vocabulary is module-wide, so the referential has the
      * module's settings and the secrets only. Building it must stay cheap, e.g. building a client: the core builds the
-     * referentials when it registers the modules, and any call to the system happens in {@link Referential#terms()}.
+     * referentials when it registers the modules, and any call to the system happens in {@link Referential#entries()}.
      */
     Referential create(WombatServices services);
 }

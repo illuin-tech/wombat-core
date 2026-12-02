@@ -6,17 +6,18 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Term;
+import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerProvider;
 
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 /**
- * The cloud providers Boavizta takes, and the instance types it lists for each of them.
+ * The cloud providers Boavizta takes, named, and the instance types it lists for each of them, bare.
  */
 public class BoaviztaReferential implements Referential
 {
@@ -40,15 +41,16 @@ public class BoaviztaReferential implements Referential
      *         left without
      */
     @Override
-    public List<Term> terms()
+    public List<TermEntry> entries()
     {
-        Set<Term> terms = new LinkedHashSet<>();
+        Map<Term, TermEntry> entries = new LinkedHashMap<>();
         for (BoaviztaServerProvider provider : BoaviztaServerProvider.values())
         {
-            terms.add(provider.term());
-            this.instanceTypes(provider).forEach(terms::add);
+            TermEntry entry = provider.entry();
+            entries.putIfAbsent(entry.term(), entry);
+            this.instanceTypes(provider).forEach(instanceType -> entries.putIfAbsent(instanceType, TermEntry.of(instanceType)));
         }
-        return List.copyOf(terms);
+        return List.copyOf(entries.values());
     }
 
     private List<CloudInstanceId> instanceTypes(BoaviztaServerProvider provider)

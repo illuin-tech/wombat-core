@@ -121,7 +121,25 @@ The name of a thing in a vocabulary, i.e. the names some system gives to things 
 - **Wombat's vocabulary**: a term naming no vocabulary belongs to `wombat`, so `anthropic` and `wombat:anthropic` are the same term, written `anthropic`.
 - **Reading**: what precedes the first `:` is a vocabulary only when it has that format, so `anthropic.claude-3-5-sonnet-20240620-v1:0` is a key as a whole. A key that would otherwise read as another vocabulary keeps its prefix: `wombat:llama3:8b`.
 - **Vocabularies**: a term may name any vocabulary. Those declared by the built-in modules are `anthropic` (llm-anthropic's model ids), `vertexai` (llm-vertexai's model ids), `ecologits` (the providers and models the Ecologits API takes) and `boavizta` (the cloud providers and instance types the BoaviztAPI takes).
-- **Translation**: a component calling a system with a vocabulary of its own translates the term into it; until equivalences are known, it keeps the term's key, e.g. `anthropic:claude-sonnet-4-5` is sent to Ecologits as `claude-sonnet-4-5`.
+- **Translation**: a component calling a system with a vocabulary of its own translates the term into it; a term with no known equivalent keeps its key, e.g. `anthropic:claude-sonnet-4-5` is sent to Ecologits as `claude-sonnet-4-5`.
+
+### `TermEntry`
+
+A term a module's referential knows, with what its vocabulary says about it: a `name` to show, when the vocabulary gives one, and `metadata`.
+
+- **Metadata**: kebab-case keys that belong to the vocabulary, each module listing those its referential gives in its own documentation. Each value has one of the types below, which a host stores, sorts and compares without the module's classes. A referential converts what its system returns into these, e.g. billions of parameters into a count.
+
+  | Type | Holds | Written |
+  |---|---|---|
+  | `text` | a string | `{"type": "text", "value": "moe"}` |
+  | `numeric` | a number, with the symbol of its unit, none on a count | `{"type": "numeric", "value": 200, "unit": "W"}` |
+  | `numeric-range` | bounds a vocabulary gives for a figure it does not know exactly | `{"type": "numeric-range", "min": 70000000000, "max": 405000000000, "unit": null}` |
+  | `flag` | a boolean | `{"type": "flag", "value": true}` |
+  | `price` | an amount in a currency; what it is the price of is up to the key | `{"type": "price", "money": {"value": 3.0, "currency": "USD"}}` |
+  | `time-span` | a duration, in ISO-8601 | `{"type": "time-span", "value": "PT5M"}` |
+  | `timestamp` | an instant, in ISO-8601 | `{"type": "timestamp", "value": "2026-09-29T00:00:00Z"}` |
+  | `term` | another term, with its format, e.g. the provider of a cloud instance type | `{"type": "term", "term": "boavizta:aws", "format": "server-provider-id"}` |
+  | `items` | what a vocabulary says several of, in its order, none of them `items` | `{"type": "items", "items": [{"type": "text", "value": "…"}]}` |
 
 ### `ModelProviderId`
 

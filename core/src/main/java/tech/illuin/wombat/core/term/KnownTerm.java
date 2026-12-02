@@ -7,4 +7,12 @@ package tech.illuin.wombat.core.term;
 public interface KnownTerm
 {
     Term term();
+
+    /**
+     * @return the term with what its vocabulary says about it, for a {@link Referential}; bare by default
+     */
+    default TermEntry entry()
+    {
+        return TermEntry.of(this.term());
+    }
 }

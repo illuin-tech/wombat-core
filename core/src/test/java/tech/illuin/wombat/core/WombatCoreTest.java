@@ -38,7 +38,7 @@ import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.data.MetricData;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.term.Referential;
-import tech.illuin.wombat.core.term.Term;
+import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
 
@@ -620,7 +620,7 @@ class WombatCoreTest
         }
 
         @Override
-        public List<Term> terms()
+        public List<TermEntry> entries()
         {
             return List.of();
         }
