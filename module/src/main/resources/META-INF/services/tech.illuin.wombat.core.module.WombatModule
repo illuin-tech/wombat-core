@@ -11,3 +11,4 @@ tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule
 tech.illuin.wombat.module.llm_metrics.LLMMetricsModule
 tech.illuin.wombat.module.boavizta.BoaviztaModule
 tech.illuin.wombat.module.ecologits.EcologitsModule
+tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterCostModule

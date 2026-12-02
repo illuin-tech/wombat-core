@@ -160,6 +160,7 @@ Family modules define no asset type, and can serve every asset of their family (
 | [`tech.illuin.wombat-module.llm-metrics`](doc/module/llm-metrics.md)                   | `LLM`                  | Resolves the activity of sourced LLM assets from the request and token metrics in a metric store.                                                                |
 | [`tech.illuin.wombat-module.boavizta`](doc/module/boavizta.md)                         | `KUBERNETES_CONTAINER` | Estimates multi-criteria impacts (GHG emissions, primary energy, abiotic depletion) of server workloads with [Boavizta](https://github.com/Boavizta/boaviztapi). |
 | [`tech.illuin.wombat-module.ecologits`](doc/module/ecologits.md)                       | `LLM`                  | Estimates multi-criteria footprints of LLM inferences with [EcoLogits](https://ecologits.ai/latest/).                                                            |
+| [`tech.illuin.wombat-module.llm-openrouter-cost`](doc/module/llm-openrouter-cost.md)   | `LLM`                  | Prices the tokens of LLM services at the prices of the OpenRouter catalog.                                                                                       |
 
 `CoreModules.all()` builds them all, asset-type modules first, then the family modules in the order above, which is the order they are tried in.
 

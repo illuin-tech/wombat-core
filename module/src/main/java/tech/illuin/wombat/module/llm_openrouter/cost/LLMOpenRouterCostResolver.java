@@ -1,0 +1,131 @@
+package tech.illuin.wombat.module.llm_openrouter.cost;
+
+import tech.illuin.wombat.core.activity.commons.ActivityData;
+import tech.illuin.wombat.core.activity.llm.LLMActivityData;
+import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.LLMProfile;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.evaluation.AssetEvaluation;
+import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
+import tech.illuin.wombat.core.evaluation.cost.commons.AssetCost;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
+import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
+import tech.illuin.wombat.core.term.MetadataValue;
+import tech.illuin.wombat.core.term.TermEntry;
+import tech.illuin.wombat.core.term.TermResolution;
+import tech.illuin.wombat.core.term.TermResolution.Match;
+import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
+
+/**
+ * Prices the tokens of each LLM service at the prices the {@code openrouter} vocabulary gives its model, as the
+ * {@link TermResolver} tells them. A service whose model has no such price is left out of the cost, with a warning.
+ */
+public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
+{
+    private final TermResolver terms;
+
+    private static final double MILLION = 1_000_000d;
+
+    public LLMOpenRouterCostResolver(TermResolver terms)
+    {
+        this.terms = terms;
+    }
+
+    @Override
+    public boolean accept(Asset asset)
+    {
+        return asset.profile() instanceof LLMProfile;
+    }
+
+    @Override
+    public AssetEvaluation resolve(Asset asset, ActivityData activity)
+    {
+        LLMActivityData llmActivityData = (LLMActivityData) activity;
+        Set<String> serviceFilter = llmActivityData.serviceIds();
+
+        List<ServiceCost> serviceCosts = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        for (Map.Entry<String, LLMServiceActivity> entry : llmActivityData.services().entrySet())
+        {
+            String serviceId = entry.getKey();
+            LLMServiceActivity service = entry.getValue();
+            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.contains(service.model().value())))
+                continue;
+
+            ModelId model = service.model() != null ? service.model() : ModelId.of(serviceId);
+            /* A guessed term keeps its key, which a permaslug would match by chance only */
+            TermResolution resolution = this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY);
+            if (resolution.match() == Match.GUESSED)
+            {
+                warnings.add("OpenRouter has no known equivalent of model " + model + ": service " + serviceId + " is left out of the cost");
+                continue;
+            }
+            ModelId pricedAs = (ModelId) resolution.term();
+            Optional<TermEntry> listed = this.terms.entry(pricedAs);
+            if (listed.isEmpty())
+            {
+                warnings.add("No entry is known for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
+                continue;
+            }
+            Optional<Money> inputPrice = price(listed.get(), "input-price");
+            Optional<Money> outputPrice = price(listed.get(), "output-price");
+            if (inputPrice.isEmpty() || outputPrice.isEmpty())
+            {
+                warnings.add("OpenRouter gives no fixed price for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
+                continue;
+            }
+            Money cachedInputPrice = price(listed.get(), "cached-input-price").orElse(inputPrice.get());
+            serviceCosts.add(cost(asset, serviceId, pricedAs, inputPrice.get(), cachedInputPrice, outputPrice.get(), service.tokens()));
+        }
+
+        Money cost = Money.sum(serviceCosts.stream().map(ServiceCost::cost).toList());
+        return new AssetCost(asset.identity(), cost, serviceCosts, activity.range(), warnings);
+    }
+
+    /* The cached part of the input is counted in the input; prices are per million tokens, each in its own currency */
+    private static LLMOpenRouterServiceCost cost(
+        Asset asset,
+        String serviceId,
+        ModelId pricedAs,
+        Money inputPrice,
+        Money cachedInputPrice,
+        Money outputPrice,
+        TokenUsage tokens
+    ) {
+        long cached = tokens.by(CACHED_INPUT).orElse(0L);
+        long uncached = Math.max(0L, tokens.by(INPUT).orElse(0L) - cached);
+        Money cost = inputPrice.multiply(uncached / MILLION)
+            .plus(cachedInputPrice.multiply(cached / MILLION))
+            .plus(outputPrice.multiply(tokens.by(OUTPUT).orElse(0L) / MILLION));
+
+        return new LLMOpenRouterServiceCost(
+            serviceId,
+            asset.type(),
+            asset.profile(),
+            cost,
+            pricedAs,
+            inputPrice,
+            cachedInputPrice,
+            outputPrice,
+            tokens
+        );
+    }
+
+    private static Optional<Money> price(TermEntry entry, String key)
+    {
+        return entry.metadata().get(key) instanceof MetadataValue.Price price ? Optional.of(price.money()) : Optional.empty();
+    }
+}

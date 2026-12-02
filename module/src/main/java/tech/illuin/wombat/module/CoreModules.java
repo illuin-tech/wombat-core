@@ -8,6 +8,7 @@ import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterCostModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_metrics.LLMMetricsModule;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
@@ -44,7 +45,8 @@ public final class CoreModules
             new KubernetesMetricsModule(),
             new LLMMetricsModule(),
             new BoaviztaModule(),
-            new EcologitsModule()
+            new EcologitsModule(),
+            new LLMOpenRouterCostModule()
         );
     }
 }

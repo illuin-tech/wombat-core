@@ -1,0 +1,28 @@
+# LLM OpenRouter Cost Module
+
+| Property           | Value                                                                  |
+|--------------------|------------------------------------------------------------------------|
+| **Technical Name** | `tech.illuin.wombat-module.llm-openrouter-cost`                        |
+| **Kind**           | Family module                                                          |
+| **Family**         | `LLM`                                                                  |
+| **Java Class**     | `tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterCostModule`     |
+| **Components**     | `cost-resolver` (`LLMOpenRouterCostResolver`)                          |
+
+## Description
+
+The **LLM OpenRouter Cost Module** prices the tokens of LLM services at the prices of the [OpenRouter catalog](https://openrouter.ai/models).
+
+It defines no asset-type: it can serve every asset of the `LLM` family whose profile is an LLM profile (`LLMProfile`), unless the asset's own module brings a cost-resolver that accepts it.
+
+Each service's model, a [term](../type-glossary.md#term), is resolved into the `openrouter` vocabulary of the [LLM OpenRouter module](llm-openrouter.md), whose referential lists the models of the OpenRouter catalog with their prices (e.g. `openrouter:anthropic/claude-4.5-sonnet-20250929`). The prices are read from the host's term resolver (`TermResolver.entry`), which decides how the referentials are listed and kept. A model is priced when it is in that vocabulary or translated into it, and left out when its key is only carried over. A service left out of the cost, for this or any reason below, is named in the cost's warnings.
+
+A service costs, in the currency of its model's prices:
+- its uncached input tokens at the model's input price;
+- its cached input tokens at the model's cached input price, or at its input price when the vocabulary gives none;
+- its output tokens at the model's output price.
+
+The prices are the catalog's as the host last listed it: a past range is priced at today's prices. A model with no fixed price, such as a router, is not priced. A variant of a model (`:batch`, `:free`) is priced at its own price, never as the model itself: a variant the vocabulary does not list is not priced. The cost is an estimate at list prices, not a measured spend.
+
+## Settings
+
+The module has no settings: it calls no system, and reads its prices from the host's term resolver.
