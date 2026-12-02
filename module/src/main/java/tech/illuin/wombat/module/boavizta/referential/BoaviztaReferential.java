@@ -4,6 +4,7 @@ import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
+import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
@@ -16,8 +17,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static tech.illuin.wombat.core.term.MetadataValue.term;
+
 /**
- * The cloud providers Boavizta takes, named, and the instance types it lists for each of them, bare.
+ * The cloud providers Boavizta takes, named, and the instance types it lists for each of them, with their provider.
  */
 public class BoaviztaReferential implements Referential
 {
@@ -48,7 +51,8 @@ public class BoaviztaReferential implements Referential
         {
             TermEntry entry = provider.entry();
             entries.putIfAbsent(entry.term(), entry);
-            this.instanceTypes(provider).forEach(instanceType -> entries.putIfAbsent(instanceType, TermEntry.of(instanceType)));
+            Map<String, MetadataValue> metadata = Map.of("provider", term(provider.term()));
+            this.instanceTypes(provider).forEach(instanceType -> entries.putIfAbsent(instanceType, new TermEntry(instanceType, null, metadata)));
         }
         return List.copyOf(entries.values());
     }

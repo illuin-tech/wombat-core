@@ -16,6 +16,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static tech.illuin.wombat.core.term.MetadataValue.term;
 
 class BoaviztaReferentialTest
 {
@@ -48,7 +49,7 @@ class BoaviztaReferentialTest
     }
 
     @Test
-    void entries_nameTheProvidersAndLeaveTheInstanceTypesBare()
+    void entries_nameTheProviders_andGiveEachInstanceTypeItsProvider()
     {
         BoaviztaReferential referential = new BoaviztaReferential(BoaviztaClientConfig.create("https://api.boavizta.org/v1/", null, (request, options) ->
             request.url().endsWith("provider=aws") ? respond(request, 200, "[\"m5.large\"]") : respond(request, 200, "[]")
@@ -57,7 +58,7 @@ class BoaviztaReferentialTest
         List<TermEntry> entries = referential.entries();
 
         assertEquals(new TermEntry(ServerProviderId.of(BoaviztaModule.VOCABULARY, "aws"), "AWS", Map.of()), entries.get(0));
-        assertEquals(TermEntry.of(CloudInstanceId.of(BoaviztaModule.VOCABULARY, "m5.large")), entries.get(1));
+        assertEquals(new TermEntry(CloudInstanceId.of(BoaviztaModule.VOCABULARY, "m5.large"), null, Map.of("provider", term(ServerProviderId.of(BoaviztaModule.VOCABULARY, "aws")))), entries.get(1));
         assertEquals("Google Cloud", entries.get(3).name());
     }
 

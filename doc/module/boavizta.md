@@ -7,7 +7,7 @@
 | **Family**         | `KUBERNETES_CONTAINER`                                         |
 | **Java Class**     | `tech.illuin.wombat.module.boavizta.BoaviztaModule`            |
 | **Components**     | `impact-resolver` (`BoaviztaEvaluationResolver`), `referential`               |
-| **Vocabulary**     | `boavizta`: the cloud providers and instance types the BoaviztAPI takes; lists its providers, named, and the instance types the API lists for each |
+| **Vocabulary**     | `boavizta`: the cloud providers and instance types the BoaviztAPI takes, see [Vocabulary](#vocabulary) |
 
 ## Description
 
@@ -16,6 +16,14 @@ The **Boavizta Module** estimates the multi-criteria environmental impacts (GHG 
 It defines no asset-type: it can serve every asset of the `KUBERNETES_CONTAINER` family whose profile is a server profile (`ServerProfile`), unless the asset's own module brings an impact-resolver that accepts it.
 
 For a cloud server, Boavizta is sent the key of its provider and instance type, which are [terms](../type-glossary.md#term): `boavizta:aws` is sent as `aws`. A provider Boavizta does not know fails the asset's evaluation, saying so.
+
+## Vocabulary
+
+The referential lists the cloud providers Boavizta takes, named, and the instance types the API lists for each of them. An instance type's metadata:
+
+| Key | Type | Value |
+|---|---|---|
+| `provider` | `term` | its cloud provider, e.g. `boavizta:aws` |
 
 ## Settings
 
