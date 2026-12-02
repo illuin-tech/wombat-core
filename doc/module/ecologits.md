@@ -7,7 +7,7 @@
 | **Family**         | `LLM`                                                          |
 | **Java Class**     | `tech.illuin.wombat.module.ecologits.EcologitsModule`          |
 | **Components**     | `impact-resolver` (`EcologitsEvaluationResolver`), `referential`              |
-| **Vocabulary**     | `ecologits`: the providers and models the EcoLogits API takes; lists its providers |
+| **Vocabulary**     | `ecologits`: the providers and models the EcoLogits API takes; lists its providers, and the models the API lists for each |
 
 ## Description
 

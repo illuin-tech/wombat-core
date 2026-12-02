@@ -23,12 +23,14 @@ import tech.illuin.wombat.core.evaluation.impact.commons.AssetImpact;
 import tech.illuin.wombat.core.evaluation.impact.commons.ServiceImpact;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMImpact;
 import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.module.ecologits.connector.model.EcologitsModelsResponse;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
@@ -39,7 +41,7 @@ class EcologitsEvaluationResolverTest
 {
     private static final AssetType LLM_TYPE = AssetType.of("tech.test", "llm", ActivityRegime.MODELED, ServiceFamily.LLM);
 
-    private final EcologitsClient dummyClient = req -> dummyResponse(req.outputTokenCount());
+    private final EcologitsClient dummyClient = estimating(req -> dummyResponse(req.outputTokenCount()));
     private final EcologitsEvaluationResolver resolver = new EcologitsEvaluationResolver(this.dummyClient, TermResolver.DIRECT);
 
     @Test
@@ -132,10 +134,10 @@ class EcologitsEvaluationResolverTest
     void resolve_termsOfAnotherVocabulary_sendsTheirKeys() throws Exception
     {
         List<EcologitsEstimationRequest> requests = new ArrayList<>();
-        EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(req -> {
+        EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }, TermResolver.DIRECT);
+        }), TermResolver.DIRECT);
 
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0);
         capturing.resolve(asset(), activity(Map.of("claude-sonnet-4-5", service)));
@@ -161,7 +163,7 @@ class EcologitsEvaluationResolverTest
     void resolve_modelWithoutEstimation_leavesTheServiceOutWithAWarning() throws Exception
     {
         EcologitsEvaluationResolver unknownModel = new EcologitsEvaluationResolver(
-            req -> req.modelName().equals("gpt-4o") ? dummyResponse(req.outputTokenCount()) : new EcologitsEstimationResponse(null),
+            estimating(req -> req.modelName().equals("gpt-4o") ? dummyResponse(req.outputTokenCount()) : new EcologitsEstimationResponse(null)),
             TermResolver.DIRECT
         );
         LLMServiceActivity unknown = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-0"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0);
@@ -178,10 +180,10 @@ class EcologitsEvaluationResolverTest
     void resolve_worldLocation_requestsTheWorldElectricityMix() throws Exception
     {
         List<EcologitsEstimationRequest> requests = new ArrayList<>();
-        EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(req -> {
+        EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }, TermResolver.DIRECT);
+        }), TermResolver.DIRECT);
 
         TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0);
@@ -189,6 +191,25 @@ class EcologitsEvaluationResolverTest
         capturing.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("gemini-2.5-pro"), range, Map.of("gemini-2.5-pro", service)));
 
         assertEquals(List.of("WOR"), requests.stream().map(EcologitsEstimationRequest::electricityMixZone).toList());
+    }
+
+    /** A client estimating with {@code estimate}, for a resolver which lists no models */
+    private static EcologitsClient estimating(Function<EcologitsEstimationRequest, EcologitsEstimationResponse> estimate)
+    {
+        return new EcologitsClient()
+        {
+            @Override
+            public EcologitsEstimationResponse estimate(EcologitsEstimationRequest request)
+            {
+                return estimate.apply(request);
+            }
+
+            @Override
+            public EcologitsModelsResponse models(String provider)
+            {
+                throw new UnsupportedOperationException("the resolver lists no models");
+            }
+        };
     }
 
     private static EcologitsEstimationResponse dummyResponse(double value)

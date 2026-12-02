@@ -4,8 +4,6 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 
-import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -34,6 +32,6 @@ class TermResolverTest
     @Test
     void referential_rejectsATermOfAnotherVocabulary()
     {
-        assertThrows(IllegalArgumentException.class, () -> new Referential(ECOLOGITS, List.of(ModelId.of("anthropic:claude-sonnet-4-5"))));
+        assertThrows(IllegalArgumentException.class, () -> Referential.of(ECOLOGITS, () -> ModelId.of("anthropic:claude-sonnet-4-5")));
     }
 }

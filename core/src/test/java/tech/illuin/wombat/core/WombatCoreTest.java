@@ -28,6 +28,7 @@ import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricReso
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
@@ -37,6 +38,7 @@ import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.data.MetricData;
 import tech.illuin.wombat.core.source.AssetMonitor;
 import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
 
@@ -275,7 +277,7 @@ class WombatCoreTest
     {
         WombatCore core = core(context(), new ResolvingModule(), speaking(TYPE_FAMILY, "anthropic"), speaking(TYPE_FAMILY_SECOND, "ecologits"));
 
-        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("ecologits")), core.referentials().stream().map(Referential::vocabulary).toList());
+        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("ecologits")), core.referentials().values().stream().map(Referential::vocabulary).toList());
     }
 
     @Test
@@ -287,6 +289,31 @@ class WombatCoreTest
         );
 
         assertTrue(error.getMessage().contains(TYPE_FAMILY.name()), error.getMessage());
+    }
+
+    @Test
+    void referentials_areBuiltWithTheCoresServices_andClosedWithIt()
+    {
+        List<WombatServices> given = new ArrayList<>();
+        ClosingReferential referential = new ClosingReferential();
+        FamilyModule module = new FamilyModule(TYPE_FAMILY, ACTIVITY, SERVES_NOTHING)
+        {
+            @Override
+            public Optional<ReferentialFactory> referential()
+            {
+                return Optional.of(services -> {
+                    given.add(services);
+                    return referential;
+                });
+            }
+        };
+
+        WombatCore core = core(context(), module);
+        assertEquals(List.of(SERVICES), given);
+        assertEquals(referential, core.referentials().get(TYPE_FAMILY.name()));
+
+        core.close();
+        assertTrue(referential.closed);
     }
 
     @Test
@@ -375,9 +402,9 @@ class WombatCoreTest
         return new FamilyModule(type, ACTIVITY, SERVES_NOTHING)
         {
             @Override
-            public Optional<Referential> referential()
+            public Optional<ReferentialFactory> referential()
             {
-                return Optional.of(Referential.of(Vocabulary.of(vocabulary)));
+                return Optional.of(services -> Referential.of(Vocabulary.of(vocabulary)));
             }
         };
     }
@@ -578,6 +605,30 @@ class WombatCoreTest
         {
             this.sampled.add(asset.identity().id());
             return emptyList();
+        }
+    }
+
+    /** A referential holding a resource, e.g. its client's connections */
+    private static final class ClosingReferential implements Referential, AutoCloseable
+    {
+        private boolean closed;
+
+        @Override
+        public Vocabulary vocabulary()
+        {
+            return Vocabulary.of("closing");
+        }
+
+        @Override
+        public List<Term> terms()
+        {
+            return List.of();
+        }
+
+        @Override
+        public void close()
+        {
+            this.closed = true;
         }
     }
 }

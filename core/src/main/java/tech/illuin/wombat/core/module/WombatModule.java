@@ -6,7 +6,6 @@ import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.source.WombatSource;
-import tech.illuin.wombat.core.term.Referential;
 
 import java.util.Optional;
 
@@ -53,10 +52,10 @@ public interface WombatModule
     }
 
     /**
-     * @return the vocabulary the module speaks, with the terms of it the module knows; empty when it has none of its
-     *         own, e.g. when it passes on the terms users write
+     * @return the factory of the vocabulary the module speaks, with the terms of it the module knows; empty when it has
+     *         none of its own, e.g. when it passes on the terms users write
      */
-    default Optional<Referential> referential()
+    default Optional<ReferentialFactory> referential()
     {
         return Optional.empty();
     }

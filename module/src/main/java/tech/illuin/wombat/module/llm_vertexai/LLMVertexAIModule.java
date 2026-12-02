@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Vocabulary;
@@ -47,9 +48,9 @@ public class LLMVertexAIModule implements WombatModule
     }
 
     @Override
-    public Optional<Referential> referential()
+    public Optional<ReferentialFactory> referential()
     {
-        return Optional.of(Referential.of(VOCABULARY));
+        return Optional.of(services -> Referential.of(VOCABULARY));
     }
 
     @Override

@@ -9,6 +9,7 @@ import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerImpactRequest;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerProvider;
 
+import java.util.List;
 import java.util.Set;
 
 public interface BoaviztaClient
@@ -36,4 +37,7 @@ public interface BoaviztaClient
         @Param("provider") BoaviztaServerProvider provider,
         @Param("instanceType") String instanceType
     );
+
+    @RequestLine("GET /cloud/instance/all_instances?provider={provider}")
+    List<String> getAllInstances(@Param("provider") BoaviztaServerProvider provider);
 }

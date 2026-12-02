@@ -7,7 +7,7 @@
 | **Family**         | `KUBERNETES_CONTAINER`                                         |
 | **Java Class**     | `tech.illuin.wombat.module.boavizta.BoaviztaModule`            |
 | **Components**     | `impact-resolver` (`BoaviztaEvaluationResolver`), `referential`               |
-| **Vocabulary**     | `boavizta`: the cloud providers and instance types the BoaviztAPI takes; lists its providers |
+| **Vocabulary**     | `boavizta`: the cloud providers and instance types the BoaviztAPI takes; lists its providers, and the instance types the API lists for each |
 
 ## Description
 

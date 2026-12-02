@@ -5,12 +5,14 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
-import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClientConfig;
-import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationRequest;
 import tech.illuin.wombat.module.ecologits.impact.EcologitsEvaluationResolver;
+import tech.illuin.wombat.module.ecologits.referential.EcologitsReferential;
 
 import java.util.Optional;
 
@@ -47,17 +49,20 @@ public class EcologitsModule implements WombatModule
     }
 
     @Override
-    public Optional<Referential> referential()
+    public Optional<ReferentialFactory> referential()
     {
-        return Optional.of(Referential.of(VOCABULARY, EcologitsEstimationRequest.Provider.values()));
+        return Optional.of(services -> new EcologitsReferential(client(services)));
     }
 
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> {
-            EcologitsSettings settings = services.settings(TYPE, EcologitsSettings.class).orElse(DEFAULT);
-            return new EcologitsEvaluationResolver(EcologitsClientConfig.create(settings.uri(), settings.proxyUrl()), services.terms());
-        });
+        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms()));
+    }
+
+    private static EcologitsClient client(WombatServices services)
+    {
+        EcologitsSettings settings = services.settings(TYPE, EcologitsSettings.class).orElse(DEFAULT);
+        return EcologitsClientConfig.create(settings.uri(), settings.proxyUrl());
     }
 }

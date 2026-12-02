@@ -5,12 +5,14 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.module.ModuleSettings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
+import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
-import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClientConfig;
-import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerProvider;
 import tech.illuin.wombat.module.boavizta.impact.BoaviztaEvaluationResolver;
+import tech.illuin.wombat.module.boavizta.referential.BoaviztaReferential;
 
 import java.util.Optional;
 
@@ -47,17 +49,20 @@ public class BoaviztaModule implements WombatModule
     }
 
     @Override
-    public Optional<Referential> referential()
+    public Optional<ReferentialFactory> referential()
     {
-        return Optional.of(Referential.of(VOCABULARY, BoaviztaServerProvider.values()));
+        return Optional.of(services -> new BoaviztaReferential(client(services)));
     }
 
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> {
-            BoaviztaSettings settings = services.settings(TYPE, BoaviztaSettings.class).orElse(DEFAULT);
-            return new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(settings.uri(), settings.proxyUrl()), services.terms());
-        });
+        return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(client(services), services.terms()));
+    }
+
+    private static BoaviztaClient client(WombatServices services)
+    {
+        BoaviztaSettings settings = services.settings(TYPE, BoaviztaSettings.class).orElse(DEFAULT);
+        return BoaviztaClientConfig.create(settings.uri(), settings.proxyUrl());
     }
 }

@@ -1,8 +1,14 @@
 package tech.illuin.wombat.module;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
+import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
+import tech.illuin.wombat.core.module.MetricResolvers;
 import tech.illuin.wombat.core.module.WombatModule;
+import tech.illuin.wombat.core.module.WombatServices;
+import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.term.Referential;
+import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
@@ -30,9 +36,17 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 public class WombatModuleSPITest
 {
+    private static final WombatServices SERVICES = new WombatServices(
+        SecretResolver.standard(),
+        new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
+        TermResolver.DIRECT,
+        List.of()
+    );
+
     @Test
     void serviceLoader_discoversAllBuiltInModules()
     {
@@ -109,6 +123,7 @@ public class WombatModuleSPITest
         List<Vocabulary> vocabularies = CoreModules.all().stream()
             .map(WombatModule::referential)
             .flatMap(Optional::stream)
+            .map(factory -> factory.create(SERVICES))
             .map(Referential::vocabulary)
             .toList();
 
