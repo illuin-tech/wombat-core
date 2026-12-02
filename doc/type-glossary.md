@@ -120,7 +120,7 @@ The name of a thing in a vocabulary, i.e. the names some system gives to things 
 - **Format**: `vocabulary:key`, e.g. `hf:Qwen/Qwen3-32B`. The vocabulary is lowercase letters, digits and hyphens, starting with a letter.
 - **Wombat's vocabulary**: a term naming no vocabulary belongs to `wombat`, so `anthropic` and `wombat:anthropic` are the same term, written `anthropic`.
 - **Reading**: what precedes the first `:` is a vocabulary only when it has that format, so `anthropic.claude-3-5-sonnet-20240620-v1:0` is a key as a whole. A key that would otherwise read as another vocabulary keeps its prefix: `wombat:llama3:8b`.
-- **Vocabularies**: a term may name any vocabulary. Those declared by the built-in modules are `anthropic` (llm-anthropic's model ids), `vertexai` (llm-vertexai's model ids), `ecologits` (the providers and models the Ecologits API takes) and `boavizta` (the cloud providers and instance types the BoaviztAPI takes).
+- **Vocabularies**: a term may name any vocabulary. Those declared by the built-in modules are `anthropic` (llm-anthropic's model ids), `vertexai` (llm-vertexai's model ids), `openrouter` (the models of OpenRouter's catalog by permaslug and variant, and their authors), `ecologits` (the providers and models the Ecologits API takes) and `boavizta` (the cloud providers and instance types the BoaviztAPI takes).
 - **Translation**: a component calling a system with a vocabulary of its own translates the term into it; a term with no known equivalent keeps its key, e.g. `anthropic:claude-sonnet-4-5` is sent to Ecologits as `claude-sonnet-4-5`.
 
 ### `TermEntry`

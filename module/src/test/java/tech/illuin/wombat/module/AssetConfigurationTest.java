@@ -294,20 +294,20 @@ class AssetConfigurationTest
     }
 
     /**
-     * @return the settings documented in {@code doc}, from its YAML block starting with a {@code uri}
+     * @return the settings documented in {@code doc}, from the first YAML block of its "Settings" section
      */
     private static JsonNode readSettings(Path doc, String type) throws IOException
     {
-        Matcher matcher = YAML_BLOCK.matcher(Files.readString(doc));
-        while (matcher.find())
-        {
-            if (!matcher.group(1).startsWith("uri:"))
-                continue;
-            ObjectNode settings = (ObjectNode) YAML.readTree(matcher.group(1));
-            settings.put("type", type);
-            return settings;
-        }
-        throw new IllegalStateException("no settings documented in " + doc);
+        String content = Files.readString(doc);
+        int section = content.indexOf("\n## Settings\n");
+        if (section < 0)
+            throw new IllegalStateException("no settings documented in " + doc);
+        Matcher matcher = YAML_BLOCK.matcher(content);
+        if (!matcher.find(section))
+            throw new IllegalStateException("no settings documented in " + doc);
+        ObjectNode settings = (ObjectNode) YAML.readTree(matcher.group(1));
+        settings.put("type", type);
+        return settings;
     }
 
     private static void assertKeysRead(JsonNode source, JsonNode read, String path)
