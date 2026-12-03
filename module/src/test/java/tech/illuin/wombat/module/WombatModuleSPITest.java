@@ -17,6 +17,8 @@ import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterCostModule;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_metrics.LLMMetricsModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
@@ -54,7 +56,7 @@ public class WombatModuleSPITest
         List<WombatModule> modules = new ArrayList<>();
         loader.forEach(modules::add);
 
-        assertEquals(12, modules.size());
+        assertEquals(14, modules.size());
         Set<Class<? extends WombatModule>> moduleClasses = modules.stream()
             .map(WombatModule::getClass)
             .collect(Collectors.toSet());
@@ -62,6 +64,8 @@ public class WombatModuleSPITest
         assertTrue(moduleClasses.contains(KubernetesAPIModule.class));
         assertTrue(moduleClasses.contains(KubernetesStaticModule.class));
         assertTrue(moduleClasses.contains(LLMAnthropicModule.class));
+        assertTrue(moduleClasses.contains(LLMOpenRouterModule.class));
+        assertTrue(moduleClasses.contains(LLMOpenRouterCostModule.class));
         assertTrue(moduleClasses.contains(LLMVertexAIModule.class));
         assertTrue(moduleClasses.contains(LLMPrometheusModule.class));
         assertTrue(moduleClasses.contains(LLMStaticModule.class));
@@ -89,6 +93,8 @@ public class WombatModuleSPITest
     {
         assertEquals("tech.illuin.wombat-module.kubernetes-api", KubernetesAPIModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.llm-anthropic", LLMAnthropicModule.TYPE.name());
+        assertEquals("tech.illuin.wombat-module.llm-openrouter", LLMOpenRouterModule.TYPE.name());
+        assertEquals("tech.illuin.wombat-module.llm-openrouter-cost", LLMOpenRouterCostModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.kubernetes-static", KubernetesStaticModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.kepler", KeplerModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.scaphandre", ScaphandreModule.TYPE.name());
@@ -127,7 +133,7 @@ public class WombatModuleSPITest
             .map(Referential::vocabulary)
             .toList();
 
-        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits")), vocabularies);
+        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("openrouter"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits")), vocabularies);
     }
 
     private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";

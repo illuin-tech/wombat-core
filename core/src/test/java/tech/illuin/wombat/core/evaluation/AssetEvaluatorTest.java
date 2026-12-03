@@ -221,6 +221,22 @@ class AssetEvaluatorTest
     }
 
     @Test
+    void computeImpact_keepsTheWarningsOfTheImpact_afterThoseOfAnInferredProfile() throws WombatEvaluationException
+    {
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
+        {
+            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, activity) -> new AssetImpact(
+                asset.identity(), Footprint.sum(List.of()), List.of(), ImpactProvider.BOAVIZTA, RANGE, ProfileOrigin.DECLARED, List.of("a service left out")
+            ));
+            evaluator.registerProfileResolver(TYPE, (services, asset) -> resolved -> new TestInferredProfile());
+
+            AssetImpact impact = (AssetImpact) evaluator.computeImpact(new TestAsset("a1"), mock(ActivityData.class)).orElseThrow();
+
+            assertEquals(List.of("a slice", "a service left out"), impact.warnings());
+        }
+    }
+
+    @Test
     void computeImpact_tellsADeclaredProfileIsDeclared() throws WombatEvaluationException
     {
         try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))

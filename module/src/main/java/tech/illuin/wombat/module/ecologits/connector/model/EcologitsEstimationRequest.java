@@ -3,6 +3,7 @@ package tech.illuin.wombat.module.ecologits.connector.model;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.term.KnownTerm;
+import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
 
 import java.util.HashMap;
@@ -17,7 +18,15 @@ public record EcologitsEstimationRequest(
 ) {
     public enum Provider implements KnownTerm
     {
-        anthropic, mistralai, openai, huggingface_hub, cohere, google_genai;
+        anthropic("Anthropic"),
+        mistralai("Mistral AI"),
+        openai("OpenAI"),
+        huggingface_hub("Hugging Face Hub"),
+        cohere("Cohere"),
+        google_genai("Google Gen AI"),
+        ;
+
+        private final String label;
 
         private static final Map<String, Provider> index;
 
@@ -27,10 +36,21 @@ public record EcologitsEstimationRequest(
                 index.put(p.name(), p);
         }
 
+        Provider(String label)
+        {
+            this.label = label;
+        }
+
         @Override
         public ModelProviderId term()
         {
             return ModelProviderId.of(EcologitsModule.VOCABULARY, this.name());
+        }
+
+        @Override
+        public TermEntry entry()
+        {
+            return new TermEntry(this.term(), this.label, Map.of());
         }
 
         public static Optional<Provider> forKey(String key)

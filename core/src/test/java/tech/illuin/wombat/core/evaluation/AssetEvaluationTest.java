@@ -28,7 +28,7 @@ class AssetEvaluationTest
 
         assertEquals("IMPACT", impact.get("type").asText());
         assertEquals("COST", cost.get("type").asText());
-        assertEquals("EUR", cost.get("cost").get("currency").asText());
+        assertEquals(12.5, cost.get("cost").get("EUR").asDouble());
     }
 
     @Test
@@ -37,5 +37,18 @@ class AssetEvaluationTest
         AssetCost cost = new AssetCost(IDENTITY, Money.of(12.5, "EUR"), List.of(), null);
 
         assertEquals(cost, this.objectMapper.readValue(this.objectMapper.writeValueAsString(cost), AssetCost.class));
+    }
+
+    @Test
+    void warnings_areServedForAnImpactAndACost_noneByDefault() throws Exception
+    {
+        AssetCost warned = new AssetCost(IDENTITY, null, List.of(), null, List.of("Service a is left out of the cost"));
+        AssetImpact impact = new AssetImpact(IDENTITY, Footprint.sum(List.of()), List.of(), ImpactProvider.ECOLOGITS, null);
+
+        assertEquals(List.of(), new AssetCost(IDENTITY, null, List.of(), null).warnings());
+        assertEquals(Money.NONE, new AssetCost(IDENTITY, null, List.of(), null).cost());
+        assertEquals(List.of(), impact.warnings());
+        assertEquals("Service a is left out of the cost", this.objectMapper.valueToTree(warned).get("warnings").get(0).asText());
+        assertEquals(warned, this.objectMapper.readValue(this.objectMapper.writeValueAsString(warned), AssetCost.class));
     }
 }
