@@ -11,17 +11,29 @@ import java.util.List;
  *
  * @param cost         the asset's cost; {@code null} when none was computed, e.g. by a resolver that prices nothing yet
  * @param serviceCosts what each of its services costs; empty when none was computed
+ * @param warnings     what the evaluation had to assume or leave out, e.g. a service it could not price; empty when
+ *                     nothing
  */
 public record AssetCost(
     AssetIdentity assetIdentity,
     Money cost,
     List<ServiceCost> serviceCosts,
-    TimeRange range
+    TimeRange range,
+    List<String> warnings
 ) implements AssetEvaluation
 {
     public AssetCost
     {
         serviceCosts = serviceCosts != null ? serviceCosts : List.of();
+        warnings = warnings != null ? List.copyOf(warnings) : List.of();
+    }
+
+    /**
+     * The cost of an asset, with nothing to warn about.
+     */
+    public AssetCost(AssetIdentity assetIdentity, Money cost, List<ServiceCost> serviceCosts, TimeRange range)
+    {
+        this(assetIdentity, cost, serviceCosts, range, List.of());
     }
 
     @Override

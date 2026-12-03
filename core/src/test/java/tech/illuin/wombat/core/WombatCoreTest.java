@@ -593,6 +593,12 @@ class WombatCoreTest
         {
             return EvaluationType.IMPACT;
         }
+
+        @Override
+        public List<String> warnings()
+        {
+            return List.of();
+        }
     }
 
     private static final class RecordingSource implements WombatSource
