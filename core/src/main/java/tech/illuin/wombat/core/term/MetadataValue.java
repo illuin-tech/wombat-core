@@ -170,13 +170,15 @@ public sealed interface MetadataValue
     record Flag(boolean value) implements MetadataValue {}
 
     /**
-     * An amount in the currency the vocabulary gives it in; what it is the price of is up to the key.
+     * An amount in the one currency the vocabulary gives it in; what it is the price of is up to the key.
      */
     record Price(Money money) implements MetadataValue
     {
         public Price
         {
             Objects.requireNonNull(money, "money cannot be null");
+            if (money.currencies().size() != 1)
+                throw new IllegalArgumentException("a price is in one currency, not " + money.currencies());
         }
     }
 

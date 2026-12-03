@@ -9,7 +9,8 @@ import java.util.List;
 /**
  * What an asset costs over a range, the counterpart of an {@code AssetImpact}.
  *
- * @param cost         the asset's cost; {@code null} when none was computed, e.g. by a resolver that prices nothing yet
+ * @param cost         the asset's cost, in each currency its services were priced in; {@link Money#NONE} when nothing was
+ *                     priced
  * @param serviceCosts what each of its services costs; empty when none was computed
  * @param warnings     what the evaluation had to assume or leave out, e.g. a service it could not price; empty when
  *                     nothing
@@ -24,6 +25,7 @@ public record AssetCost(
 {
     public AssetCost
     {
+        cost = cost != null ? cost : Money.NONE;
         serviceCosts = serviceCosts != null ? serviceCosts : List.of();
         warnings = warnings != null ? List.copyOf(warnings) : List.of();
     }

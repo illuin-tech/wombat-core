@@ -54,7 +54,7 @@ class MetadataValueTest
                 + "\"power\":{\"type\":\"numeric\",\"value\":200,\"unit\":\"W\"},"
                 + "\"parameters\":{\"type\":\"numeric-range\",\"min\":70000000000,\"max\":405000000000,\"unit\":null},"
                 + "\"moving\":{\"type\":\"flag\",\"value\":true},"
-                + "\"input-price\":{\"type\":\"price\",\"money\":{\"value\":3.0,\"currency\":\"USD\"}},"
+                + "\"input-price\":{\"type\":\"price\",\"money\":{\"USD\":3.0}},"
                 + "\"latency\":{\"type\":\"time-span\",\"value\":\"PT5M\"},"
                 + "\"released\":{\"type\":\"timestamp\",\"value\":\"2026-09-29T00:00:00Z\"},"
                 + "\"provider\":{\"type\":\"term\",\"term\":\"boavizta:aws\",\"format\":\"server-provider-id\"},"
@@ -91,6 +91,13 @@ class MetadataValueTest
     void unit_isNullOnACount_neverBlank()
     {
         assertThrows(IllegalArgumentException.class, () -> numeric(BigDecimal.ONE, " "));
+    }
+
+    @Test
+    void price_isInOneCurrency()
+    {
+        assertThrows(IllegalArgumentException.class, () -> price(Money.NONE));
+        assertThrows(IllegalArgumentException.class, () -> price(Money.of(1, "USD").plus(Money.of(1, "EUR"))));
     }
 
     @Test

@@ -113,6 +113,6 @@ public class OpenRouterReferential implements Referential
     {
         if (perToken == null || perToken.signum() < 0)
             return;
-        metadata.put(key, price(new Money(perToken.movePointRight(6).doubleValue(), CURRENCY)));
+        metadata.put(key, price(Money.of(perToken.movePointRight(6).doubleValue(), CURRENCY)));
     }
 }

@@ -135,7 +135,7 @@ A term a module's referential knows, with what its vocabulary says about it: a `
   | `numeric` | a number, with the symbol of its unit, none on a count | `{"type": "numeric", "value": 200, "unit": "W"}` |
   | `numeric-range` | bounds a vocabulary gives for a figure it does not know exactly | `{"type": "numeric-range", "min": 70000000000, "max": 405000000000, "unit": null}` |
   | `flag` | a boolean | `{"type": "flag", "value": true}` |
-  | `price` | an amount in a currency; what it is the price of is up to the key | `{"type": "price", "money": {"value": 3.0, "currency": "USD"}}` |
+  | `price` | an amount in one currency; what it is the price of is up to the key | `{"type": "price", "money": {"USD": 3.0}}` |
   | `time-span` | a duration, in ISO-8601 | `{"type": "time-span", "value": "PT5M"}` |
   | `timestamp` | an instant, in ISO-8601 | `{"type": "timestamp", "value": "2026-09-29T00:00:00Z"}` |
   | `term` | another term, with its format, e.g. the provider of a cloud instance type | `{"type": "term", "term": "boavizta:aws", "format": "server-provider-id"}` |
