@@ -5,6 +5,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -36,11 +37,14 @@ public record AssetImpact(
     }
 
     /**
-     * @return this impact, evaluated with a profile coming from {@code origin}, which had to assume {@code assumptions}
+     * @return this impact, evaluated with a profile coming from {@code origin}, which had to assume {@code assumptions}:
+     *         they come before the warnings the impact had
      */
     public AssetImpact withProfileOrigin(ProfileOrigin origin, List<String> assumptions)
     {
-        return new AssetImpact(this.assetIdentity, this.footprint, this.serviceImpacts, this.provider, this.range, origin, assumptions);
+        List<String> warnings = new ArrayList<>(assumptions);
+        warnings.addAll(this.warnings);
+        return new AssetImpact(this.assetIdentity, this.footprint, this.serviceImpacts, this.provider, this.range, origin, warnings);
     }
 
     @Override
