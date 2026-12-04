@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
+import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -88,7 +89,7 @@ public class KubernetesAPIModuleTest
         {
             assertFalse(resolver.accept(asset(declared)));
             // Handed one anyway, e.g. after an edit not refreshed yet, it keeps it without a cluster, hence without a kubeconfig
-            assertSame(declared, resolver.resolve(asset(declared)));
+            assertSame(declared, ProfileResolution.resolveNow(resolver, asset(declared)));
         }
     }
 
@@ -100,7 +101,7 @@ public class KubernetesAPIModuleTest
         {
             assertTrue(resolver.accept(asset()));
 
-            ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> resolver.resolve(asset()));
+            ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(resolver, asset()));
             assertTrue(e.getMessage().startsWith("Cannot infer the server profile: nodes unreadable (cannot connect to the cluster"), e.getMessage());
             assertTrue(e.getMessage().contains("quotas of namespace default unreadable"), e.getMessage());
             assertTrue(e.getMessage().contains("pods unreadable"), e.getMessage());

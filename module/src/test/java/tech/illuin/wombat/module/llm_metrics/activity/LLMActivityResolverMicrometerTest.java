@@ -89,7 +89,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -100,7 +100,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -116,7 +116,7 @@ class LLMActivityResolverMicrometerTest
         TimeRange range = new TimeRange(START, END, RESOLUTION); // 2 slots of 1 hour
         Instant mid = START.plus(RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, this.filter);
 
         assertTrue(result.isPresent());
         AssetActivity assetActivity = result.get();
@@ -124,7 +124,7 @@ class LLMActivityResolverMicrometerTest
         assertEquals(2, assetActivity.activity().size());
 
         // Validate Slot 1
-        LLMActivityData data1 = (LLMActivityData) assetActivity.activity().get(0);
+        LLMActivityData data1 = (LLMActivityData) assetActivity.activity().getFirst();
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
         assertEquals(ActivityRegime.MODELED, data1.regime());
@@ -167,7 +167,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -190,7 +190,7 @@ class LLMActivityResolverMicrometerTest
 
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, this.filter);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -214,7 +214,7 @@ class LLMActivityResolverMicrometerTest
 
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -227,7 +227,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset, this.asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();

@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 
@@ -33,7 +34,7 @@ public class LLMActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(Asset asset, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
 

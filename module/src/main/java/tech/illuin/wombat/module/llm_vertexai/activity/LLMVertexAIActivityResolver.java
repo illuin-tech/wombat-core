@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
@@ -45,10 +46,10 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(Asset asset, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         LLMVertexAIAsset vertexAsset = (LLMVertexAIAsset) asset;
-        LLMVertexAIProfile profile = vertexAsset.profile();
+        LLMVertexAIProfile profile = (LLMVertexAIProfile) declared;
 
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
         Set<String> models = new HashSet<>(profile.models());
@@ -71,7 +72,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         Map<String, ModelUsage> usage = this.usage(vertexAsset, range, models);
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> activity(vertexAsset, slot, usage, models))
+            .map(slot -> activity(vertexAsset, profile, slot, usage, models))
             .flatMap(Optional::stream)
             .toList();
 
@@ -191,9 +192,8 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
             .sum();
     }
 
-    private static Optional<ActivityData> activity(LLMVertexAIAsset asset, TimeRange slot, Map<String, ModelUsage> usage, Set<String> models)
+    private static Optional<ActivityData> activity(LLMVertexAIAsset asset, LLMVertexAIProfile profile, TimeRange slot, Map<String, ModelUsage> usage, Set<String> models)
     {
-        LLMVertexAIProfile profile = asset.profile();
         Map<String, LLMServiceActivity> services = new LinkedHashMap<>();
         Set<String> resolvedModels = models.isEmpty() ? usage.keySet() : models;
         resolvedModels.stream().sorted().forEach(model -> {

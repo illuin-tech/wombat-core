@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.scaphandre.profile;
 
+import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
+import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -45,11 +47,11 @@ class ScaphandreProfileResolverTest
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-11-28T12:00:00Z"));
 
     @Test
-    void resolve_sizesTheNodesAfterTheirCapacity() throws ProfileInferenceException
+    void resolve_sizesTheNodesAfterTheirCapacity() throws WombatEvaluationException
     {
         PrometheusClient client = prometheus(96, 256 * GIB);
 
-        InferredBareServerProfile profile = assertInstanceOf(InferredBareServerProfile.class, this.resolver(client).resolve(asset(new ScaphandreInferredProfile(Country.FRANCE, null))));
+        InferredBareServerProfile profile = assertInstanceOf(InferredBareServerProfile.class, ProfileResolution.resolveNow(this.resolver(client), asset(new ScaphandreInferredProfile(Country.FRANCE, null))));
 
         assertEquals(new BareServerProfile.CPU(1, 48, 2, null), profile.cpu());
         assertEquals(new BareServerProfile.RAM(1, 256), profile.ram());
@@ -65,32 +67,32 @@ class ScaphandreProfileResolverTest
         ScaphandreProfileResolver resolver = this.resolver(client);
         ScaphandreAsset asset = asset(ScaphandreInferredProfile.DEFAULT);
 
-        assertThrows(ProfileInferenceException.class, () -> resolver.resolve(asset));
+        assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(resolver, asset));
     }
 
     @Test
-    void resolve_keepsTheInferredProfileForItsTtl() throws ProfileInferenceException
+    void resolve_keepsTheInferredProfileForItsTtl() throws WombatEvaluationException
     {
         PrometheusClient client = prometheus(96, 256 * GIB);
         ScaphandreProfileResolver resolver = this.resolver(client);
         ScaphandreAsset asset = asset(ScaphandreInferredProfile.DEFAULT);
 
-        AssetProfile first = resolver.resolve(asset);
-        assertSame(first, resolver.resolve(asset));
+        AssetProfile first = ProfileResolution.resolveNow(resolver, asset);
+        assertSame(first, ProfileResolution.resolveNow(resolver, asset));
         verify(client, times(1)).query(anyString());
 
         this.now.set(this.now.get().plus(Duration.ofHours(2)));
-        resolver.resolve(asset);
+        ProfileResolution.resolveNow(resolver, asset);
         verify(client, times(2)).query(anyString());
     }
 
     @Test
-    void resolve_returnsADeclaredProfileAsIs() throws ProfileInferenceException
+    void resolve_returnsADeclaredProfileAsIs() throws WombatEvaluationException
     {
         PrometheusClient client = mock(PrometheusClient.class);
         ScaphandreServerProfile declared = new ScaphandreBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null);
 
-        assertSame(declared, this.resolver(client).resolve(asset(declared)));
+        assertSame(declared, ProfileResolution.resolveNow(this.resolver(client), asset(declared)));
         verifyNoInteractions(client);
     }
 

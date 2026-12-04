@@ -2,6 +2,7 @@ package tech.illuin.wombat.module.scaphandre.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
@@ -15,6 +16,7 @@ import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -63,10 +65,19 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public List<ProfilePeriod> resolve(Asset asset, ProfilePeriod declared) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof ScaphandreInferredProfile hints))
-            return asset.profile();
+        return List.of(ProfilePeriod.of(declared.range(), this.resolve(asset, declared.profile())));
+    }
+
+    /**
+     * Infers the profile the cluster has now: keeping no history of what it inferred, the resolver evaluates any period
+     * with it.
+     */
+    private synchronized AssetProfile resolve(Asset asset, AssetProfile declared) throws ProfileInferenceException
+    {
+        if (!(declared instanceof ScaphandreInferredProfile hints))
+            return declared;
 
         Set<String> namespaces = ((ScaphandreAsset) asset).namespaces();
         Instant now = this.clock.instant();

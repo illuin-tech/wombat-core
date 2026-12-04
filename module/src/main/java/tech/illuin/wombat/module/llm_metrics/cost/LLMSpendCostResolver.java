@@ -4,6 +4,7 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
@@ -28,7 +29,7 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity)
+    public AssetEvaluation resolve(Asset asset, AssetProfile profile, ActivityData activity)
     {
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
@@ -44,7 +45,7 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
                 warnings.add("The source of service " + serviceId + " reports no spend: it is left out of the cost");
                 continue;
             }
-            serviceCosts.add(new LLMSpendServiceCost(serviceId, asset.type(), asset.profile(), service.spend()));
+            serviceCosts.add(new LLMSpendServiceCost(serviceId, asset.type(), profile, service.spend()));
         }
 
         Money cost = Money.sum(serviceCosts.stream().map(ServiceCost::cost).toList());
