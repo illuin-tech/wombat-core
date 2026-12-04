@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.term.TermResolver;
@@ -29,6 +30,7 @@ import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsRespons
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsResponse.Result;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsResponse.Row;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -97,6 +99,22 @@ class LLMOpenRouterActivityResolverTest
     }
 
     @Test
+    void readsWhatEachModelAndVariantCost_andNothingWhenNotServed() throws WombatActivityException
+    {
+        this.fixture.respond(
+            spent("2026-12-01T00:00:00.000Z", SONNET, null, "0.25"), spent("2026-12-01T00:30:00.000Z", SONNET, null, "0.5"),
+            spent("2026-12-01T00:00:00.000Z", SONNET, "batch", "0.1"),
+            row("2026-12-01T00:00:00.000Z", QWEN, 10, 0, 10, 1)
+        );
+
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
+
+        assertEquals(Money.of(0.75, "USD"), data.services().get(SONNET).spend());
+        assertEquals(Money.of(0.1, "USD"), data.services().get(SONNET + ":batch").spend());
+        assertEquals(Money.NONE, data.services().get(QWEN).spend());
+    }
+
+    @Test
     void keepsTheVariantsOfAProfileModel_andOnlyItselfOfAProfileVariant() throws WombatActivityException
     {
         this.fixture.respond(
@@ -131,7 +149,7 @@ class LLMOpenRouterActivityResolverTest
         this.resolver.resolve(this.fixture.asset, THREE_HOURS, null);
 
         AnalyticsQuery query = this.fixture.queries().getFirst();
-        assertEquals(List.of("tokens_prompt", "cached_tokens", "tokens_completion", "request_count"), query.metrics());
+        assertEquals(List.of("tokens_prompt", "cached_tokens", "tokens_completion", "request_count", "total_usage"), query.metrics());
         assertEquals(List.of("model", "variant"), query.dimensions());
         assertEquals(List.of(Filter.in("model", List.of(SONNET, QWEN)), Filter.in("workspace", List.of("prod")), Filter.in("api_key_id", List.of("key-1"))), query.filters());
         assertEquals(new AnalyticsQuery.TimeRange("2026-12-01T00:00:00Z", "2026-12-01T03:00:00Z"), query.timeRange());
@@ -358,12 +376,17 @@ class LLMOpenRouterActivityResolverTest
 
     private static Row row(String bucket, String model, long prompt, long cached, long completion, long requests)
     {
-        return new Row(bucket, model, null, prompt, cached, completion, requests);
+        return new Row(bucket, model, null, prompt, cached, completion, requests, null);
+    }
+
+    private static Row spent(String bucket, String model, String variant, String usd)
+    {
+        return new Row(bucket, model, variant, 10, 0, 10, 1, new BigDecimal(usd));
     }
 
     private static Row batch(String bucket, String model, long prompt, long cached, long completion, long requests)
     {
-        return new Row(bucket, model, "batch", prompt, cached, completion, requests);
+        return new Row(bucket, model, "batch", prompt, cached, completion, requests, null);
     }
 
     private static AnalyticsResponse response(boolean truncated, Row... rows)

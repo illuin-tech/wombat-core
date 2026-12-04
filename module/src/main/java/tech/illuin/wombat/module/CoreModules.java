@@ -43,10 +43,10 @@ public final class CoreModules
             new LLMPrometheusModule(),
             new LLMStaticModule(),
             new KubernetesMetricsModule(),
+            new LLMOpenRouterCostModule(),
             new LLMMetricsModule(),
             new BoaviztaModule(),
-            new EcologitsModule(),
-            new LLMOpenRouterCostModule()
+            new EcologitsModule()
         );
     }
 }

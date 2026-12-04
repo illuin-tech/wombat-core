@@ -3,6 +3,7 @@ package tech.illuin.wombat.module.llm_prometheus.source;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
@@ -64,7 +65,8 @@ public class LLMPrometheusSource implements WombatSource
                 prometheusAsset.profile().model(),
                 prometheusAsset.profile().location(),
                 TokenUsage.of(OUTPUT, outputTokens),
-                1 //TODO: this should be modeled, at least as an optional metric ; we could use different strategies such "as-reported" or "inferred based on typical output-token sizes"
+                1, //TODO: this should be modeled, at least as an optional metric ; we could use different strategies such "as-reported" or "inferred based on typical output-token sizes"
+                Money.NONE
             ));
 
         if (data.isPresent())

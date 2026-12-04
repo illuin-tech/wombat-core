@@ -19,6 +19,7 @@ import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 
 import java.time.Duration;
@@ -101,8 +102,8 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(filter.filterServiceIds(asset)).thenReturn(Set.of("mistral-large", "gpt-4o"));
 
-        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
+        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(
             t0, Map.of("mistral-large", s1),
             t1, Map.of("gpt-4o", s2)
@@ -146,7 +147,7 @@ class LLMActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
 
-        LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
+        LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("mistral-large", activity)));
 
         Optional<AssetActivity> result = resolver.resolve(asset, range, null);
@@ -169,8 +170,8 @@ class LLMActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
 
-        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
+        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0, Money.NONE);
         Map<String, LLMServiceActivity> reported = Map.of("svc-1", s1, "svc-2", s2);
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
@@ -197,13 +198,13 @@ class LLMActivityResolverTest
         when(filter.filterServiceIds(asset)).thenReturn(Set.of("matched-by-key", "gpt-4o"));
 
         // Match 1: key is in filter ("matched-by-key")
-        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("other-model"), FRANCE, TokenUsage.of(OUTPUT, 100L), 2.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("other-model"), FRANCE, TokenUsage.of(OUTPUT, 100L), 2.0, Money.NONE);
 
         // Match 2: model is in filter ("gpt-4o")
-        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 200L), 4.0);
+        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 200L), 4.0, Money.NONE);
 
         // No match: neither key nor model is in filter
-        LLMServiceActivity s3 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("unrelated-model"), FRANCE, TokenUsage.of(OUTPUT, 300L), 6.0);
+        LLMServiceActivity s3 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("unrelated-model"), FRANCE, TokenUsage.of(OUTPUT, 300L), 6.0, Money.NONE);
 
         Map<String, LLMServiceActivity> reported = Map.of(
             "matched-by-key", s1,
@@ -237,7 +238,7 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(filter.filterServiceIds(asset)).thenReturn(Set.of("non-existent-filter"));
 
-        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("svc-1", s1)));
 
         Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
@@ -254,7 +255,7 @@ class LLMActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
 
-        LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0);
+        LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(
             t0, Map.of("mistral-large", activity),
             t2, Map.of("mistral-large", activity)

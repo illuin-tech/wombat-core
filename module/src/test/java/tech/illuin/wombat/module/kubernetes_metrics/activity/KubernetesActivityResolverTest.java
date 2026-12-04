@@ -20,6 +20,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ContainerLocation;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
@@ -187,6 +188,25 @@ class KubernetesActivityResolverTest
         assertEquals(measured, ((KubernetesActivityData) activity.get(0)).power());
         // A slot with no measured power is left to the impact methodology's model
         assertEquals(PowerDraw.NONE, ((KubernetesActivityData) activity.get(1)).power());
+    }
+
+    @Test
+    void resolve_carriesTheSpendOfEachContainerInEachSlot() throws WombatActivityException
+    {
+        TimeRange range = new TimeRange(START, END, RESOLUTION); // 2 slots
+        long t0 = toEpochMs(START);
+        long t1 = toEpochMs(START.plus(RESOLUTION));
+        List<String> assetIds = List.of(ASSET_ID);
+        Map<String, Money> spend = Map.of("api", Money.of(0.12, "EUR"), "worker", Money.of(0.03, "USD"));
+
+        when(asset.identity()).thenReturn(IDENTITY);
+        when(metricResolver.averageCpuPerBucket(range, assetIds)).thenReturn(Map.of(t0, 0.45, t1, 0.90));
+        when(metricResolver.spendPerBucket(range, assetIds)).thenReturn(Map.of(t0, spend));
+
+        List<ActivityData> activity = resolver.resolve(asset, range, null).orElseThrow().activity();
+
+        assertEquals(spend, ((KubernetesActivityData) activity.get(0)).spend());
+        assertEquals(Map.of(), ((KubernetesActivityData) activity.get(1)).spend());
     }
 
     @Test

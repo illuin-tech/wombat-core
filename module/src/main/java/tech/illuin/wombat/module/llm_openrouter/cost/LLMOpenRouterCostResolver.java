@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.module.llm_metrics.cost.LLMSpendServiceCost;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 
 import java.util.ArrayList;
@@ -30,8 +31,9 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 /**
- * Prices the tokens of each LLM service at the prices the {@code openrouter} vocabulary gives its model, as the
- * {@link TermResolver} tells them. A service whose model has no such price is left out of the cost, with a warning.
+ * Prices each LLM service at the spend its activity carries, or else its tokens at the prices the {@code openrouter}
+ * vocabulary gives its model, as the {@link TermResolver} tells them. A service with neither is left out of the cost,
+ * with a warning.
  */
 public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
 {
@@ -64,6 +66,12 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
             LLMServiceActivity service = entry.getValue();
             if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.contains(service.model().value())))
                 continue;
+
+            if (!service.spend().isEmpty())
+            {
+                serviceCosts.add(new LLMSpendServiceCost(serviceId, asset.type(), asset.profile(), service.spend()));
+                continue;
+            }
 
             ModelId model = service.model() != null ? service.model() : ModelId.of(serviceId);
             /* A guessed term keeps its key, which a permaslug would match by chance only */

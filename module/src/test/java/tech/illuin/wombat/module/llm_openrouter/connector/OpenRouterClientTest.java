@@ -29,8 +29,8 @@ class OpenRouterClientTest
     private static final String ANALYTICS = """
         {"data": {
           "data": [
-            {"date__hour": "2026-12-01T09:00:00.000Z", "model": "anthropic/claude-4.5-sonnet-20250929", "tokens_prompt": "182000", "cached_tokens": "120000", "tokens_completion": "9400", "request_count": "37"},
-            {"created_at__day": "2026-12-01", "model": "qwen/qwen3-32b-04-28", "variant": "batch", "tokens_prompt": 1000, "cached_tokens": null, "tokens_completion": 200, "request_count": 4}
+            {"date__hour": "2026-12-01T09:00:00.000Z", "model": "anthropic/claude-4.5-sonnet-20250929", "tokens_prompt": "182000", "cached_tokens": "120000", "tokens_completion": "9400", "request_count": "37", "total_usage": 0.363},
+            {"created_at__day": "2026-12-01", "model": "qwen/qwen3-32b-04-28", "variant": "batch", "tokens_prompt": 1000, "cached_tokens": null, "tokens_completion": 200, "request_count": 4, "total_usage": null}
           ],
           "metadata": {"query_time_ms": 42, "row_count": 2, "truncated": true},
           "cachedAt": 1796186836.0
@@ -76,12 +76,12 @@ class OpenRouterClientTest
     }
 
     @Test
-    void query_readsCountsServedAsStringsOrNumbers_theBucketWhateverItsKey_andTheVariant()
+    void query_readsCountsServedAsStringsOrNumbers_theBucketWhateverItsKey_theVariant_andTheSpend()
     {
         AnalyticsResponse response = this.client(200, ANALYTICS).query(QUERY);
 
-        assertEquals(new Row("2026-12-01T09:00:00.000Z", "anthropic/claude-4.5-sonnet-20250929", null, 182_000, 120_000, 9_400, 37), response.data().data().get(0));
-        assertEquals(new Row("2026-12-01", "qwen/qwen3-32b-04-28", "batch", 1_000, 0, 200, 4), response.data().data().get(1));
+        assertEquals(new Row("2026-12-01T09:00:00.000Z", "anthropic/claude-4.5-sonnet-20250929", null, 182_000, 120_000, 9_400, 37, new BigDecimal("0.363")), response.data().data().get(0));
+        assertEquals(new Row("2026-12-01", "qwen/qwen3-32b-04-28", "batch", 1_000, 0, 200, 4, null), response.data().data().get(1));
         assertTrue(response.data().metadata().truncated());
     }
 

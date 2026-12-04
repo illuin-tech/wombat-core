@@ -156,13 +156,13 @@ Family modules define no asset type, and can serve every asset of their family (
 
 | Module                                                                                 | Family                 | Description                                                                                                                                                      |
 |----------------------------------------------------------------------------------------|------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`tech.illuin.wombat-module.kubernetes-metrics`](doc/module/kubernetes-metrics.md)     | `KUBERNETES_CONTAINER` | Resolves the activity of sourced Kubernetes assets from the container metrics in a metric store.                                                                 |
-| [`tech.illuin.wombat-module.llm-metrics`](doc/module/llm-metrics.md)                   | `LLM`                  | Resolves the activity of sourced LLM assets from the request and token metrics in a metric store.                                                                |
+| [`tech.illuin.wombat-module.kubernetes-metrics`](doc/module/kubernetes-metrics.md)     | `KUBERNETES_CONTAINER` | Resolves the activity of sourced Kubernetes assets from the container metrics in a metric store, and prices Kubernetes assets at the spend their activity carries. |
+| [`tech.illuin.wombat-module.llm-openrouter-cost`](doc/module/llm-openrouter-cost.md)   | `LLM`                  | Prices LLM services at the spend their activity carries, or their tokens at the prices of the OpenRouter catalog.                                                |
+| [`tech.illuin.wombat-module.llm-metrics`](doc/module/llm-metrics.md)                   | `LLM`                  | Resolves the activity of sourced LLM assets from the request, token and spend metrics in a metric store, and prices LLM assets at the spend their activity carries. |
 | [`tech.illuin.wombat-module.boavizta`](doc/module/boavizta.md)                         | `KUBERNETES_CONTAINER` | Estimates multi-criteria impacts (GHG emissions, primary energy, abiotic depletion) of server workloads with [Boavizta](https://github.com/Boavizta/boaviztapi). |
 | [`tech.illuin.wombat-module.ecologits`](doc/module/ecologits.md)                       | `LLM`                  | Estimates multi-criteria footprints of LLM inferences with [EcoLogits](https://ecologits.ai/latest/).                                                            |
-| [`tech.illuin.wombat-module.llm-openrouter-cost`](doc/module/llm-openrouter-cost.md)   | `LLM`                  | Prices the tokens of LLM services at the prices of the OpenRouter catalog.                                                                                       |
 
-`CoreModules.all()` builds them all, asset-type modules first, then the family modules in the order above, which is the order they are tried in.
+`CoreModules.all()` builds them all, asset-type modules first, then the family modules in the order above, which is the order they are tried in: an LLM asset is priced by `llm-openrouter-cost` when it is loaded, by `llm-metrics` otherwise.
 
 #### Family Modules
 

@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.persistence.micrometer.mapped.MappedMicrometerMetricPersister.Value;
 
@@ -66,7 +67,7 @@ class KubernetesMapperTest
             new PowerDraw.Part(Set.of(PowerComponent.MEMORY, PowerComponent.CPU), PowerState.ACTIVE_ONLY, 12.5),
             new PowerDraw.Part(Set.of(PowerComponent.MEMORY, PowerComponent.CPU), PowerState.IDLE_ONLY, 30.0)
         );
-        KubernetesData data = new KubernetesData("container-1", "cluster-prod", "default", "pod-abc", 500_000_000.0, 0.0, power);
+        KubernetesData data = new KubernetesData("container-1", "cluster-prod", "default", "pod-abc", 500_000_000.0, 0.0, power, Money.NONE);
 
         List<Value> values = this.mapper.mapValues(data).stream()
             .filter(value -> value.key().equals(METRIC_K8S_POWER))

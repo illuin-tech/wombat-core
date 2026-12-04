@@ -16,6 +16,7 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
@@ -33,6 +34,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -60,7 +62,10 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
     private final OpenRouterClient client;
     private final TermResolver terms;
 
-    private static final List<String> METRICS = List.of("tokens_prompt", "cached_tokens", "tokens_completion", "request_count");
+    /* No raw-only metric, which would change what total_usage counts */
+    private static final List<String> METRICS = List.of("tokens_prompt", "cached_tokens", "tokens_completion", "request_count", "total_usage");
+    /* The currency OpenRouter reports its spend in */
+    private static final Currency CURRENCY = Currency.getInstance("USD");
     /* Raw generations, which hourly and minute buckets read, are served 31 days at a time at most */
     private static final Duration MAX_WINDOW = Duration.ofDays(31);
     private static final int LIMIT = 10_000;
@@ -135,7 +140,8 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
             ModelId.of(LLMOpenRouterModule.VOCABULARY, model),
             profile.location(),
             traffic.tokens(),
-            traffic.requests()
+            traffic.requests(),
+            traffic.spend()
         )));
 
         Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;
@@ -235,22 +241,25 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
     /**
      * @param tokens   with OpenAI's conventions: the prompt counts its cached part, the completion its reasoning
      * @param requests as counted by OpenRouter
+     * @param spend    as OpenRouter bills it, {@link Money#NONE} when not served
      */
     private record Traffic(
         TokenUsage tokens,
-        long requests
+        long requests,
+        Money spend
     ) {
         static Traffic of(Row row)
         {
             return new Traffic(
                 TokenUsage.of(INPUT, row.tokensPrompt()).with(CACHED_INPUT, row.cachedTokens()).with(OUTPUT, row.tokensCompletion()),
-                row.requestCount()
+                row.requestCount(),
+                row.totalUsage() == null ? Money.NONE : Money.of(row.totalUsage().doubleValue(), CURRENCY)
             );
         }
 
         Traffic plus(Traffic other)
         {
-            return new Traffic(this.tokens.plus(other.tokens), this.requests + other.requests);
+            return new Traffic(this.tokens.plus(other.tokens), this.requests + other.requests, this.spend.plus(other.spend));
         }
     }
 

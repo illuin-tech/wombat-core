@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.Scenario;
@@ -100,7 +101,8 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
                     modelConfig.model(),
                     modelConfig.location(),
                     tokens(modelConfig, requestCount),
-                    requestCount
+                    requestCount,
+                    Money.NONE
                 ));
             }
 

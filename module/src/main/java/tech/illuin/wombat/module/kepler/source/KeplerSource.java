@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
@@ -156,7 +157,8 @@ public class KeplerSource implements WombatSource
                 pod.name(),
                 cores * NANOCORES_PER_CORE,
                 0.0,
-                new PowerDraw(parts)
+                new PowerDraw(parts),
+                Money.NONE
             ));
         }
 

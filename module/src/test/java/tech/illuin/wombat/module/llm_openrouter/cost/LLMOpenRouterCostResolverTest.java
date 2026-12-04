@@ -20,6 +20,7 @@ import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.module.llm_metrics.cost.LLMSpendServiceCost;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterProfile;
@@ -123,8 +124,8 @@ class LLMOpenRouterCostResolverTest
     @Test
     void resolve_leavesOutAModelOfAnotherVocabulary_unlessItIsTranslated()
     {
-        LLMServiceActivity anthropic = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1);
-        LLMServiceActivity guessed = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of(SONNET), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1);
+        LLMServiceActivity anthropic = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
+        LLMServiceActivity guessed = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of(SONNET), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
         Prices translating = new Prices((term, target) -> term.value().equals("anthropic:claude-sonnet-4-5")
             ? new TermResolution(ModelId.of(VOCABULARY, SONNET), Match.TRANSLATED)
             : TermResolver.DIRECT.resolve(term, target));
@@ -165,7 +166,7 @@ class LLMOpenRouterCostResolverTest
 
     private static LLMServiceActivity service(String permaslug, TokenUsage tokens)
     {
-        return new LLMServiceActivity(ModelProviderId.of(VOCABULARY, permaslug.substring(0, permaslug.indexOf('/'))), ModelId.of(VOCABULARY, permaslug), FRANCE, tokens, 1);
+        return new LLMServiceActivity(ModelProviderId.of(VOCABULARY, permaslug.substring(0, permaslug.indexOf('/'))), ModelId.of(VOCABULARY, permaslug), FRANCE, tokens, 1, Money.NONE);
     }
 
     private static LLMActivityData activity(Map<String, LLMServiceActivity> services)
@@ -178,6 +179,21 @@ class LLMOpenRouterCostResolverTest
         return new LLMOpenRouterAsset(
             AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), null, null, SecretKey.of("K"), new LLMOpenRouterProfile(FRANCE, null, null, null)
         );
+    }
+
+    /* What OpenRouter billed is what the service cost: the list price only stands in for a spend not reported */
+    @Test
+    void resolve_pricesAServiceWithASpendAtIt_andTheOthersAtListPrice()
+    {
+        LLMServiceActivity billed = new LLMServiceActivity(
+            ModelProviderId.of(VOCABULARY, "anthropic"), ModelId.of(VOCABULARY, SONNET), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.of(12.5, "USD")
+        );
+
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(SONNET, billed, QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1_000_000)))));
+
+        assertEquals(12.5 + 0.28, usd(cost.cost()), 1e-9);
+        assertInstanceOf(LLMSpendServiceCost.class, cost.serviceCosts().stream().filter(service -> service.serviceId().equals(SONNET)).findFirst().orElseThrow());
+        assertEquals(List.of(), cost.warnings());
     }
 
     /* Currencies are never converted: a model priced in two costs in both */

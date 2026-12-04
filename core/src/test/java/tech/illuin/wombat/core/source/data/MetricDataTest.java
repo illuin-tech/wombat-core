@@ -14,6 +14,7 @@ import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 
 import java.util.List;
 
@@ -28,7 +29,7 @@ class MetricDataTest
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static final KubernetesData KUBERNETES = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 2048.0);
-    private static final LLMData LLM = new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.ofCode("FRA").orElseThrow(), TokenUsage.of(INPUT, 4000).with(OUTPUT, 120), 1L);
+    private static final LLMData LLM = new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.ofCode("FRA").orElseThrow(), TokenUsage.of(INPUT, 4000).with(OUTPUT, 120), 1L, Money.NONE);
 
     @Test
     void metricData_isTaggedWithItsFamily()
@@ -68,11 +69,32 @@ class MetricDataTest
     @Test
     void kubernetesData_writesThePowerOnlyWhenMeasured() throws Exception
     {
-        KubernetesData measured = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.5)));
+        KubernetesData measured = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 12.5)), Money.NONE);
 
         assertFalse(MAPPER.<JsonNode>valueToTree(KUBERNETES).has("power"));
         assertEquals(12.5, MAPPER.<JsonNode>valueToTree(measured).get("power").get(0).get("watts").asDouble());
         assertEquals(measured, MAPPER.readValue(MAPPER.writeValueAsString(measured), MetricData.class));
+    }
+
+    /* The app persists this JSON: a source that reports no spend must keep writing the same payload */
+    @Test
+    void llmData_writesTheSpendOnlyWhenReported_aZeroBeingOne() throws Exception
+    {
+        LLMData free = new LLMData("chat", LLM.provider(), LLM.model(), LLM.location(), LLM.tokens(), 1L, Money.of(0, "USD"));
+
+        assertFalse(MAPPER.<JsonNode>valueToTree(LLM).has("spend"));
+        assertEquals(0.0, MAPPER.<JsonNode>valueToTree(free).get("spend").get("USD").asDouble());
+        assertEquals(free, MAPPER.readValue(MAPPER.writeValueAsString(free), MetricData.class));
+        assertEquals(Money.NONE, MAPPER.readValue(MAPPER.writeValueAsString(LLM), LLMData.class).spend());
+    }
+
+    @Test
+    void kubernetesData_writesTheSpendOnlyWhenReported() throws Exception
+    {
+        KubernetesData billed = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 0.0, PowerDraw.NONE, Money.of(0.12, "EUR"));
+
+        assertFalse(MAPPER.<JsonNode>valueToTree(KUBERNETES).has("spend"));
+        assertEquals(billed, MAPPER.readValue(MAPPER.writeValueAsString(billed), MetricData.class));
     }
 
     @Test
