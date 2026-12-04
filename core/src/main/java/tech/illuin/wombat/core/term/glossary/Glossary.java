@@ -77,10 +77,10 @@ public final class Glossary
         /** The values the key takes, empty when it isn't one of a known set. */
         List<Choice> choices();
 
-        /** The choice a source's value names, empty when it names none: the value is then left out. */
-        default Optional<Choice> choice(String value)
+        /** The choice of this key, whatever the case, empty when there is none: the value is then left out. */
+        default Optional<Choice> choice(String key)
         {
-            return choices().stream().filter(choice -> choice.names(value)).findFirst();
+            return choices().stream().filter(choice -> choice.key().equalsIgnoreCase(key)).findFirst();
         }
     }
 }

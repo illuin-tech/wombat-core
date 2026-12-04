@@ -53,7 +53,7 @@ class HuggingFaceReferentialTest
            "config": {"architectures": ["Qwen3MoeForCausalLM"], "model_type": "qwen3_moe", "num_experts": 128, "num_experts_per_tok": 8},
            "baseModels": {"relation": "finetune", "models": [{"_id": "a", "id": "Qwen/Qwen3-30B-A3B-Base"}]}},
           {"id": "Qwen/Qwen3-14B-AWQ", "pipeline_tag": "text-generation", "safetensors": {"parameters": {"I32": 13212057600, "BF16": 1556249600}, "total": 14768307200},
-           "config": {"model_type": "qwen3", "quantization_config": {"bits": 4, "quant_method": "awq"}},
+           "config": {"model_type": "qwen3", "quantization_config": {"bits": 4, "quant_method": "awq_marlin"}},
            "baseModels": {"relation": "quantized", "models": [{"_id": "b", "id": "Qwen/Qwen3-14B"}]}},
           {"id": "Qwen/Qwen2.5-1.5B-Instruct-GGUF", "pipeline_tag": "text-generation", "gguf": {"total": 1777088000, "architecture": "qwen2", "context_length": 8192},
            "baseModels": {"relation": "quantized", "models": [{"_id": "c", "id": "Qwen/Qwen2.5-1.5B-Instruct"}]}},
