@@ -13,3 +13,4 @@ tech.illuin.wombat.module.llm_metrics.LLMMetricsModule
 tech.illuin.wombat.module.boavizta.BoaviztaModule
 tech.illuin.wombat.module.ecologits.EcologitsModule
 tech.illuin.wombat.module.models_dev.ModelsDevModule
+tech.illuin.wombat.module.huggingface.HuggingFaceModule

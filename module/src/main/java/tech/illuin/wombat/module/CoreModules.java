@@ -3,6 +3,7 @@ package tech.illuin.wombat.module;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
+import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.kepler.KeplerModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
@@ -48,7 +49,8 @@ public final class CoreModules
             new LLMMetricsModule(),
             new BoaviztaModule(),
             new EcologitsModule(),
-            new ModelsDevModule()
+            new ModelsDevModule(),
+            new HuggingFaceModule()
         );
     }
 }
