@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.openmodels.OpenModelsModule;
 import tech.illuin.wombat.module.openmodels.connector.OpenModelsClient;
 import tech.illuin.wombat.module.openmodels.connector.model.OpenModelsPage;
@@ -116,40 +117,40 @@ public class OpenModelsReferential implements Referential
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
         if (model.contextWindow() != null)
-            metadata.put("context-length", numeric(model.contextWindow(), null));
+            metadata.put(Models.CONTEXT_LENGTH.key(), numeric(model.contextWindow(), null));
         if (model.parameterCount() != null)
-            metadata.put("parameters", numeric(model.parameterCount(), null));
+            metadata.put(Models.PARAMETERS.key(), numeric(model.parameterCount(), null));
         if (model.activeParameterCount() != null)
-            metadata.put("active-parameters", numeric(model.activeParameterCount(), null));
+            metadata.put(Models.ACTIVE_PARAMETERS.key(), numeric(model.activeParameterCount(), null));
         return new TermEntry(ModelId.of(OpenModelsModule.VOCABULARY, model.id()), model.name(), metadata);
     }
 
     private static TermEntry served(String providerId, Mapping mapping)
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
-        metadata.put("base-model", term(ModelId.of(OpenModelsModule.VOCABULARY, mapping.modelId())));
-        metadata.put("provider", term(ModelProviderId.of(OpenModelsModule.VOCABULARY, providerId)));
+        metadata.put(Models.BASE_MODEL.key(), term(ModelId.of(OpenModelsModule.VOCABULARY, mapping.modelId())));
+        metadata.put(Models.PROVIDER_ID.key(), term(ModelProviderId.of(OpenModelsModule.VOCABULARY, providerId)));
         if (isPresent(mapping.providerModelName()))
-            metadata.put("provider-model-id", text(mapping.providerModelName()));
+            metadata.put(Models.PROVIDER_MODEL_ID.key(), text(mapping.providerModelName()));
         if (mapping.contextWindowOverride() != null)
-            metadata.put("context-length", numeric(mapping.contextWindowOverride(), null));
+            metadata.put(Models.CONTEXT_LENGTH.key(), numeric(mapping.contextWindowOverride(), null));
         Pricing pricing = mapping.pricing();
         Currency currency = pricing == null ? null : currency(pricing.currency());
         if (currency != null)
         {
-            putPrice(metadata, "input-price", pricing.inputPerMillion(), currency);
-            putPrice(metadata, "cached-input-price", pricing.cacheReadPerMillion(), currency);
-            putPrice(metadata, "output-price", pricing.outputPerMillion(), currency);
+            putPrice(metadata, Models.INPUT_PRICE, pricing.inputPerMillion(), currency);
+            putPrice(metadata, Models.CACHED_INPUT_PRICE, pricing.cacheReadPerMillion(), currency);
+            putPrice(metadata, Models.OUTPUT_PRICE, pricing.outputPerMillion(), currency);
         }
         return new TermEntry(ModelId.of(OpenModelsModule.VOCABULARY, providerId + "/" + mapping.modelId()), mapping.modelName(), metadata);
     }
 
     /* Null is an unknown price, which the registry never writes as zero */
-    private static void putPrice(Map<String, MetadataValue> metadata, String key, Double perMillion, Currency currency)
+    private static void putPrice(Map<String, MetadataValue> metadata, Models key, Double perMillion, Currency currency)
     {
         if (perMillion == null || perMillion < 0)
             return;
-        metadata.put(key, price(Money.of(perMillion, currency)));
+        metadata.put(key.key(), price(Money.of(perMillion, currency)));
     }
 
     /* The schema only checks for three capital letters, which not every such code is a currency */

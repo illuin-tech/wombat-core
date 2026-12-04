@@ -8,6 +8,10 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.Architecture;
+import tech.illuin.wombat.core.term.glossary.Choice;
+import tech.illuin.wombat.core.term.glossary.Glossary.Models;
+import tech.illuin.wombat.core.term.glossary.Quantization;
 import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.huggingface.connector.HuggingFaceClient;
 import tech.illuin.wombat.module.huggingface.connector.model.HuggingFaceModel;
@@ -20,12 +24,12 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.term;
-import static tech.illuin.wombat.core.term.MetadataValue.text;
 
 /**
  * The language models some authors publish on the Hugging Face Hub, by repository id, e.g. {@code hf:Qwen/Qwen3-32B},
@@ -40,6 +44,20 @@ public class HuggingFaceReferential implements Referential
     private final List<String> authors;
 
     private static final Set<String> LANGUAGE_TASKS = Set.of("text-generation", "image-text-to-text");
+    /* The names configs give a quantization besides the glossary's key: older ones, and vLLM's for the same weights */
+    private static final Map<String, Quantization> QUANT_METHODS = Map.ofEntries(
+        Map.entry("auto_round", Quantization.AUTO_ROUND),
+        Map.entry("inc", Quantization.AUTO_ROUND),
+        Map.entry("auto_awq", Quantization.AWQ),
+        Map.entry("awq_marlin", Quantization.AWQ),
+        Map.entry("auto_gptq", Quantization.GPTQ),
+        Map.entry("gptq_marlin", Quantization.GPTQ),
+        Map.entry("modelopt_fp4", Quantization.MODELOPT),
+        Map.entry("modelopt_mixed", Quantization.MODELOPT),
+        Map.entry("modelopt_mxfp8", Quantization.MODELOPT),
+        Map.entry("modelopt_int8", Quantization.MODELOPT),
+        Map.entry("gpt_oss_mxfp4", Quantization.MXFP4)
+    );
     private static final Logger logger = LoggerFactory.getLogger(HuggingFaceReferential.class);
 
     public HuggingFaceReferential(HuggingFaceClient client, List<String> authors)
@@ -91,16 +109,19 @@ public class HuggingFaceReferential implements Referential
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
         Weights weights = model.safetensors() != null ? model.safetensors() : model.gguf();
         if (weights != null && weights.total() != null)
-            metadata.put("parameters", numeric(weights.total(), null));
+            metadata.put(Models.PARAMETERS.key(), numeric(weights.total(), null));
 
         Config config = model.config();
         // the Hub drops the experts of a multimodal MoE's config (Llama 4, Qwen3-VL), so no model is said to be dense
         if (config != null && (config.numExperts() != null || config.numExpertsPerTok() != null))
-            metadata.put("architecture", text("moe"));
-        if (config != null && config.quantizationConfig() != null && config.quantizationConfig().quantMethod() != null)
-            metadata.put("quantization", text(config.quantizationConfig().quantMethod()));
+            metadata.put(Models.ARCHITECTURE.key(), Architecture.MOE.text());
+        String method = config == null || config.quantizationConfig() == null ? null : config.quantizationConfig().quantMethod();
+        if (method != null)
+            Optional.<Choice>ofNullable(QUANT_METHODS.get(method.toLowerCase()))
+                .or(() -> Models.QUANTIZATION.choice(method))
+                .ifPresent(quantization -> metadata.put(Models.QUANTIZATION.key(), quantization.text()));
         else if (model.gguf() != null)
-            metadata.put("quantization", text("gguf"));
+            metadata.put(Models.QUANTIZATION.key(), Quantization.GGUF.text());
 
         BaseModels base = model.baseModels();
         List<MetadataValue> bases = base == null || base.models() == null ? List.of() : base.models().stream()
@@ -108,9 +129,9 @@ public class HuggingFaceReferential implements Referential
             .<MetadataValue>map(ref -> term(ModelId.of(HuggingFaceModule.VOCABULARY, ref.id())))
             .toList();
         if (!bases.isEmpty())
-            metadata.put("base-model", bases.size() == 1 ? bases.getFirst() : items(bases));
+            metadata.put(Models.BASE_MODEL.key(), bases.size() == 1 ? bases.getFirst() : items(bases));
         if (!bases.isEmpty() && base.relation() != null)
-            metadata.put("base-model-relation", text(base.relation()));
+            Models.BASE_MODEL_RELATION.choice(base.relation()).ifPresent(relation -> metadata.put(Models.BASE_MODEL_RELATION.key(), relation.text()));
 
         return new TermEntry(ModelId.of(HuggingFaceModule.VOCABULARY, model.id()), null, metadata);
     }

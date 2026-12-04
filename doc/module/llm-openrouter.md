@@ -28,7 +28,7 @@ The referential lists the models of the OpenRouter catalog, named, each after it
 | `variant` | `text` | for a variant, its name, e.g. `batch` |
 | `base-model` | `term` | for a variant, its model, when the catalog lists it |
 | `context-length` | `numeric` | the context window, a count of tokens |
-| `hugging-face-id` | `text` | the Hugging Face repository id of its weights |
+| `huggingface-id` | `term` | the Hugging Face repository of its weights, e.g. `hf:Qwen/Qwen3-32B` |
 | `input-price`, `cached-input-price`, `output-price` | `price` | per million tokens, in the currency OpenRouter quotes (USD); left out when it varies, e.g. a router's |
 | `moving` | `flag` | an alias that points at another model over time (`~…`) |
 | `router` | `flag` | a router that picks a model per request (`openrouter/…`) |

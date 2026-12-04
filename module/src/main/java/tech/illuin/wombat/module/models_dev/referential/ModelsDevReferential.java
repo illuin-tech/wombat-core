@@ -10,6 +10,9 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.Choice;
+import tech.illuin.wombat.core.term.glossary.Glossary.Chapter;
+import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.models_dev.ModelsDevModule;
 import tech.illuin.wombat.module.models_dev.connector.ModelsDevClient;
 import tech.illuin.wombat.module.models_dev.connector.model.ModelsDevProvider;
@@ -33,7 +36,6 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.price;
 
@@ -109,9 +111,10 @@ public class ModelsDevReferential implements Referential
     private static TermEntry entry(String lab, ModelsDevProvider labListing, String canonical, List<Served> served)
     {
         String key = canonical.substring(lab.length() + 1);
-        Model own = served.stream()
+        Optional<Served> ownListing = served.stream()
             .filter(listing -> listing.provider().equals(lab))
-            .min(Comparator.comparing((Served listing) -> !listing.id().equals(key)))
+            .min(Comparator.comparing((Served listing) -> !listing.id().equals(key)));
+        Model own = ownListing
             .map(Served::model)
             .or(() -> Optional.ofNullable(labListing)
                 .map(listing -> listing.models().get(key))
@@ -120,20 +123,26 @@ public class ModelsDevReferential implements Referential
         List<Model> models = served.stream().map(Served::model).toList();
 
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
-        put(metadata, "family", pick(own, models, Model::family), MetadataValue::text);
-        put(metadata, "release-date", releaseDate(pick(own, models, Model::releaseDate)), MetadataValue::timestamp);
-        put(metadata, "open-weights", pick(own, models, Model::openWeights), MetadataValue::flag);
-        put(metadata, "reasoning", pick(own, models, Model::reasoning), MetadataValue::flag);
-        put(metadata, "input-modalities", pick(own, models, model -> model.modalities().input()), ModelsDevReferential::texts);
-        put(metadata, "output-modalities", pick(own, models, model -> model.modalities().output()), ModelsDevReferential::texts);
-        put(metadata, "context-length", pick(own, models, model -> model.limit().context()), tokens -> numeric(tokens, null));
-        put(metadata, "output-length", pick(own, models, model -> model.limit().output()), tokens -> numeric(tokens, null));
+        /* The prices are the lab's own, so the lab is the provider, when it serves the model */
         if (own != null)
         {
-            put(metadata, "input-price", own.cost().input(), ModelsDevReferential::usd);
-            put(metadata, "cached-input-price", own.cost().cacheRead(), ModelsDevReferential::usd);
-            put(metadata, "cache-write-price", own.cost().cacheWrite(), ModelsDevReferential::usd);
-            put(metadata, "output-price", own.cost().output(), ModelsDevReferential::usd);
+            metadata.put(Models.PROVIDER_ID.key(), MetadataValue.term(ModelProviderId.of(ModelsDevModule.VOCABULARY, lab)));
+            metadata.put(Models.PROVIDER_MODEL_ID.key(), MetadataValue.text(ownListing.map(Served::id).orElse(key)));
+        }
+        put(metadata, Models.FAMILY.key(), pick(own, models, Model::family), MetadataValue::text);
+        put(metadata, Models.RELEASE_DATE.key(), releaseDate(pick(own, models, Model::releaseDate)), MetadataValue::timestamp);
+        put(metadata, Models.OPEN_WEIGHTS.key(), pick(own, models, Model::openWeights), MetadataValue::flag);
+        put(metadata, Models.REASONING.key(), pick(own, models, Model::reasoning), MetadataValue::flag);
+        put(metadata, Models.INPUT_MODALITIES.key(), choices(Models.INPUT_MODALITIES, pick(own, models, model -> model.modalities().input())), MetadataValue::items);
+        put(metadata, Models.OUTPUT_MODALITIES.key(), choices(Models.OUTPUT_MODALITIES, pick(own, models, model -> model.modalities().output())), MetadataValue::items);
+        put(metadata, Models.CONTEXT_LENGTH.key(), pick(own, models, model -> model.limit().context()), tokens -> numeric(tokens, null));
+        put(metadata, Models.OUTPUT_LENGTH.key(), pick(own, models, model -> model.limit().output()), tokens -> numeric(tokens, null));
+        if (own != null)
+        {
+            put(metadata, Models.INPUT_PRICE.key(), own.cost().input(), ModelsDevReferential::usd);
+            put(metadata, Models.CACHED_INPUT_PRICE.key(), own.cost().cacheRead(), ModelsDevReferential::usd);
+            put(metadata, Models.CACHE_WRITE_PRICE.key(), own.cost().cacheWrite(), ModelsDevReferential::usd);
+            put(metadata, Models.OUTPUT_PRICE.key(), own.cost().output(), ModelsDevReferential::usd);
         }
         return new TermEntry(ModelId.of(ModelsDevModule.VOCABULARY, canonical), pick(own, models, Model::name), metadata);
     }
@@ -174,9 +183,19 @@ public class ModelsDevReferential implements Referential
         }
     }
 
-    private static MetadataValue texts(List<String> values)
+    /* The values the chapter knows, null when it knows none of them so that the key is left out */
+    private static List<MetadataValue> choices(Chapter chapter, List<String> values)
     {
-        return items(values.stream().filter(Objects::nonNull).<MetadataValue>map(MetadataValue::text).toList());
+        if (values == null)
+            return null;
+        List<MetadataValue> known = values.stream()
+            .filter(Objects::nonNull)
+            .map(chapter::choice)
+            .flatMap(Optional::stream)
+            .map(Choice::text)
+            .distinct()
+            .toList();
+        return known.isEmpty() ? null : known;
     }
 
     private static MetadataValue usd(Double perMillionTokens)
