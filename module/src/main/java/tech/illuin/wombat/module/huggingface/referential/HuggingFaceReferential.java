@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.core.term.glossary.Architecture;
+import tech.illuin.wombat.core.term.glossary.Choice;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.core.term.glossary.Quantization;
 import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
@@ -23,6 +24,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static tech.illuin.wombat.core.term.MetadataValue.items;
@@ -42,6 +44,20 @@ public class HuggingFaceReferential implements Referential
     private final List<String> authors;
 
     private static final Set<String> LANGUAGE_TASKS = Set.of("text-generation", "image-text-to-text");
+    /* The names configs give a quantization besides the glossary's key: older ones, and vLLM's for the same weights */
+    private static final Map<String, Quantization> QUANT_METHODS = Map.ofEntries(
+        Map.entry("auto_round", Quantization.AUTO_ROUND),
+        Map.entry("inc", Quantization.AUTO_ROUND),
+        Map.entry("auto_awq", Quantization.AWQ),
+        Map.entry("awq_marlin", Quantization.AWQ),
+        Map.entry("auto_gptq", Quantization.GPTQ),
+        Map.entry("gptq_marlin", Quantization.GPTQ),
+        Map.entry("modelopt_fp4", Quantization.MODELOPT),
+        Map.entry("modelopt_mixed", Quantization.MODELOPT),
+        Map.entry("modelopt_mxfp8", Quantization.MODELOPT),
+        Map.entry("modelopt_int8", Quantization.MODELOPT),
+        Map.entry("gpt_oss_mxfp4", Quantization.MXFP4)
+    );
     private static final Logger logger = LoggerFactory.getLogger(HuggingFaceReferential.class);
 
     public HuggingFaceReferential(HuggingFaceClient client, List<String> authors)
@@ -101,7 +117,9 @@ public class HuggingFaceReferential implements Referential
             metadata.put(Models.ARCHITECTURE.key(), Architecture.MOE.text());
         String method = config == null || config.quantizationConfig() == null ? null : config.quantizationConfig().quantMethod();
         if (method != null)
-            Models.QUANTIZATION.choice(method).ifPresent(quantization -> metadata.put(Models.QUANTIZATION.key(), quantization.text()));
+            Optional.<Choice>ofNullable(QUANT_METHODS.get(method.toLowerCase()))
+                .or(() -> Models.QUANTIZATION.choice(method))
+                .ifPresent(quantization -> metadata.put(Models.QUANTIZATION.key(), quantization.text()));
         else if (model.gguf() != null)
             metadata.put(Models.QUANTIZATION.key(), Quantization.GGUF.text());
 
