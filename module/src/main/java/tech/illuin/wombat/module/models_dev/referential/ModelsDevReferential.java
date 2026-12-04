@@ -5,25 +5,41 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
+import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
-import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.models_dev.ModelsDevModule;
 import tech.illuin.wombat.module.models_dev.connector.ModelsDevClient;
 import tech.illuin.wombat.module.models_dev.connector.model.ModelsDevProvider;
+import tech.illuin.wombat.module.models_dev.connector.model.ModelsDevProvider.Model;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Currency;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.SortedMap;
-import java.util.SortedSet;
 import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import static tech.illuin.wombat.core.term.MetadataValue.items;
+import static tech.illuin.wombat.core.term.MetadataValue.numeric;
+import static tech.illuin.wombat.core.term.MetadataValue.price;
 
 /**
  * The labs of the models.dev catalog, and their models by canonical id, e.g. {@code modelsdev:anthropic} and
- * {@code modelsdev:anthropic/claude-opus-4-5}.
+ * {@code modelsdev:anthropic/claude-opus-4-5}, with what the catalog says of each.
  * <p>
  * The catalog lists its models per provider, under each provider's own id. Only the canonical ids name a model whoever
  * serves it, so they alone are listed: the providers' own ids are what translations link them to.
@@ -32,6 +48,8 @@ public class ModelsDevReferential implements Referential
 {
     private final ModelsDevClient client;
 
+    /* The currency models.dev quotes its catalog in */
+    private static final Currency CURRENCY = Currency.getInstance("USD");
     private static final Logger logger = LoggerFactory.getLogger(ModelsDevReferential.class);
 
     public ModelsDevReferential(ModelsDevClient client)
@@ -60,23 +78,111 @@ public class ModelsDevReferential implements Referential
             return List.of();
         }
 
-        SortedMap<String, SortedSet<String>> modelsByLab = new TreeMap<>();
-        for (ModelsDevProvider provider : catalog.values())
-        {
-            for (ModelsDevProvider.Model model : provider.models().values())
+        /* By lab, then by canonical id: the model as each provider serves it */
+        SortedMap<String, SortedMap<String, List<Served>>> servedByLab = new TreeMap<>();
+        catalog.forEach((provider, listing) -> listing.models().forEach((id, model) -> {
+            String canonical = model.canonicalModelId();
+            int slash = canonical == null ? -1 : canonical.indexOf('/');
+            if (slash > 0 && slash < canonical.length() - 1)
             {
-                String canonical = model.canonicalModelId();
-                int slash = canonical == null ? -1 : canonical.indexOf('/');
-                if (slash > 0 && slash < canonical.length() - 1)
-                    modelsByLab.computeIfAbsent(canonical.substring(0, slash), lab -> new TreeSet<>()).add(canonical);
+                servedByLab.computeIfAbsent(canonical.substring(0, slash), lab -> new TreeMap<>())
+                    .computeIfAbsent(canonical, key -> new ArrayList<>())
+                    .add(new Served(provider, id, model));
             }
-        }
+        }));
 
-        List<Term> terms = new ArrayList<>();
-        modelsByLab.forEach((lab, models) -> {
-            terms.add(ModelProviderId.of(ModelsDevModule.VOCABULARY, lab));
-            models.forEach(model -> terms.add(ModelId.of(ModelsDevModule.VOCABULARY, model)));
+        List<TermEntry> entries = new ArrayList<>();
+        servedByLab.forEach((lab, models) -> {
+            ModelsDevProvider labListing = catalog.get(lab);
+            entries.add(new TermEntry(ModelProviderId.of(ModelsDevModule.VOCABULARY, lab), labListing == null ? null : labListing.name(), Map.of()));
+            models.forEach((canonical, served) -> entries.add(entry(lab, labListing, canonical, served)));
         });
-        return terms.stream().map(TermEntry::of).toList();
+        return entries;
     }
+
+    /*
+     * Name, modalities and limits vary with who serves the model: the lab's own figures are taken when it serves it,
+     * otherwise those most providers give. Prices are the lab's own only: a reseller's are not the model's.
+     * The catalog leaves some of a lab's own entries unlinked, e.g. Anthropic's claude-fable-5: the lab's entry under
+     * the canonical id's model part then stands for it.
+     */
+    private static TermEntry entry(String lab, ModelsDevProvider labListing, String canonical, List<Served> served)
+    {
+        String key = canonical.substring(lab.length() + 1);
+        Model own = served.stream()
+            .filter(listing -> listing.provider().equals(lab))
+            .min(Comparator.comparing((Served listing) -> !listing.id().equals(key)))
+            .map(Served::model)
+            .or(() -> Optional.ofNullable(labListing)
+                .map(listing -> listing.models().get(key))
+                .filter(model -> model.canonicalModelId() == null))
+            .orElse(null);
+        List<Model> models = served.stream().map(Served::model).toList();
+
+        Map<String, MetadataValue> metadata = new LinkedHashMap<>();
+        put(metadata, "family", pick(own, models, Model::family), MetadataValue::text);
+        put(metadata, "release-date", releaseDate(pick(own, models, Model::releaseDate)), MetadataValue::timestamp);
+        put(metadata, "open-weights", pick(own, models, Model::openWeights), MetadataValue::flag);
+        put(metadata, "reasoning", pick(own, models, Model::reasoning), MetadataValue::flag);
+        put(metadata, "input-modalities", pick(own, models, model -> model.modalities().input()), ModelsDevReferential::texts);
+        put(metadata, "output-modalities", pick(own, models, model -> model.modalities().output()), ModelsDevReferential::texts);
+        put(metadata, "context-length", pick(own, models, model -> model.limit().context()), tokens -> numeric(tokens, null));
+        put(metadata, "output-length", pick(own, models, model -> model.limit().output()), tokens -> numeric(tokens, null));
+        if (own != null)
+        {
+            put(metadata, "input-price", own.cost().input(), ModelsDevReferential::usd);
+            put(metadata, "cached-input-price", own.cost().cacheRead(), ModelsDevReferential::usd);
+            put(metadata, "cache-write-price", own.cost().cacheWrite(), ModelsDevReferential::usd);
+            put(metadata, "output-price", own.cost().output(), ModelsDevReferential::usd);
+        }
+        return new TermEntry(ModelId.of(ModelsDevModule.VOCABULARY, canonical), pick(own, models, Model::name), metadata);
+    }
+
+    /* The lab's own value when it gives one, otherwise the value most providers give, the first given on a tie */
+    private static <T> T pick(Model own, List<Model> models, Function<Model, T> field)
+    {
+        T value = own == null ? null : field.apply(own);
+        if (value != null)
+            return value;
+        return models.stream()
+            .map(field)
+            .filter(Objects::nonNull)
+            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))
+            .entrySet().stream()
+            .max(Map.Entry.comparingByValue())
+            .map(Map.Entry::getKey)
+            .orElse(null);
+    }
+
+    private static <T> void put(Map<String, MetadataValue> metadata, String key, T value, Function<T, MetadataValue> as)
+    {
+        if (value != null)
+            metadata.put(key, as.apply(value));
+    }
+
+    /* A month stands for its first day; a date the catalog mistypes is left out rather than failing the listing */
+    private static Instant releaseDate(String value)
+    {
+        if (value == null)
+            return null;
+        try {
+            LocalDate date = value.length() == 7 ? YearMonth.parse(value).atDay(1) : LocalDate.parse(value);
+            return date.atStartOfDay(ZoneOffset.UTC).toInstant();
+        }
+        catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static MetadataValue texts(List<String> values)
+    {
+        return items(values.stream().filter(Objects::nonNull).<MetadataValue>map(MetadataValue::text).toList());
+    }
+
+    private static MetadataValue usd(Double perMillionTokens)
+    {
+        return price(Money.of(perMillionTokens, CURRENCY));
+    }
+
+    private record Served(String provider, String id, Model model) {}
 }
