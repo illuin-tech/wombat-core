@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.llm_metrics.cost.LLMSpendServiceCost;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 
@@ -88,14 +89,14 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
                 warnings.add("No entry is known for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
                 continue;
             }
-            Optional<Money> inputPrice = price(listed.get(), "input-price");
-            Optional<Money> outputPrice = price(listed.get(), "output-price");
+            Optional<Money> inputPrice = price(listed.get(), Models.INPUT_PRICE.key());
+            Optional<Money> outputPrice = price(listed.get(), Models.OUTPUT_PRICE.key());
             if (inputPrice.isEmpty() || outputPrice.isEmpty())
             {
                 warnings.add("OpenRouter gives no fixed price for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
                 continue;
             }
-            Money cachedInputPrice = price(listed.get(), "cached-input-price").orElse(inputPrice.get());
+            Money cachedInputPrice = price(listed.get(), Models.CACHED_INPUT_PRICE.key()).orElse(inputPrice.get());
             serviceCosts.add(cost(asset, serviceId, pricedAs, inputPrice.get(), cachedInputPrice, outputPrice.get(), service.tokens()));
         }
 
