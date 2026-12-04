@@ -4,20 +4,32 @@ import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
-import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.huggingface.connector.HuggingFaceClient;
 import tech.illuin.wombat.module.huggingface.connector.model.HuggingFaceModel;
+import tech.illuin.wombat.module.huggingface.connector.model.HuggingFaceModel.BaseModels;
+import tech.illuin.wombat.module.huggingface.connector.model.HuggingFaceModel.Config;
+import tech.illuin.wombat.module.huggingface.connector.model.HuggingFaceModel.Weights;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import static tech.illuin.wombat.core.term.MetadataValue.items;
+import static tech.illuin.wombat.core.term.MetadataValue.numeric;
+import static tech.illuin.wombat.core.term.MetadataValue.term;
+import static tech.illuin.wombat.core.term.MetadataValue.text;
+
 /**
- * The language models some authors publish on the Hugging Face Hub, by repository id, e.g. {@code hf:Qwen/Qwen3-32B}.
+ * The language models some authors publish on the Hugging Face Hub, by repository id, e.g. {@code hf:Qwen/Qwen3-32B},
+ * with their size, quantization and base model.
  * <p>
  * The Hub holds millions of models, so only those of the configured authors are listed. A repository declaring no task
  * is kept: most of {@code mistralai}'s declare none.
@@ -49,13 +61,13 @@ public class HuggingFaceReferential implements Referential
     @Override
     public List<TermEntry> entries()
     {
-        List<Term> terms = new ArrayList<>();
+        List<TermEntry> entries = new ArrayList<>();
         for (String author : this.authors)
-            this.models(author).forEach(terms::add);
-        return terms.stream().map(TermEntry::of).toList();
+            entries.addAll(this.models(author));
+        return List.copyOf(entries);
     }
 
-    private List<ModelId> models(String author)
+    private List<TermEntry> models(String author)
     {
         try {
             List<HuggingFaceModel> models = this.client.models(author);
@@ -64,14 +76,42 @@ public class HuggingFaceReferential implements Referential
                 logger.debug("Hugging Face author {} has more than {} models, the least downloaded are not listed", author, HuggingFaceClient.PAGE_SIZE);
             return models.stream()
                 .filter(model -> model.id() != null && (model.pipelineTag() == null || LANGUAGE_TASKS.contains(model.pipelineTag())))
-                .map(HuggingFaceModel::id)
-                .sorted()
-                .map(id -> ModelId.of(HuggingFaceModule.VOCABULARY, id))
+                .sorted(Comparator.comparing(HuggingFaceModel::id))
+                .map(HuggingFaceReferential::entry)
                 .toList();
         }
         catch (FeignException e) {
             logger.warn("Could not list the models of author {} from Hugging Face: {}", author, e.getMessage());
             return List.of();
         }
+    }
+
+    private static TermEntry entry(HuggingFaceModel model)
+    {
+        Map<String, MetadataValue> metadata = new LinkedHashMap<>();
+        Weights weights = model.safetensors() != null ? model.safetensors() : model.gguf();
+        if (weights != null && weights.total() != null)
+            metadata.put("parameters", numeric(weights.total(), null));
+
+        Config config = model.config();
+        // the Hub drops the experts of a multimodal MoE's config (Llama 4, Qwen3-VL), so no model is said to be dense
+        if (config != null && (config.numExperts() != null || config.numExpertsPerTok() != null))
+            metadata.put("architecture", text("moe"));
+        if (config != null && config.quantizationConfig() != null && config.quantizationConfig().quantMethod() != null)
+            metadata.put("quantization", text(config.quantizationConfig().quantMethod()));
+        else if (model.gguf() != null)
+            metadata.put("quantization", text("gguf"));
+
+        BaseModels base = model.baseModels();
+        List<MetadataValue> bases = base == null || base.models() == null ? List.of() : base.models().stream()
+            .filter(ref -> ref.id() != null)
+            .<MetadataValue>map(ref -> term(ModelId.of(HuggingFaceModule.VOCABULARY, ref.id())))
+            .toList();
+        if (!bases.isEmpty())
+            metadata.put("base-model", bases.size() == 1 ? bases.getFirst() : items(bases));
+        if (!bases.isEmpty() && base.relation() != null)
+            metadata.put("base-model-relation", text(base.relation()));
+
+        return new TermEntry(ModelId.of(HuggingFaceModule.VOCABULARY, model.id()), null, metadata);
     }
 }

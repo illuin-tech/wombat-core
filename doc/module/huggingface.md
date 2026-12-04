@@ -17,6 +17,18 @@ A model is named by its repository id, `hf:Qwen/Qwen3-32B`. The Hub holds millio
 
 Ecologits names its `huggingface_hub` models by repository id, so an `hf` model is sent to it under its own name: with the provider `huggingface_hub`, `hf:mistralai/Mistral-7B-Instruct-v0.3` is a model Ecologits estimates. A repository renamed since Ecologits listed it is not: `hf:meta-llama/Llama-3.1-8B-Instruct` is Ecologits' `meta-llama/Meta-Llama-3.1-8B-Instruct`.
 
+## Vocabulary
+
+The referential lists each author's models, by repository id, with what the Hub reads of their weights and config. A model's metadata, each key left out when the Hub doesn't say:
+
+| Key | Type | Value |
+|---|---|---|
+| `parameters` | `numeric` | the total parameters, a count, from its safetensors or GGUF weights |
+| `architecture` | `text` | `moe` (mixture of experts) when its config names experts. Never `dense`: the Hub drops the experts of a multimodal MoE's config, e.g. Llama 4 Scout's |
+| `quantization` | `text` | how its weights were quantized, e.g. `awq`, `gptq`, `fp8`, `mxfp4`, or `gguf` for GGUF weights |
+| `base-model` | `term`, or `items` of `term` for a merge | the models it derives from, e.g. `hf:Qwen/Qwen3-14B` for `hf:Qwen/Qwen3-14B-AWQ` |
+| `base-model-relation` | `text` | how it derives from them: `quantized`, `finetune`, `adapter` or `merge` |
+
 ## Settings
 
 The module reads the public Hub and lists the default authors unless given settings (`HuggingFaceSettings`).
