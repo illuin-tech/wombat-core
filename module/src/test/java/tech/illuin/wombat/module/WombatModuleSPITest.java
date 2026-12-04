@@ -12,6 +12,7 @@ import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
+import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.kepler.KeplerModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_metrics.KubernetesMetricsModule;
@@ -57,7 +58,7 @@ public class WombatModuleSPITest
         List<WombatModule> modules = new ArrayList<>();
         loader.forEach(modules::add);
 
-        assertEquals(15, modules.size());
+        assertEquals(16, modules.size());
         Set<Class<? extends WombatModule>> moduleClasses = modules.stream()
             .map(WombatModule::getClass)
             .collect(Collectors.toSet());
@@ -75,6 +76,7 @@ public class WombatModuleSPITest
         assertTrue(moduleClasses.contains(BoaviztaModule.class));
         assertTrue(moduleClasses.contains(EcologitsModule.class));
         assertTrue(moduleClasses.contains(ModelsDevModule.class));
+        assertTrue(moduleClasses.contains(HuggingFaceModule.class));
     }
 
     @Test
@@ -108,6 +110,7 @@ public class WombatModuleSPITest
         assertEquals("tech.illuin.wombat-module.boavizta", BoaviztaModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.ecologits", EcologitsModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.models-dev", ModelsDevModule.TYPE.name());
+        assertEquals("tech.illuin.wombat-module.huggingface", HuggingFaceModule.TYPE.name());
     }
 
     @Test
@@ -136,7 +139,7 @@ public class WombatModuleSPITest
             .map(Referential::vocabulary)
             .toList();
 
-        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("openrouter"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits"), Vocabulary.of("modelsdev")), vocabularies);
+        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("openrouter"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits"), Vocabulary.of("modelsdev"), Vocabulary.of("hf")), vocabularies);
     }
 
     private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";
