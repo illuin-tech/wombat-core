@@ -111,9 +111,10 @@ public class ModelsDevReferential implements Referential
     private static TermEntry entry(String lab, ModelsDevProvider labListing, String canonical, List<Served> served)
     {
         String key = canonical.substring(lab.length() + 1);
-        Model own = served.stream()
+        Optional<Served> ownListing = served.stream()
             .filter(listing -> listing.provider().equals(lab))
-            .min(Comparator.comparing((Served listing) -> !listing.id().equals(key)))
+            .min(Comparator.comparing((Served listing) -> !listing.id().equals(key)));
+        Model own = ownListing
             .map(Served::model)
             .or(() -> Optional.ofNullable(labListing)
                 .map(listing -> listing.models().get(key))
@@ -122,8 +123,12 @@ public class ModelsDevReferential implements Referential
         List<Model> models = served.stream().map(Served::model).toList();
 
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
-        metadata.put(Models.PRODUCER_ID.key(), MetadataValue.term(ModelProviderId.of(ModelsDevModule.VOCABULARY, lab)));
-        metadata.put(Models.PRODUCER_MODEL_ID.key(), MetadataValue.text(key));
+        /* The prices are the lab's own, so the lab is the provider, when it serves the model */
+        if (own != null)
+        {
+            metadata.put(Models.PROVIDER_ID.key(), MetadataValue.term(ModelProviderId.of(ModelsDevModule.VOCABULARY, lab)));
+            metadata.put(Models.PROVIDER_MODEL_ID.key(), MetadataValue.text(ownListing.map(Served::id).orElse(key)));
+        }
         put(metadata, Models.FAMILY.key(), pick(own, models, Model::family), MetadataValue::text);
         put(metadata, Models.RELEASE_DATE.key(), releaseDate(pick(own, models, Model::releaseDate)), MetadataValue::timestamp);
         put(metadata, Models.OPEN_WEIGHTS.key(), pick(own, models, Model::openWeights), MetadataValue::flag);

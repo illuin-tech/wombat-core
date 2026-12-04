@@ -104,8 +104,8 @@ class ModelsDevReferentialTest
         assertEquals("Claude Opus 4.5", opus.name());
         assertEquals(
             Map.ofEntries(
-                entry("producer-id", term(ModelProviderId.of(ModelsDevModule.VOCABULARY, "anthropic"))),
-                entry("producer-model-id", text("claude-opus-4-5")),
+                entry("provider-id", term(ModelProviderId.of(ModelsDevModule.VOCABULARY, "anthropic"))),
+                entry("provider-model-id", text("claude-opus-4-5")),
                 entry("model-family", text("claude-opus")),
                 entry("release-date", timestamp(Instant.parse("2025-11-24T00:00:00Z"))),
                 entry("open-weights", flag(false)),

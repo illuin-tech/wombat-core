@@ -129,9 +129,9 @@ public class OpenModelsReferential implements Referential
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
         metadata.put(Models.BASE_MODEL.key(), term(ModelId.of(OpenModelsModule.VOCABULARY, mapping.modelId())));
-        metadata.put("provider", term(ModelProviderId.of(OpenModelsModule.VOCABULARY, providerId)));
+        metadata.put(Models.PROVIDER_ID.key(), term(ModelProviderId.of(OpenModelsModule.VOCABULARY, providerId)));
         if (isPresent(mapping.providerModelName()))
-            metadata.put("provider-model-id", text(mapping.providerModelName()));
+            metadata.put(Models.PROVIDER_MODEL_ID.key(), text(mapping.providerModelName()));
         if (mapping.contextWindowOverride() != null)
             metadata.put(Models.CONTEXT_LENGTH.key(), numeric(mapping.contextWindowOverride(), null));
         Pricing pricing = mapping.pricing();
