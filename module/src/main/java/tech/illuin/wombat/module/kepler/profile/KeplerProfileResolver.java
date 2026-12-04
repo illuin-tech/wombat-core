@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
@@ -94,10 +95,19 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public List<ProfilePeriod> resolve(Asset asset, ProfilePeriod declared) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof KeplerInferredProfile hints))
-            return asset.profile();
+        return List.of(ProfilePeriod.of(declared.range(), this.resolve(asset, declared.profile())));
+    }
+
+    /**
+     * Infers the profile the cluster has now: keeping no history of what it inferred, the resolver evaluates any period
+     * with it.
+     */
+    private synchronized AssetProfile resolve(Asset asset, AssetProfile declared) throws ProfileInferenceException
+    {
+        if (!(declared instanceof KeplerInferredProfile hints))
+            return declared;
 
         Set<String> namespaces = ((KeplerAsset) asset).namespaces();
         Instant now = this.clock.instant();

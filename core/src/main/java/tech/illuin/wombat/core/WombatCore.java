@@ -6,6 +6,7 @@ import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.PatchableAsset;
+import tech.illuin.wombat.core.context.ProfileHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -103,8 +104,17 @@ public final class WombatCore implements AutoCloseable
 
     public AssetEvaluator createEvaluator()
     {
+        return this.createEvaluator(ProfileHistory.CURRENT);
+    }
+
+    /**
+     * @param profileHistory the profiles assets declared over time, so that each part of a range is evaluated with the
+     *                       profile its asset had then
+     */
+    public AssetEvaluator createEvaluator(ProfileHistory profileHistory)
+    {
         logger.info("Creating wombat impact-calculator out of {} registered modules", this.modules.size());
-        AssetEvaluator calculator = new AssetEvaluator(this.contextProvider, this.services);
+        AssetEvaluator calculator = new AssetEvaluator(this.contextProvider, this.services, profileHistory);
 
         for (WombatModule module : this.modules.values())
         {
