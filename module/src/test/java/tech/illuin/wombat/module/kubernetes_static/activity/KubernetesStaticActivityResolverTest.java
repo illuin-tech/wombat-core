@@ -56,7 +56,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-01T02:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofHours(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset, asset.profile(), range, null);
         assertTrue(result.isPresent());
 
         AssetActivity activity = result.get();
@@ -97,7 +97,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-02T00:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofHours(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset, asset.profile(), range, null);
         assertTrue(result.isPresent());
 
         List<KubernetesActivityData> slots = result.get().activity().stream()
@@ -136,7 +136,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-01T01:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofHours(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset, asset.profile(), range, null);
         assertTrue(result.isPresent());
 
         AssetActivity activity = result.get();
@@ -170,7 +170,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-02T00:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofDays(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset, asset.profile(), range, null);
         assertTrue(result.isPresent());
 
         AssetActivity activity = result.get();
@@ -223,7 +223,7 @@ public class KubernetesStaticActivityResolverTest
     /* The load integrated over the range, in node-hours at full load */
     private double loadHours(KubernetesStaticAsset asset, TimeRange range)
     {
-        return this.resolver.resolve(asset, range, null).orElseThrow().activity().stream()
+        return this.resolver.resolve(asset, asset.profile(), range, null).orElseThrow().activity().stream()
             .map(a -> (KubernetesActivityData) a)
             .mapToDouble(a -> ((RelativeCPUUsage) a.cpuUsage()).ratio() * a.range().resolution().toSeconds() / 3600.0)
             .sum();

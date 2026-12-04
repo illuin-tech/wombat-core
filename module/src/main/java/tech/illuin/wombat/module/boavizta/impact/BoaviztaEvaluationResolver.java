@@ -8,6 +8,7 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaInstanceConfigResponse;
@@ -57,15 +58,15 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public boolean accept(Asset asset)
+    public boolean acceptProfile(AssetProfile profile)
     {
-        return asset.profile() instanceof ServerProfile;
+        return profile instanceof ServerProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(Asset asset, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
     {
-        ServerProfile profile = (ServerProfile) asset.profile();
+        ServerProfile profile = (ServerProfile) evaluated;
         KubernetesActivityData kubernetesActivityData = (KubernetesActivityData) activity;
 
         BoaviztaImpactResponse impactResponse;
@@ -91,9 +92,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             nodeCount = profile.nodeCount();
             logger.info("Relative CPU load {}% over {} node(s)", loadPercent, nodeCount);
 
-            impactResponse = measuredOn.isPresent()
-                ? this.requestImpactFromPower(measuredOn.get(), power, nodeCount)
-                : scale(this.requestImpactFromPercentage(profile, loadPercent), nodeCount);
+            impactResponse = measuredOn
+                .map(bareServerProfile -> this.requestImpactFromPower(bareServerProfile, power, nodeCount))
+                .orElseGet(() -> scale(this.requestImpactFromPercentage(profile, loadPercent), nodeCount));
         }
         else if (kubernetesActivityData.cpuUsage() instanceof NanocoresCPUUsage(double nanocores))
         {
@@ -102,9 +103,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             nodeCount = specification.nodesRequired(cpuUsageCore);
             logger.debug("Used CPU load {} ({} node(s) required)", cpuUsageCore, nodeCount);
 
-            impactResponse = measuredOn.isPresent()
-                ? this.requestImpactFromPower(measuredOn.get(), power, nodeCount)
-                : this.computeImpact(profile, specification, nanocores);
+            impactResponse = measuredOn
+                .map(bareServerProfile -> this.requestImpactFromPower(bareServerProfile, power, nodeCount))
+                .orElseGet(() -> this.computeImpact(profile, specification, nanocores));
         }
         else
             throw new WombatEvaluationException("Unsupported CPUUsage type: " + (kubernetesActivityData.cpuUsage() != null ? kubernetesActivityData.cpuUsage().getClass() : "null"));

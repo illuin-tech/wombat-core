@@ -46,7 +46,7 @@ class LLMSpendCostResolverTest
     @Test
     void resolve_pricesEachServiceAtItsSpend_keepingTheCurrenciesApart_andWarnsOfOneWithNone()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE), activity(Map.of(
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE), asset(TYPE).profile(), activity(Map.of(
             "sonnet", service(Money.of(1.5, "USD")),
             "mistral", service(Money.of(0.5, "EUR").plus(Money.of(0.25, "USD"))),
             "free", service(Money.of(0, "USD")),
@@ -62,7 +62,7 @@ class LLMSpendCostResolverTest
     @Test
     void resolve_pricesOnlyTheServicesTheActivityIsFilteredOn()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE), activity(Map.of("a", service(Money.of(1, "USD")), "b", service(Money.of(2, "USD"))), Set.of("b")));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE), asset(TYPE).profile(), activity(Map.of("a", service(Money.of(1, "USD")), "b", service(Money.of(2, "USD"))), Set.of("b")));
 
         assertEquals(Money.of(2, "USD"), cost.cost());
         assertEquals(List.of(), cost.warnings());

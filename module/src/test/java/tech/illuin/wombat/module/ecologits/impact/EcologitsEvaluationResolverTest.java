@@ -48,19 +48,19 @@ class EcologitsEvaluationResolverTest
     @Test
     void accept_llmFamilyWithLLMProfile_returnsTrue()
     {
-        assertTrue(this.resolver.accept(new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("mistralai"), "mistral-large", FRANCE))));
+        assertTrue(this.resolver.acceptProfile(new TestLLMProfile(ModelProviderId.of("mistralai"), "mistral-large", FRANCE)));
     }
 
     @Test
     void accept_llmFamilyWithPlainProfile_returnsFalse()
     {
-        assertFalse(this.resolver.accept(new TestAsset(LLM_TYPE, new AssetProfile() {})));
+        assertFalse(this.resolver.acceptProfile(new AssetProfile() {}));
     }
 
     @Test
     void accept_llmFamilyWithNullProfile_returnsFalse()
     {
-        assertFalse(this.resolver.accept(new TestAsset(LLM_TYPE, null)));
+        assertFalse(this.resolver.acceptProfile(null));
     }
 
     @Test
@@ -80,7 +80,7 @@ class EcologitsEvaluationResolverTest
             Map.of("mistral-large", s1, "gpt-4o", s2)
         );
 
-        AssetEvaluation evaluation = this.resolver.resolve(asset, activity);
+        AssetEvaluation evaluation = this.resolver.resolve(asset, asset.profile(), activity);
         assertInstanceOf(AssetImpact.class, evaluation);
 
         AssetImpact impact = (AssetImpact) evaluation;
@@ -125,7 +125,7 @@ class EcologitsEvaluationResolverTest
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 1000L), 10.0, Money.NONE);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
 
-        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("mistral-large"), range, Map.of("mistral-large", service)));
+        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset, asset.profile(), new LLMActivityData(ActivityRegime.MEASURED, Set.of("mistral-large"), range, Map.of("mistral-large", service)));
 
         assertTrue(impact.serviceImpacts().isEmpty());
     }
@@ -141,7 +141,7 @@ class EcologitsEvaluationResolverTest
         }), TermResolver.DIRECT);
 
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
-        capturing.resolve(asset(), activity(Map.of("claude-sonnet-4-5", service)));
+        capturing.resolve(asset(), asset().profile(), activity(Map.of("claude-sonnet-4-5", service)));
 
         assertEquals(1, requests.size());
         assertEquals(EcologitsEstimationRequest.Provider.anthropic, requests.getFirst().provider());
@@ -154,7 +154,7 @@ class EcologitsEvaluationResolverTest
         LLMServiceActivity unknown = new LLMServiceActivity(ModelProviderId.of("meta-llama"), ModelId.of("Llama-3.1-8B"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         LLMServiceActivity known = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0, Money.NONE);
 
-        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset(), activity(Map.of("llama", unknown, "gpt-4o", known)));
+        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset(), asset().profile(), activity(Map.of("llama", unknown, "gpt-4o", known)));
 
         assertEquals(List.of("gpt-4o"), impact.serviceImpacts().stream().map(ServiceImpact::serviceId).toList());
         assertEquals(List.of("Ecologits does not know provider meta-llama: service llama is left out of the impact"), impact.warnings());
@@ -170,7 +170,7 @@ class EcologitsEvaluationResolverTest
         LLMServiceActivity unknown = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-0"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         LLMServiceActivity known = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0, Money.NONE);
 
-        AssetImpact impact = (AssetImpact) unknownModel.resolve(asset(), activity(Map.of("gpt-0", unknown, "gpt-4o", known)));
+        AssetImpact impact = (AssetImpact) unknownModel.resolve(asset(), asset().profile(), activity(Map.of("gpt-0", unknown, "gpt-4o", known)));
 
         assertEquals(List.of("gpt-4o"), impact.serviceImpacts().stream().map(ServiceImpact::serviceId).toList());
         assertEquals(List.of("Ecologits has no estimation for model gpt-0 of provider openai: service gpt-0 is left out of the impact"), impact.warnings());
@@ -189,7 +189,7 @@ class EcologitsEvaluationResolverTest
         TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
-        capturing.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("gemini-2.5-pro"), range, Map.of("gemini-2.5-pro", service)));
+        capturing.resolve(asset, asset.profile(), new LLMActivityData(ActivityRegime.MEASURED, Set.of("gemini-2.5-pro"), range, Map.of("gemini-2.5-pro", service)));
 
         assertEquals(List.of("WOR"), requests.stream().map(EcologitsEstimationRequest::electricityMixZone).toList());
     }

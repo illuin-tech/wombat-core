@@ -5,6 +5,7 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
@@ -46,6 +47,10 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
         this.terms = terms;
     }
 
+    /**
+     * Serves the assets declaring an LLM profile, so that the other cost modules serve the others: an LLM asset declares
+     * one whatever the period, which {@link #acceptProfile(AssetProfile)} still checks.
+     */
     @Override
     public boolean accept(Asset asset)
     {
@@ -53,7 +58,13 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity)
+    public boolean acceptProfile(AssetProfile profile)
+    {
+        return profile instanceof LLMProfile;
+    }
+
+    @Override
+    public AssetEvaluation resolve(Asset asset, AssetProfile profile, ActivityData activity)
     {
         LLMActivityData llmActivityData = (LLMActivityData) activity;
         Set<String> serviceFilter = llmActivityData.serviceIds();
@@ -69,7 +80,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
 
             if (!service.spend().isEmpty())
             {
-                serviceCosts.add(new LLMSpendServiceCost(serviceId, asset.type(), asset.profile(), service.spend()));
+                serviceCosts.add(new LLMSpendServiceCost(serviceId, asset.type(), profile, service.spend()));
                 continue;
             }
 
@@ -96,7 +107,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
                 continue;
             }
             Money cachedInputPrice = price(listed.get(), "cached-input-price").orElse(inputPrice.get());
-            serviceCosts.add(cost(asset, serviceId, pricedAs, inputPrice.get(), cachedInputPrice, outputPrice.get(), service.tokens()));
+            serviceCosts.add(cost(asset, profile, serviceId, pricedAs, inputPrice.get(), cachedInputPrice, outputPrice.get(), service.tokens()));
         }
 
         Money cost = Money.sum(serviceCosts.stream().map(ServiceCost::cost).toList());
@@ -106,6 +117,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     /* The cached part of the input is counted in the input; prices are per million tokens, each in its own currency */
     private static LLMOpenRouterServiceCost cost(
         Asset asset,
+        AssetProfile profile,
         String serviceId,
         ModelId pricedAs,
         Money inputPrice,
@@ -122,7 +134,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
         return new LLMOpenRouterServiceCost(
             serviceId,
             asset.type(),
-            asset.profile(),
+            profile,
             cost,
             pricedAs,
             inputPrice,

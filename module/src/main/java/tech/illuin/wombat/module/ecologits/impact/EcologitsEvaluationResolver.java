@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.term.ModelId;
@@ -45,15 +46,15 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public boolean accept(Asset asset)
+    public boolean acceptProfile(AssetProfile profile)
     {
-        return asset.profile() instanceof LLMProfile;
+        return profile instanceof LLMProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(Asset asset, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
     {
-        LLMProfile profile = (LLMProfile) asset.profile();
+        LLMProfile profile = (LLMProfile) evaluated;
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
         Map<String, LLMServiceActivity> targetServices = new LinkedHashMap<>();

@@ -55,7 +55,7 @@ class LLMStaticActivityResolverTest
         LLMStaticProfile.ModelConfig m1 = model(ModelProviderId.of("mistralai"), "mistral-large-latest", 31_536_000, 500, new ConstantScenario());
         LLMStaticProfile.ModelConfig m2 = model(ModelProviderId.of("openai"), "gpt-4o", 63_072_000, 1000, new ConstantScenario());
 
-        Optional<AssetActivity> activityOpt = this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null);
+        Optional<AssetActivity> activityOpt = this.resolver.resolve(asset("llm-asset", m1, m2), asset("llm-asset", m1, m2).profile(), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null);
         assertTrue(activityOpt.isPresent());
         LLMActivityData llmActivity = assertInstanceOf(LLMActivityData.class, activityOpt.get().activity().getFirst());
         assertEquals(2, llmActivity.services().size());
@@ -82,7 +82,7 @@ class LLMStaticActivityResolverTest
         );
         LLMStaticProfile.ModelConfig plain = model(ModelProviderId.of("openai"), "gpt-4o", 31_536_000, 500, new ConstantScenario());
 
-        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
+        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain), asset("llm-asset", prompted, plain).profile(), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
             .orElseThrow().activity().getFirst();
 
         assertEquals(TokenUsage.of(INPUT, 500_000).with(CACHED_INPUT, 400_000).with(OUTPUT, 50_000), llmActivity.services().get("mistral-large-latest").tokens());
@@ -96,7 +96,7 @@ class LLMStaticActivityResolverTest
         LLMStaticProfile.ModelConfig m2 = model(ModelProviderId.of("openai"), "gpt-4o", 63_072_000, 1000, new ConstantScenario());
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("env-test", Set.of(new AssetFilter.Asset("llm-asset", Set.of("mistral-large-latest")))));
 
-        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), filter)
+        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", m1, m2), asset("llm-asset", m1, m2).profile(), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), filter)
             .orElseThrow().activity().getFirst();
 
         assertEquals(Set.of("mistral-large-latest"), llmActivity.services().keySet());
@@ -246,7 +246,7 @@ class LLMStaticActivityResolverTest
 
     private List<LLMActivityData> slots(LLMStaticAsset asset, TimeRange range)
     {
-        return this.resolver.resolve(asset, range, null).orElseThrow().activity().stream()
+        return this.resolver.resolve(asset, asset.profile(), range, null).orElseThrow().activity().stream()
             .map(a -> (LLMActivityData) a)
             .toList();
     }
