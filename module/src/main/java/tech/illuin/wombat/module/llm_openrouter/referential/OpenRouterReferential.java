@@ -10,6 +10,8 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.Glossary.Models;
+import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.catalog.OpenRouterCatalog;
 import tech.illuin.wombat.module.llm_openrouter.connector.OpenRouterClient;
@@ -88,18 +90,18 @@ public class OpenRouterReferential implements Referential
             metadata.put("variant", text(variant));
             String permaslug = OpenRouterCatalog.permaslug(key);
             if (catalog.model(permaslug).isPresent())
-                metadata.put("base-model", term(ModelId.of(LLMOpenRouterModule.VOCABULARY, permaslug)));
+                metadata.put(Models.BASE_MODEL.key(), term(ModelId.of(LLMOpenRouterModule.VOCABULARY, permaslug)));
         });
         if (model.contextLength() != null)
-            metadata.put("context-length", numeric(model.contextLength(), null));
+            metadata.put(Models.CONTEXT_LENGTH.key(), numeric(model.contextLength(), null));
         if (model.huggingFaceId() != null && !model.huggingFaceId().isBlank())
-            metadata.put("hugging-face-id", text(model.huggingFaceId()));
+            metadata.put(Models.HUGGINGFACE_ID.key(), term(ModelId.of(HuggingFaceModule.VOCABULARY, model.huggingFaceId())));
         Pricing pricing = model.pricing();
         if (pricing != null)
         {
-            putPrice(metadata, "input-price", pricing.prompt());
-            putPrice(metadata, "cached-input-price", pricing.inputCacheRead());
-            putPrice(metadata, "output-price", pricing.completion());
+            putPrice(metadata, Models.INPUT_PRICE, pricing.prompt());
+            putPrice(metadata, Models.CACHED_INPUT_PRICE, pricing.inputCacheRead());
+            putPrice(metadata, Models.OUTPUT_PRICE, pricing.completion());
         }
         if (key.startsWith("~"))
             metadata.put("moving", flag(true));
@@ -109,10 +111,10 @@ public class OpenRouterReferential implements Referential
     }
 
     /* Served in USD per token, written per million tokens; a negative price varies, e.g. a router's */
-    private static void putPrice(Map<String, MetadataValue> metadata, String key, BigDecimal perToken)
+    private static void putPrice(Map<String, MetadataValue> metadata, Models key, BigDecimal perToken)
     {
         if (perToken == null || perToken.signum() < 0)
             return;
-        metadata.put(key, price(Money.of(perToken.movePointRight(6).doubleValue(), CURRENCY)));
+        metadata.put(key.key(), price(Money.of(perToken.movePointRight(6).doubleValue(), CURRENCY)));
     }
 }

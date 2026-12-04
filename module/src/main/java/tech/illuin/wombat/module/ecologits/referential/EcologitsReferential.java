@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationRequest.Provider;
@@ -28,7 +29,6 @@ import java.util.Objects;
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.numericRange;
-import static tech.illuin.wombat.core.term.MetadataValue.text;
 
 /**
  * The providers Ecologits takes, and the models it lists for each of them, with their architecture and warnings.
@@ -90,12 +90,12 @@ public class EcologitsReferential implements Referential
         if (architecture != null)
         {
             if (architecture.type() != null)
-                metadata.put("architecture", text(architecture.type()));
+                Models.ARCHITECTURE.choice(architecture.type()).ifPresent(type -> metadata.put(Models.ARCHITECTURE.key(), type.text()));
             Parameters parameters = architecture.parameters();
             if (parameters != null && parameters.total() != null)
-                metadata.put("parameters", count(parameters.total()));
+                metadata.put(Models.PARAMETERS.key(), count(parameters.total()));
             if (parameters != null && parameters.active() != null)
-                metadata.put("active-parameters", count(parameters.active()));
+                metadata.put(Models.ACTIVE_PARAMETERS.key(), count(parameters.active()));
         }
         if (model.warnings() != null)
         {

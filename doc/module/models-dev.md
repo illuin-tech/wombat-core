@@ -23,7 +23,9 @@ A model's name and figures vary with who serves it. The referential takes the la
 
 | Key | Type | Value |
 |---|---|---|
-| `family` | `text` | the line of models it belongs to, e.g. `claude-opus` |
+| `producer-id` | `term` | the lab, e.g. `modelsdev:anthropic` |
+| `producer-model-id` | `text` | the model's id at the lab, e.g. `claude-opus-4-5` |
+| `model-family` | `text` | the line of models it belongs to, e.g. `claude-opus` |
 | `release-date` | `timestamp` | the start of its release day, or month when the catalog knows no better, in UTC |
 | `open-weights` | `flag` | whether its weights are published |
 | `reasoning` | `flag` | whether it reasons before answering, spending output tokens on it |

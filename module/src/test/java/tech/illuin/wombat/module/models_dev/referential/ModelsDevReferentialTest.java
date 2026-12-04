@@ -30,6 +30,7 @@ import static tech.illuin.wombat.core.term.MetadataValue.flag;
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.price;
+import static tech.illuin.wombat.core.term.MetadataValue.term;
 import static tech.illuin.wombat.core.term.MetadataValue.text;
 import static tech.illuin.wombat.core.term.MetadataValue.timestamp;
 
@@ -103,7 +104,9 @@ class ModelsDevReferentialTest
         assertEquals("Claude Opus 4.5", opus.name());
         assertEquals(
             Map.ofEntries(
-                entry("family", text("claude-opus")),
+                entry("producer-id", term(ModelProviderId.of(ModelsDevModule.VOCABULARY, "anthropic"))),
+                entry("producer-model-id", text("claude-opus-4-5")),
+                entry("model-family", text("claude-opus")),
                 entry("release-date", timestamp(Instant.parse("2025-11-24T00:00:00Z"))),
                 entry("open-weights", flag(false)),
                 entry("reasoning", flag(true)),

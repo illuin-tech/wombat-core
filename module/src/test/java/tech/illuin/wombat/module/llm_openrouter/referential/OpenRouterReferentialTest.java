@@ -8,6 +8,7 @@ import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.TermEntry;
+import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
 import tech.illuin.wombat.module.llm_openrouter.connector.OpenRouterClientConfig;
 
@@ -96,10 +97,10 @@ class OpenRouterReferentialTest
             entries.get("openai/gpt-6.2-astra-20261117:batch")
         );
         assertEquals(
-            Map.of("context-length", count(131072), "hugging-face-id", text("Qwen/Qwen3-32B"), "input-price", usd(0.08), "output-price", usd(0.28)),
+            Map.of("context-length", count(131072), "huggingface-id", term(ModelId.of(HuggingFaceModule.VOCABULARY, "Qwen/Qwen3-32B")), "input-price", usd(0.08), "output-price", usd(0.28)),
             entries.get("qwen/qwen3-32b-04-28").metadata()
         );
-        assertFalse(entries.get("anthropic/claude-4.5-sonnet-20250929").metadata().containsKey("hugging-face-id"));
+        assertFalse(entries.get("anthropic/claude-4.5-sonnet-20250929").metadata().containsKey("huggingface-id"));
         assertEquals(
             new TermEntry(ModelId.of(VOCABULARY, "scaledown/toolcall-20261201:free"), "ScaleDown: Toolcall (free)", Map.of(
                 "variant", text("free"),
