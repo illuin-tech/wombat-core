@@ -12,6 +12,7 @@ import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
@@ -205,7 +206,8 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
                 ModelId.of(LLMVertexAIModule.VOCABULARY, model),
                 location,
                 tokens,
-                (double) outputTokens / profile.outputTokensPerRequest()
+                (double) outputTokens / profile.outputTokensPerRequest(),
+                Money.NONE
             ));
         });
         return services.isEmpty()

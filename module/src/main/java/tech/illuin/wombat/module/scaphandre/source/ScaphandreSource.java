@@ -7,6 +7,7 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSource;
@@ -179,7 +180,8 @@ public class ScaphandreSource implements WombatSource
             container.pod(),
             sample.cores() * NANOCORES_PER_CORE,
             0.0,
-            sample.power()
+            sample.power(),
+            Money.NONE
         )));
 
         logger.trace("Recording metrics for {} containers of asset {}", metricData.size(), asset.identity().id());

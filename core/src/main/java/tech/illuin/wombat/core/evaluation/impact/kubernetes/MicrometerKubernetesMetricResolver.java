@@ -5,6 +5,7 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.Aggregation;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.MetricGroup;
 import tech.illuin.wombat.core.source.persistence.micrometer.data.TagGroup;
@@ -32,6 +33,10 @@ public class MicrometerKubernetesMetricResolver implements KubernetesMetricResol
     private static final Map<String, Aggregation> POWER_VALUES = Map.of(METRIC_K8S_POWER, Aggregation.MEAN);
     /* A container's power parts are told apart by what they cover and their state */
     private static final Set<String> POWER_TAGS = Stream.concat(TAGS.stream(), Stream.of(TAG_POWER_COVERS, TAG_POWER_STATE))
+        .collect(Collectors.toUnmodifiableSet());
+    private static final Map<String, Aggregation> SPEND_VALUES = Map.of(METRIC_K8S_SPEND, Aggregation.SUM);
+    /* A container's spend is told apart by its currency */
+    private static final Set<String> SPEND_TAGS = Stream.concat(TAGS.stream(), Stream.of(TAG_CURRENCY))
         .collect(Collectors.toUnmodifiableSet());
 
     public MicrometerKubernetesMetricResolver(MeterRegistry registry)
@@ -139,6 +144,22 @@ public class MicrometerKubernetesMetricResolver implements KubernetesMetricResol
             total = total.plus(PowerDraw.of(new PowerDraw.Part(covers, state, watts.get())));
         }
         return total.isEmpty() ? Map.of() : perSlot(range, total);
+    }
+
+    @Override
+    public Map<Long, Map<String, Money>> spendPerBucket(TimeRange range, List<String> assetIds)
+    {
+        Map<String, Money> spend = new LinkedHashMap<>();
+        for (MetricGroup group : this.gatherGroups(assetIds, SPEND_TAGS, SPEND_VALUES))
+        {
+            String serviceId = group.tag(TAG_SERVICE).orElse(null);
+            Optional<Double> amount = group.value(METRIC_K8S_SPEND);
+            if (serviceId == null || amount.isEmpty())
+                continue;
+            Currency currency = Currency.getInstance(group.tag(TAG_CURRENCY).orElseThrow());
+            spend.merge(serviceId, Money.of(amount.get(), currency), Money::plus);
+        }
+        return spend.isEmpty() ? Map.of() : perSlot(range, spend);
     }
 
     private List<MetricGroup> gatherGroups(List<String> assetIds)

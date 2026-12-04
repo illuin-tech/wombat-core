@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
@@ -93,7 +94,8 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
             ModelId.of(LLMAnthropicModule.VOCABULARY, model),
             profile.location(),
             tokens,
-            (double) tokens.by(OUTPUT).orElse(0L) / profile.outputTokensPerRequest()
+            (double) tokens.by(OUTPUT).orElse(0L) / profile.outputTokensPerRequest(),
+            Money.NONE
         )));
 
         Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;

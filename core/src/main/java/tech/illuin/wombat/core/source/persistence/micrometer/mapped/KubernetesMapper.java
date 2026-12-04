@@ -44,6 +44,9 @@ public class KubernetesMapper implements MappedMicrometerMetricPersister.Mapper
         ));
         for (PowerDraw.Part part : k8sData.power().parts())
             values.add(new Value(METRIC_K8S_POWER, part.watts(), powerTags(part)));
+        k8sData.spend().amounts().forEach((currency, amount) -> values.add(
+            new Value(METRIC_K8S_SPEND, amount, List.of(Tag.of(TAG_CURRENCY, currency.getCurrencyCode())))
+        ));
         return values;
     }
 

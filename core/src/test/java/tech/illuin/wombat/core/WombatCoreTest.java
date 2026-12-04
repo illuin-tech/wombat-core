@@ -24,6 +24,7 @@ import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.module.MetricResolvers;
@@ -375,7 +376,8 @@ class WombatCoreTest
             ModelId.of("test"),
             FRANCE,
             TokenUsage.NONE,
-            0
+            0,
+            Money.NONE
         ))
     ));
 

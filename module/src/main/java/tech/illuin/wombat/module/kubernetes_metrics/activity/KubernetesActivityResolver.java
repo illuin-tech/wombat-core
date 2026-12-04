@@ -13,6 +13,7 @@ import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ContainerLocation;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
@@ -53,9 +54,10 @@ public class KubernetesActivityResolver implements WombatActivityResolver
         Map<Long, Map<String, Double>> sharesPerSlot = this.metricResolver.containerSharesPerBucket(range, assetIds);
         Map<String, ClusterInfo> containerLocations = toClusterInfo(this.metricResolver.containerLocations(range, assetIds));
         Map<Long, PowerDraw> powerPerSlot = this.metricResolver.averagePowerPerBucket(range, assetIds);
+        Map<Long, Map<String, Money>> spendPerSlot = this.metricResolver.spendPerBucket(range, assetIds);
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> resolveSlot(asset, slot, serviceIds, cpuPerSlot, sharesPerSlot, containerLocations, powerPerSlot))
+            .map(slot -> resolveSlot(asset, slot, serviceIds, cpuPerSlot, sharesPerSlot, containerLocations, powerPerSlot, spendPerSlot))
             .flatMap(Optional::stream)
             .toList();
 
@@ -71,7 +73,8 @@ public class KubernetesActivityResolver implements WombatActivityResolver
         Map<Long, Double> cpuPerSlot,
         Map<Long, Map<String, Double>> sharesPerSlot,
         Map<String, ClusterInfo> containerLocations,
-        Map<Long, PowerDraw> powerPerSlot
+        Map<Long, PowerDraw> powerPerSlot,
+        Map<Long, Map<String, Money>> spendPerSlot
     ) {
         long start = toEpochMs(range.start());
 
@@ -83,7 +86,8 @@ public class KubernetesActivityResolver implements WombatActivityResolver
                 CPUUsage.nanocores(cpuUsage),
                 sharesPerSlot.getOrDefault(start, Map.of()),
                 containerLocations,
-                powerPerSlot.getOrDefault(start, PowerDraw.NONE)
+                powerPerSlot.getOrDefault(start, PowerDraw.NONE),
+                spendPerSlot.getOrDefault(start, Map.of())
             ));
     }
 

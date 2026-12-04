@@ -11,8 +11,17 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
+import tech.illuin.wombat.core.source.data.LLMData;
+import tech.illuin.wombat.core.source.persistence.WombatPersistenceException;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.LLMMapper;
+import tech.illuin.wombat.core.source.persistence.micrometer.mapped.MappedMicrometerMetricPersister;
 
 import java.time.Instant;
 import java.time.Duration;
@@ -144,6 +153,21 @@ class MicrometerLLMMetricResolverTest
         recordLLMMetric("asset-1", "service-1", ModelProviderId.of("openai"), "gpt-4o", "USA", 100, 2);
 
         assertTrue(this.resolver.serviceActivitiesPerBucket(HOUR, "unknown").getOrDefault(0L, Map.of()).isEmpty());
+    }
+
+    /* Through the persister the core hands its metrics to, so that the mapper's tags and the resolver agree */
+    @Test
+    void serviceActivitiesPerBucket_readsTheSpendPerCurrencyAsPersisted() throws WombatPersistenceException
+    {
+        MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new LLMMapper());
+        AssetType type = AssetType.of("tech.illuin", "wombat-module", "llm-prometheus", ActivityRegime.MEASURED, ServiceFamily.LLM);
+        LLMData sample = new LLMData("chat", ModelProviderId.of("openai"), ModelId.of("gpt-4o"), Country.US, TokenUsage.of(OUTPUT, 10), 1, Money.of(0.5, "USD"));
+        persister.persist(AssetIdentity.of("asset-1", "env-1", type), type, List.of(sample, sample));
+
+        LLMServiceActivity activity = this.resolver.serviceActivitiesPerBucket(HOUR, "asset-1").get(0L).get("chat");
+
+        assertEquals(Money.of(1.0, "USD"), activity.spend());
+        assertEquals(TokenUsage.of(OUTPUT, 20), activity.tokens());
     }
 
     /** The registry holds a snapshot rather than a history, so every slot of the range reads the same values. */

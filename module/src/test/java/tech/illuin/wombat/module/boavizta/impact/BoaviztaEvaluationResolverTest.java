@@ -312,7 +312,7 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, profile),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of(), power)
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of(), power, Map.of())
         );
 
         verify(client).getServerImpact(eq(true), eq(1000), anySet(), argThat(request ->
@@ -352,11 +352,11 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact whole = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, profile),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), platform)
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), platform, Map.of())
         );
         AssetImpact partly = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, profile),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), mixed)
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), mixed, Map.of())
         );
 
         assertTrue(whole.warnings().isEmpty(), whole.warnings().toString());
@@ -377,7 +377,7 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, new TestServerProfile(BoaviztaServerProvider.aws.term(), CloudInstanceId.of("m5.metal"), FRANCE, Lifetime.ofHours(1000), 1)),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.relative(0.5), Map.of("srv-1", 1.0), Map.of(), PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 50.0)))
+            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.relative(0.5), Map.of("srv-1", 1.0), Map.of(), PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 50.0)), Map.of())
         );
 
         verify(client).getInstanceImpact(eq(true), anyInt(), anySet(), argThat(request -> request.usage().avgPower() == null && request.usage().timeWorkload().getFirst().loadPercentage() == 50.0));

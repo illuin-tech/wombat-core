@@ -212,8 +212,16 @@ Workload volume metrics associated with a specific generative AI microservice.
     CACHED_INPUT: 30000000 # optional - The prompt tokens read from a cache, which INPUT counts as well.
     OUTPUT: 1500000 # optional - Every generated token, reasoning included.
   request-count: 4500.0 # required - Total number of inference API requests.
+  spend: # optional - What the service cost, as its source reports it (`Money`); absent when it reports none, a free service costing 0.
+    USD: 12.5
   ```
 - **Usage**: Used in `LLMActivityData` services mapping.
+
+### `Money`
+
+An amount per ISO 4217 currency code, e.g. `{"EUR": 12.5, "USD": 3.0}`. Amounts in different currencies are kept apart, never converted; an empty one means nothing was priced or reported.
+
+- **Usage**: the spend of an `LLMServiceActivity` or a Kubernetes container, a cost (`AssetCost`, `ServiceCost`), a `price` metadata value (one currency).
 
 ## 5. Scenario & Temporal Modeling Types
 

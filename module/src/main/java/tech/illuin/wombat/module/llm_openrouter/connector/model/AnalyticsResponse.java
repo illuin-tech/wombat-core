@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -21,7 +22,8 @@ public record AnalyticsResponse(
      *
      * @param bucket  the bucket's start, keyed by the granularity and by the data the query was served from
      * @param model   the permaslug
-     * @param variant e.g. {@code batch}, none for the model itself
+     * @param variant    e.g. {@code batch}, none for the model itself
+     * @param totalUsage what the bucket's traffic cost, in USD, credits and BYOK alike; null when not served
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Row(
@@ -31,7 +33,8 @@ public record AnalyticsResponse(
         @JsonProperty("tokens_prompt") long tokensPrompt,
         @JsonProperty("cached_tokens") long cachedTokens,
         @JsonProperty("tokens_completion") long tokensCompletion,
-        @JsonProperty("request_count") long requestCount
+        @JsonProperty("request_count") long requestCount,
+        @JsonProperty("total_usage") BigDecimal totalUsage
     ) {}
 
     /**

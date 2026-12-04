@@ -13,6 +13,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.persistence.WombatPersistenceException;
 import tech.illuin.wombat.core.source.persistence.micrometer.mapped.KubernetesMapper;
@@ -236,8 +237,8 @@ class MicrometerKubernetesMetricResolverTest
         MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new KubernetesMapper());
         AssetType type = AssetType.of("tech.illuin", "wombat-module", "kepler", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
         persister.persist(AssetIdentity.of("asset-1", "env-1", type), type, List.of(
-            new KubernetesData("worker", "c1", "shop", "busy-1", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 10.0), PowerDraw.Part.of(PowerComponent.MEMORY, PowerState.ACTIVE_ONLY, 2.0))),
-            new KubernetesData("worker", "c1", "shop", "busy-2", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 6.0))),
+            new KubernetesData("worker", "c1", "shop", "busy-1", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 10.0), PowerDraw.Part.of(PowerComponent.MEMORY, PowerState.ACTIVE_ONLY, 2.0)), Money.NONE),
+            new KubernetesData("worker", "c1", "shop", "busy-2", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 6.0)), Money.NONE),
             new KubernetesData("sidecar", "c1", "shop", "busy-1", 1e7, 0.0)
         ));
         recordK8sMetric("asset-2", "other", "c1", "ns", "pod", 100.0, 0.0);
@@ -251,6 +252,24 @@ class MicrometerKubernetesMetricResolverTest
         assertEquals(Map.of(0L, 5e8 + 5e8 + 1e7), this.resolver.averageCpuPerBucket(HOUR, List.of("asset-1")));
     }
 
+    @Test
+    void spendPerBucket_sumsEachContainerPerCurrencyAsPersisted() throws WombatPersistenceException
+    {
+        MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new KubernetesMapper());
+        AssetType type = AssetType.of("tech.illuin", "wombat-module", "kubernetes-api", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
+        persister.persist(AssetIdentity.of("asset-1", "env-1", type), type, List.of(
+            new KubernetesData("worker", "c1", "shop", "busy-1", 5e8, 0.0, PowerDraw.NONE, Money.of(0.1, "EUR")),
+            new KubernetesData("worker", "c1", "shop", "busy-2", 5e8, 0.0, PowerDraw.NONE, Money.of(0.2, "EUR").plus(Money.of(0.05, "USD"))),
+            new KubernetesData("sidecar", "c1", "shop", "busy-1", 1e7, 0.0)
+        ));
+
+        Map<Long, Map<String, Money>> spend = this.resolver.spendPerBucket(HOUR, List.of("asset-1"));
+
+        assertEquals(Set.of(0L), spend.keySet());
+        assertEquals(Map.of("worker", Money.of(0.1 + 0.2, "EUR").plus(Money.of(0.05, "USD"))), spend.get(0L));
+        assertTrue(this.resolver.spendPerBucket(HOUR, List.of("asset-2")).isEmpty());
+    }
+
     /* Containers on nodes whose readings cover different hardware: an Intel node with a dram zone, an AMD node without */
     @Test
     void averagePowerPerBucket_keepsTheReadingsOfEachKindOfNode() throws WombatPersistenceException
@@ -258,8 +277,8 @@ class MicrometerKubernetesMetricResolverTest
         MappedMicrometerMetricPersister persister = new MappedMicrometerMetricPersister(this.registry, new KubernetesMapper());
         AssetType type = AssetType.of("tech.illuin", "wombat-module", "scaphandre", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
         persister.persist(AssetIdentity.of("asset-1", "env-1", type), type, List.of(
-            new KubernetesData("worker", "c1", "shop", "on-intel", 5e8, 0.0, PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 3.0))),
-            new KubernetesData("worker", "c1", "shop", "on-amd", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 2.0)))
+            new KubernetesData("worker", "c1", "shop", "on-intel", 5e8, 0.0, PowerDraw.of(new PowerDraw.Part(Set.of(PowerComponent.CPU, PowerComponent.MEMORY), PowerState.ACTIVE_ONLY, 3.0)), Money.NONE),
+            new KubernetesData("worker", "c1", "shop", "on-amd", 5e8, 0.0, PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 2.0)), Money.NONE)
         ));
 
         Map<Long, PowerDraw> power = this.resolver.averagePowerPerBucket(HOUR, List.of("asset-1"));

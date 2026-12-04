@@ -41,6 +41,9 @@ public class LLMMapper implements MappedMicrometerMetricPersister.Mapper
         llmData.tokens().counts().forEach((kind, count) -> values.add(
             new Value(METRIC_LLM_TOKENS, count, List.of(Tag.of(TAG_LLM_TOKEN_KIND, kind.name())))
         ));
+        llmData.spend().amounts().forEach((currency, amount) -> values.add(
+            new Value(METRIC_LLM_SPEND, amount, List.of(Tag.of(TAG_CURRENCY, currency.getCurrencyCode())))
+        ));
         return values;
     }
 

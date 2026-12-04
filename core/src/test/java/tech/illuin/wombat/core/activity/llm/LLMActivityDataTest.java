@@ -6,6 +6,7 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 
 import java.time.Instant;
 import java.util.Map;
@@ -23,8 +24,8 @@ class LLMActivityDataTest
     @Test
     void multiServiceActivityData_computesTotalsCorrectly()
     {
-        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 8000).with(OUTPUT, 500), 10.0);
-        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500), 30.0);
+        LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 8000).with(OUTPUT, 500), 10.0, Money.of(0.25, "USD"));
+        LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500), 30.0, Money.of(0.5, "USD").plus(Money.of(1, "EUR")));
 
         LLMActivityData activityData = new LLMActivityData(
             ActivityRegime.MODELED,
@@ -36,6 +37,7 @@ class LLMActivityDataTest
         assertEquals(ServiceFamily.LLM, activityData.family());
         assertEquals(TokenUsage.of(INPUT, 8000).with(OUTPUT, 2000), activityData.tokens());
         assertEquals(40.0, activityData.requestCount());
+        assertEquals(Money.of(0.75, "USD").plus(Money.of(1, "EUR")), activityData.spend());
         assertEquals(2, activityData.services().size());
         assertEquals(Set.of("mistral-large", "gpt-4o"), activityData.serviceIds());
     }
@@ -51,7 +53,8 @@ class LLMActivityDataTest
             ModelId.of("mistral-large"),
             FRANCE,
             TokenUsage.of(OUTPUT, 1234),
-            5
+            5,
+            Money.NONE
         );
 
         assertEquals(TokenUsage.of(OUTPUT, 1234), activityData.tokens());
