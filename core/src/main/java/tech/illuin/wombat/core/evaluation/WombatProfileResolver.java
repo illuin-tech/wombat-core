@@ -1,16 +1,24 @@
 package tech.illuin.wombat.core.evaluation;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
 import tech.illuin.wombat.core.module.AssetProcessor;
 
+import java.util.List;
+
 /**
- * Resolves the profile an asset is evaluated with, for assets whose declared profile is only a request to infer it: an
+ * Resolves the profiles an asset is evaluated with, for assets whose declared profile is only a request to infer it: an
  * {@link tech.illuin.wombat.core.asset.profile.InferableProfile}.
  * <p>
  * Only consulted for the assets it {@link #accept(Asset) accepts}: the others are evaluated with their declared profile.
  */
 public interface WombatProfileResolver extends AssetProcessor
 {
-    AssetProfile resolve(Asset asset) throws WombatEvaluationException;
+    /**
+     * @param declared a period over which the asset declared a profile, aligned on the buckets it is evaluated over
+     * @return the profiles the asset is evaluated with over {@code declared}'s range, ordered and not overlapping: a
+     *         resolver keeping no history of what it inferred returns a single period, spanning {@code declared}'s range.
+     *         A declared profile there is nothing to infer from is returned as is.
+     */
+    List<ProfilePeriod> resolve(Asset asset, ProfilePeriod declared) throws WombatEvaluationException;
 }

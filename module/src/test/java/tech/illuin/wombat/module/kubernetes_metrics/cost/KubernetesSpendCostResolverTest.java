@@ -36,7 +36,7 @@ class KubernetesSpendCostResolverTest
     {
         Map<String, Money> spend = Map.of("api", Money.of(0.12, "EUR"), "worker", Money.of(0.03, "USD"));
 
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(spend));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), asset().profile(), activity(spend));
 
         assertTrue(this.resolver.accept(asset()));
         assertEquals(Money.of(0.12, "EUR").plus(Money.of(0.03, "USD")), cost.cost());
@@ -47,7 +47,7 @@ class KubernetesSpendCostResolverTest
     @Test
     void resolve_hasNoCost_whenNoContainerReportsASpend()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of()));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), asset().profile(), activity(Map.of()));
 
         assertEquals(Money.NONE, cost.cost());
         assertEquals(List.of("The sources of asset cluster report no spend: it has no cost"), cost.warnings());

@@ -87,7 +87,7 @@ class KubernetesActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(metricResolver.averageCpuPerBucket(any(), anyList())).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
 
         assertTrue(result.isEmpty());
         verify(metricResolver, never()).containerSharesPerBucket(any(), anyList());
@@ -119,7 +119,7 @@ class KubernetesActivityResolverTest
         when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of(ASSET_ID, List.of(location), "other", List.of(location)));
         when(metricResolver.spendPerBucket(range, assetIds)).thenReturn(Map.of(t0, Map.of(ASSET_ID, Money.of(1, "EUR"), "other", Money.of(2, "EUR"))));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
 
         assertTrue(result.isPresent());
         AssetActivity activity = result.get();
@@ -127,7 +127,7 @@ class KubernetesActivityResolverTest
         assertEquals(2, activity.activity().size());
 
         // Validate Slot 1
-        KubernetesActivityData data1 = (KubernetesActivityData) activity.activity().get(0);
+        KubernetesActivityData data1 = (KubernetesActivityData) activity.activity().getFirst();
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
         assertEquals(CPUUsage.nanocores(0.45), data1.cpuUsage());
@@ -162,7 +162,7 @@ class KubernetesActivityResolverTest
         when(metricResolver.containerSharesPerBucket(range, assetIds)).thenReturn(Map.of());
         when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         assertEquals(1, result.get().activity().size());
@@ -187,7 +187,7 @@ class KubernetesActivityResolverTest
         when(metricResolver.averageCpuPerBucket(range, assetIds)).thenReturn(Map.of(t0, 0.45, t1, 0.90));
         when(metricResolver.averagePowerPerBucket(range, assetIds)).thenReturn(Map.of(t0, measured));
 
-        List<ActivityData> activity = resolver.resolve(asset, range, null).orElseThrow().activity();
+        List<ActivityData> activity = resolver.resolve(asset, asset.profile(), range, null).orElseThrow().activity();
 
         assertEquals(measured, ((KubernetesActivityData) activity.get(0)).power());
         // A slot with no measured power is left to the impact methodology's model
@@ -207,7 +207,7 @@ class KubernetesActivityResolverTest
         when(metricResolver.averageCpuPerBucket(range, assetIds)).thenReturn(Map.of(t0, 0.45, t1, 0.90));
         when(metricResolver.spendPerBucket(range, assetIds)).thenReturn(Map.of(t0, spend));
 
-        List<ActivityData> activity = resolver.resolve(asset, range, null).orElseThrow().activity();
+        List<ActivityData> activity = resolver.resolve(asset, asset.profile(), range, null).orElseThrow().activity();
 
         assertEquals(spend, ((KubernetesActivityData) activity.get(0)).spend());
         assertEquals(Map.of(), ((KubernetesActivityData) activity.get(1)).spend());
@@ -227,7 +227,7 @@ class KubernetesActivityResolverTest
         when(metricResolver.containerSharesPerBucket(range, assetIds)).thenReturn(Map.of());
         when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertEquals(1, result.orElseThrow().activity().size());
         assertEquals(START, result.get().activity().getFirst().range().start());
@@ -247,7 +247,7 @@ class KubernetesActivityResolverTest
         when(metricResolver.containerSharesPerBucket(range, assetIds)).thenReturn(Map.of(t0, Map.of(ASSET_ID, 0.5, "other", 0.5)));
         when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();
@@ -280,7 +280,7 @@ class KubernetesActivityResolverTest
 
         when(metricResolver.containerLocations(range, assetIds)).thenReturn(reportedLocations);
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();

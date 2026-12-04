@@ -78,7 +78,7 @@ public final class ConformanceCore
     {
         try (WombatCore core = this.core(asset); AssetEvaluator evaluator = core.createEvaluator())
         {
-            List<ActivityData> activity = evaluator.computeActivity(asset, new TimeRange(range.start(), range.end(), HOUR), null)
+            List<ActivityData> activity = evaluator.computeActivity(asset, asset.profile(), new TimeRange(range.start(), range.end(), HOUR), null)
                 .map(AssetActivity::activity)
                 .orElseThrow(() -> new IllegalStateException("no activity was resolved for asset " + asset.identity().id()))
             ;

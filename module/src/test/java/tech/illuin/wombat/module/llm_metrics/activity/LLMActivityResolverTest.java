@@ -85,7 +85,7 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(metricResolver.serviceActivitiesPerBucket(any(), eq(ASSET_ID))).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
 
         assertTrue(result.isEmpty());
     }
@@ -109,7 +109,7 @@ class LLMActivityResolverTest
             t1, Map.of("gpt-4o", s2)
         ));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
 
         assertTrue(result.isPresent());
         AssetActivity assetActivity = result.get();
@@ -117,7 +117,7 @@ class LLMActivityResolverTest
         assertEquals(2, assetActivity.activity().size());
 
         // Verify Slot 1
-        LLMActivityData data1 = (LLMActivityData) assetActivity.activity().get(0);
+        LLMActivityData data1 = (LLMActivityData) assetActivity.activity().getFirst();
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
         assertEquals(ActivityRegime.MODELED, data1.regime());
@@ -150,7 +150,7 @@ class LLMActivityResolverTest
         LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("mistral-large", activity)));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         assertEquals(1, result.get().activity().size());
@@ -176,7 +176,7 @@ class LLMActivityResolverTest
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -214,7 +214,7 @@ class LLMActivityResolverTest
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -241,7 +241,7 @@ class LLMActivityResolverTest
         LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("svc-1", s1)));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
 
         assertTrue(result.isEmpty());
     }
@@ -261,7 +261,7 @@ class LLMActivityResolverTest
             t2, Map.of("mistral-large", activity)
         ));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
 
         assertEquals(1, result.orElseThrow().activity().size());
         assertEquals(START, result.get().activity().getFirst().range().start());

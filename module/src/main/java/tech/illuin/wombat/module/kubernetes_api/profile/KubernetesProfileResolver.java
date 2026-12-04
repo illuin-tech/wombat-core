@@ -2,12 +2,14 @@ package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -59,10 +61,19 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public List<ProfilePeriod> resolve(Asset asset, ProfilePeriod declared) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof InferableServerProfile hints))
-            return asset.profile();
+        return List.of(ProfilePeriod.of(declared.range(), this.resolve(asset, declared.profile())));
+    }
+
+    /**
+     * Infers the profile the cluster has now: keeping no history of what it inferred, the resolver evaluates any period
+     * with it.
+     */
+    private synchronized AssetProfile resolve(Asset asset, AssetProfile declared) throws ProfileInferenceException
+    {
+        if (!(declared instanceof InferableServerProfile hints))
+            return declared;
 
         Set<String> polled = this.namespaces.apply(asset);
         Instant now = this.clock.instant();
