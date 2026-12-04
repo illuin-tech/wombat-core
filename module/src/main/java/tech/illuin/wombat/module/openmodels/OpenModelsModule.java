@@ -31,6 +31,18 @@ public class OpenModelsModule implements WombatModule
     }
 
     @Override
+    public Optional<String> description()
+    {
+        return Optional.of("""
+            Lists the models and inference providers of the [OpenModels](https://openmodels.run) registry, with each provider's prices for the models it serves.
+
+            It serves no asset: its terms are suggestions, and its entries what the host knows of them.
+
+            [Module documentation](https://illuin-tech.github.io/wombat-core/#/doc/module/openmodels)\
+            """);
+    }
+
+    @Override
     public Optional<Class<? extends ModuleSettings>> settingsClass()
     {
         return Optional.of(OpenModelsSettings.class);
