@@ -16,6 +16,7 @@ import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.models_dev.ModelsDevModule;
+import tech.illuin.wombat.module.openmodels.OpenModelsModule;
 import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 
 import java.util.List;
@@ -50,7 +51,8 @@ public final class CoreModules
             new BoaviztaModule(),
             new EcologitsModule(),
             new ModelsDevModule(),
-            new HuggingFaceModule()
+            new HuggingFaceModule(),
+            new OpenModelsModule()
         );
     }
 }
