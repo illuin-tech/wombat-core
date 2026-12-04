@@ -35,7 +35,7 @@ The metadata of a model as a provider serves it:
 | Key | Type | Value |
 |---|---|---|
 | `base-model` | `term` | the model |
-| `provider` | `term` | the provider |
+| `provider-id` | `term` | the provider |
 | `provider-model-id` | `text` | the id the provider's API takes for it, e.g. `claude-sonnet-4-5-20251001` or `deepseek-ai/DeepSeek-V3` |
 | `context-length` | `numeric` | the context window, a count of tokens, when the provider's differs from the model's |
 | `input-price`, `cached-input-price`, `output-price` | `price` | per million tokens, in the currency the registry gives; each left out when the registry does not know it |
