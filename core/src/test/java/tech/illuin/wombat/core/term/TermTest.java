@@ -41,13 +41,13 @@ class TermTest
 
     @ParameterizedTest(name = "{0} is written {1}")
     @CsvSource(delimiter = '|', value = {
-        "anthropic | anthropic",
-        "wombat:anthropic | anthropic",
+        "anthropic | wombat:anthropic",
+        "wombat:anthropic | wombat:anthropic",
         "hf:Qwen/Qwen3-32B | hf:Qwen/Qwen3-32B",
-        "anthropic.claude-3-5-sonnet-20240620-v1:0 | anthropic.claude-3-5-sonnet-20240620-v1:0",
+        "anthropic.claude-3-5-sonnet-20240620-v1:0 | wombat:anthropic.claude-3-5-sonnet-20240620-v1:0",
         "llama3:8b | llama3:8b",
         "wombat:llama3:8b | wombat:llama3:8b",
-        "Gemini:pro | Gemini:pro",
+        "Gemini:pro | wombat:Gemini:pro",
     })
     void value_writesWhatReadsBackAsTheSameTerm(String value, String written)
     {
@@ -58,10 +58,10 @@ class TermTest
     }
 
     @Test
-    void value_keepsThePrefixOfAWombatKeyThatWouldReadAsAnotherVocabulary()
+    void value_writesAWombatTermWithItsPrefix_whateverItsKey()
     {
         assertEquals("wombat:hf:Qwen/Qwen3-32B", ModelId.of(Vocabulary.WOMBAT, "hf:Qwen/Qwen3-32B").value());
-        assertEquals("Qwen/Qwen3-32B", ModelId.of(Vocabulary.WOMBAT, "Qwen/Qwen3-32B").value());
+        assertEquals("wombat:Qwen/Qwen3-32B", ModelId.of(Vocabulary.WOMBAT, "Qwen/Qwen3-32B").value());
     }
 
     @Test
@@ -102,8 +102,8 @@ class TermTest
         ModelProviderId provider = ModelProviderId.of("anthropic");
 
         assertEquals("\"hf:Qwen/Qwen3-32B\"", this.objectMapper.writeValueAsString(model));
-        assertEquals("\"anthropic\"", this.objectMapper.writeValueAsString(provider));
+        assertEquals("\"wombat:anthropic\"", this.objectMapper.writeValueAsString(provider));
         assertEquals(model, this.objectMapper.readValue("\"hf:Qwen/Qwen3-32B\"", ModelId.class));
-        assertEquals(provider, this.objectMapper.readValue("\"wombat:anthropic\"", ModelProviderId.class));
+        assertEquals(provider, this.objectMapper.readValue("\"anthropic\"", ModelProviderId.class));
     }
 }

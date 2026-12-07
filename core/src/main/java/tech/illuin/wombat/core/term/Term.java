@@ -8,10 +8,10 @@ package tech.illuin.wombat.core.term;
  * <ul>
  *     <li>reading: {@code x:y} is the key {@code y} in the vocabulary {@code x} when {@code x} is a valid prefix,
  *     otherwise the whole string is a key in {@code wombat};</li>
- *     <li>writing: a {@code wombat} term is written without its prefix, unless its key would then read differently,
- *     e.g. {@code wombat:llama3:8b}.</li>
+ *     <li>writing: every term is written with its prefix, {@code wombat:abcde} included, so that stored terms read
+ *     alike whatever their vocabulary.</li>
  * </ul>
- * Reading then writing a term gives back the same string, and reading needs no knowledge of which vocabularies exist.
+ * Reading needs no knowledge of which vocabularies exist.
  * <p>
  * A term is an identity: it is stored, compared and displayed as written. A component translates it only where it
  * calls a system with a vocabulary of its own, through the {@link TermResolver} of its services.
@@ -32,9 +32,7 @@ public interface Term
      */
     default String value()
     {
-        if (!this.vocabulary().equals(Vocabulary.WOMBAT) || hasPrefix(this.key()))
-            return this.vocabulary().prefix() + ":" + this.key();
-        return this.key();
+        return this.vocabulary().prefix() + ":" + this.key();
     }
 
     /**
@@ -51,6 +49,15 @@ public interface Term
     static String keyOf(String value)
     {
         return hasPrefix(value) ? value.substring(value.indexOf(':') + 1) : value;
+    }
+
+    /**
+     * @return whether {@code value} reads as {@code term}: a key found in a configuration, e.g. a service filter's
+     *         {@code gpt-4o}, reads as the wombat term {@code wombat:gpt-4o}
+     */
+    static boolean reads(String value, Term term)
+    {
+        return vocabularyOf(value).equals(term.vocabulary()) && keyOf(value).equals(term.key());
     }
 
     private static boolean hasPrefix(String value)

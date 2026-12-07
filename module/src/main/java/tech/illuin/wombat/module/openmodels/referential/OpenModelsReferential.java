@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.BaseModelRelation;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.openmodels.OpenModelsModule;
 import tech.illuin.wombat.module.openmodels.connector.OpenModelsClient;
@@ -129,6 +130,7 @@ public class OpenModelsReferential implements Referential
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
         metadata.put(Models.BASE_MODEL.key(), term(ModelId.of(OpenModelsModule.VOCABULARY, mapping.modelId())));
+        metadata.put(Models.BASE_MODEL_RELATION.key(), BaseModelRelation.OFFERING.text());
         metadata.put(Models.PROVIDER_ID.key(), term(ModelProviderId.of(OpenModelsModule.VOCABULARY, providerId)));
         if (isPresent(mapping.providerModelName()))
             metadata.put(Models.PROVIDER_MODEL_ID.key(), text(mapping.providerModelName()));

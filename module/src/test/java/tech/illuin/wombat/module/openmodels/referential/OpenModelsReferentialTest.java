@@ -96,8 +96,9 @@ class OpenModelsReferentialTest
         TermEntry served = entry(entries, "openmodels:anthropic/claude-sonnet-4-5");
         assertInstanceOf(ModelId.class, served.term());
         assertEquals("Claude Sonnet 4.5", served.name());
-        assertEquals(List.of("base-model", "provider-id", "provider-model-id", "input-price", "cached-input-price", "output-price"), List.copyOf(served.metadata().keySet()));
+        assertEquals(List.of("base-model", "base-model-relation", "provider-id", "provider-model-id", "input-price", "cached-input-price", "output-price"), List.copyOf(served.metadata().keySet()));
         assertEquals(term(ModelId.of(OpenModelsModule.VOCABULARY, "claude-sonnet-4-5")), served.metadata().get("base-model"));
+        assertEquals(text("offering"), served.metadata().get("base-model-relation"));
         assertEquals(term(ModelProviderId.of(OpenModelsModule.VOCABULARY, "anthropic")), served.metadata().get("provider-id"));
         assertEquals(text("claude-sonnet-4-5-20251001"), served.metadata().get("provider-model-id"));
         assertEquals(price(Money.of(3, "USD")), served.metadata().get("input-price"));
@@ -144,7 +145,7 @@ class OpenModelsReferentialTest
 
         TermEntry served = entry(referential.entries(), "openmodels:together-ai/deepseek-v3");
 
-        assertEquals(List.of("base-model", "provider-id", "provider-model-id", "context-length"), List.copyOf(served.metadata().keySet()));
+        assertEquals(List.of("base-model", "base-model-relation", "provider-id", "provider-model-id", "context-length"), List.copyOf(served.metadata().keySet()));
     }
 
     private static String body(String url, String together, String modelsPage2)

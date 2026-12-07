@@ -142,7 +142,7 @@ class BoaviztaEvaluationResolverTest
         KubernetesActivityData activity = new KubernetesActivityData(ActivityRegime.MODELED, Set.of("srv-1"), range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of());
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> evalResolver.resolve(asset, activity));
-        assertEquals("Boavizta does not know cloud provider hetzner", error.getMessage());
+        assertEquals("Boavizta does not know cloud provider wombat:hetzner", error.getMessage());
         verifyNoInteractions(client);
     }
 

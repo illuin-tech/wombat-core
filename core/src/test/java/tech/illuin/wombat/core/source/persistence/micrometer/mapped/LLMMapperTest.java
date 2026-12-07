@@ -39,8 +39,8 @@ class LLMMapperTest
         assertTrue(tags.contains(Tag.of(TAG_ASSET, "asset-1")));
         assertTrue(tags.contains(Tag.of(TAG_ASSET_TYPE, TYPE_LLM.name())));
         assertTrue(tags.contains(Tag.of(TAG_SERVICE, "service-1")));
-        assertTrue(tags.contains(Tag.of(TAG_LLM_PROVIDER, "mistralai")));
-        assertTrue(tags.contains(Tag.of(TAG_LLM_MODEL, "mistral-large-latest")));
+        assertTrue(tags.contains(Tag.of(TAG_LLM_PROVIDER, "wombat:mistralai")));
+        assertTrue(tags.contains(Tag.of(TAG_LLM_MODEL, "wombat:mistral-large-latest")));
         assertTrue(tags.contains(Tag.of(TAG_LLM_LOCATION, "FRA")));
     }
 

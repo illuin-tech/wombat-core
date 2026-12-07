@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
+import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
@@ -138,11 +139,33 @@ class LLMOpenRouterCostResolverTest
         assertEquals(
             Set.of(
                 "OpenRouter has no known equivalent of model anthropic:claude-sonnet-4-5: service claude-sonnet-4-5 is left out of the cost",
-                "OpenRouter has no known equivalent of model " + SONNET + ": service guessed is left out of the cost"
+                "OpenRouter has no known equivalent of model wombat:" + SONNET + ": service guessed is left out of the cost"
             ),
             Set.copyOf(untranslated.warnings())
         );
         assertEquals(List.of("claude-sonnet-4-5"), translated.serviceCosts().stream().map(ServiceCost::serviceId).toList());
+    }
+
+    /* A dated id names the same model; a provider's offering is priced by that provider */
+    @Test
+    void resolve_pricesASnapshotApproximationAsTheModel_andLeavesOutAnyOtherRelation()
+    {
+        LLMServiceActivity undated = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
+        LLMServiceActivity offered = new LLMServiceActivity(ModelProviderId.of("groq"), ModelId.of("openmodels:groq/claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
+        Prices approximating = new Prices((term, target) -> switch (term.value())
+        {
+            case "wombat:claude-sonnet-4-5" -> TermResolution.approximated(ModelId.of(VOCABULARY, SONNET), VariantRelation.SNAPSHOT);
+            case "openmodels:groq/claude-sonnet-4-5" -> TermResolution.approximated(ModelId.of(VOCABULARY, SONNET), VariantRelation.OFFERING);
+            default -> TermResolver.DIRECT.resolve(term, target);
+        });
+
+        AssetCost cost = (AssetCost) new LLMOpenRouterCostResolver(approximating).resolve(asset(), activity(Map.of("undated", undated, "offered", offered)));
+
+        assertEquals(List.of("undated"), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
+        assertEquals(
+            List.of("OpenRouter knows model openmodels:groq/claude-sonnet-4-5 only by its offering relation, which is priced otherwise: service offered is left out of the cost"),
+            cost.warnings()
+        );
     }
 
     @Test

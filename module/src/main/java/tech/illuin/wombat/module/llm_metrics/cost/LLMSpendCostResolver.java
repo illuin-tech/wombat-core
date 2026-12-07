@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_metrics.cost;
 
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
@@ -40,7 +41,7 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
         {
             String serviceId = entry.getKey();
             LLMServiceActivity service = entry.getValue();
-            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.contains(service.model().value())))
+            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.stream().anyMatch(id -> Term.reads(id, service.model()))))
                 continue;
 
             if (service.spend().isEmpty())

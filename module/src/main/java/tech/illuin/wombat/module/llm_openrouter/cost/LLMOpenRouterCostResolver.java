@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_openrouter.cost;
 
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
@@ -15,6 +16,7 @@ import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
 import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
+import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
@@ -65,7 +67,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
         {
             String serviceId = entry.getKey();
             LLMServiceActivity service = entry.getValue();
-            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.contains(service.model().value())))
+            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.stream().anyMatch(id -> Term.reads(id, service.model()))))
                 continue;
 
             if (!service.spend().isEmpty())
@@ -80,6 +82,12 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
             if (resolution.match() == Match.GUESSED)
             {
                 warnings.add("OpenRouter has no known equivalent of model " + model + ": service " + serviceId + " is left out of the cost");
+                continue;
+            }
+            /* A snapshot names the same model; another variant, e.g. a provider's offering, has prices of its own */
+            if (resolution.match() == Match.APPROXIMATED && resolution.relation() != VariantRelation.SNAPSHOT)
+            {
+                warnings.add("OpenRouter knows model " + model + " only by its " + resolution.relation().key() + " relation, which is priced otherwise: service " + serviceId + " is left out of the cost");
                 continue;
             }
             ModelId pricedAs = (ModelId) resolution.term();

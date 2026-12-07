@@ -2,6 +2,8 @@ package tech.illuin.wombat.core.term;
 
 import tech.illuin.wombat.core.term.TermResolution.Match;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -29,5 +31,35 @@ public interface TermResolver
     default Optional<TermEntry> entry(Term term)
     {
         return Optional.empty();
+    }
+
+    /**
+     * Gives what the host knows to name the same model or thing as {@code term} in every vocabulary, e.g. so that a
+     * component that needs a price picks, among them, one whose entry has it. Resolve rather than search these when a
+     * single term of one vocabulary is needed.
+     *
+     * @return {@code term} itself as {@link Match#EXACT} first, then its equivalents; the term alone by default
+     */
+    default List<Equivalent> equivalents(Term term)
+    {
+        return List.of(new Equivalent(this.entry(term).orElseGet(() -> TermEntry.of(term)), Match.EXACT, null));
+    }
+
+    /**
+     * @param entry    the equivalent term, with what its vocabulary says of it
+     * @param match    {@link Match#EXACT} for the term itself, {@link Match#TRANSLATED} for the same thing,
+     *                 {@link Match#APPROXIMATED} for a variant of it or the model of a variant
+     * @param relation for {@link Match#APPROXIMATED}, the variant relation crossed; null otherwise
+     */
+    record Equivalent(
+        TermEntry entry,
+        Match match,
+        VariantRelation relation
+    ) {
+        public Equivalent
+        {
+            Objects.requireNonNull(entry, "entry cannot be null");
+            Objects.requireNonNull(match, "match cannot be null");
+        }
     }
 }

@@ -23,6 +23,7 @@ The referential lists each author's models, by repository id, with what the Hub 
 
 | Key | Type | Value |
 |---|---|---|
+| `open-weights` | `flag` | always `true`: a repository publishes its weights |
 | `parameters` | `numeric` | the total parameters, a count, from its safetensors or GGUF weights |
 | `architecture` | `text` | `moe` (mixture of experts) when its config names experts. Never `dense`: the Hub drops the experts of a multimodal MoE's config, e.g. Llama 4 Scout's |
 | `quantization` | `text` | how its weights were quantized, e.g. `awq`, `gptq`, `fp8`, `mxfp4`, or `gguf` for GGUF weights |
