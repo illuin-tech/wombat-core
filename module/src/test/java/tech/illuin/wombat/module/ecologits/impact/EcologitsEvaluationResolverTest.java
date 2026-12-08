@@ -38,7 +38,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -84,7 +83,6 @@ class EcologitsEvaluationResolverTest
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
         LLMActivityData activity = new LLMActivityData(
             ActivityRegime.MODELED,
-            Set.of("mistral-large", "gpt-4o"),
             range,
             Map.of("mistral-large", s1, "gpt-4o", s2)
         );
@@ -134,7 +132,7 @@ class EcologitsEvaluationResolverTest
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 1000L), 10.0, Money.NONE);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
 
-        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("mistral-large"), range, Map.of("mistral-large", service)));
+        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, range, Map.of("mistral-large", service)));
 
         assertTrue(impact.serviceImpacts().isEmpty());
     }
@@ -258,7 +256,7 @@ class EcologitsEvaluationResolverTest
         TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
-        capturing.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, Set.of("gemini-2.5-pro"), range, Map.of("gemini-2.5-pro", service)));
+        capturing.resolve(asset, new LLMActivityData(ActivityRegime.MEASURED, range, Map.of("gemini-2.5-pro", service)));
 
         assertEquals(List.of("WOR"), requests.stream().map(EcologitsEstimationRequest::electricityMixZone).toList());
     }
@@ -301,7 +299,7 @@ class EcologitsEvaluationResolverTest
 
     private static LLMActivityData activity(Map<String, LLMServiceActivity> services)
     {
-        return new LLMActivityData(ActivityRegime.MEASURED, services.keySet(), new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000)), services);
+        return new LLMActivityData(ActivityRegime.MEASURED, new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000)), services);
     }
 
     private record TestLLMProfile(ModelProviderId provider, String model, Country location) implements LLMProfile

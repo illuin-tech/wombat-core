@@ -128,7 +128,7 @@ class LLMActivityResolverMicrometerTest
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
         assertEquals(ActivityRegime.MODELED, data1.regime());
-        assertEquals(Set.of("mistral-service", "openai-service"), data1.serviceIds());
+        assertEquals(Set.of("mistral-service", "openai-service"), data1.services().keySet());
         assertEquals(2, data1.services().size());
         assertEquals(2000L, data1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data1.requestCount());
@@ -152,14 +152,14 @@ class LLMActivityResolverMicrometerTest
         assertEquals(mid, data2.range().start());
         assertEquals(END, data2.range().end());
         assertEquals(ActivityRegime.MODELED, data2.regime());
-        assertEquals(Set.of("mistral-service", "openai-service"), data2.serviceIds());
+        assertEquals(Set.of("mistral-service", "openai-service"), data2.services().keySet());
         assertEquals(2, data2.services().size());
         assertEquals(2000L, data2.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data2.requestCount());
     }
 
     @Test
-    void resolve_whenFilterIsNull_defaultsToAllActivitiesAndUsesKeysAsServiceIds() throws WombatActivityException
+    void resolve_whenFilterIsNull_keepsEveryService() throws WombatActivityException
     {
         recordLLMMetric(ASSET_ID, "svc-1", ModelProviderId.of("mistralai"), "mistral-large", "FRA", 500, 10);
         recordLLMMetric(ASSET_ID, "svc-2", ModelProviderId.of("openai"), "gpt-4o", "USA", 1500, 30);
@@ -172,7 +172,7 @@ class LLMActivityResolverMicrometerTest
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
 
-        assertEquals(Set.of("svc-1", "svc-2"), data.serviceIds());
+        assertEquals(Set.of("svc-1", "svc-2"), data.services().keySet());
         assertEquals(2, data.services().size());
         assertEquals(2000L, data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data.requestCount());
@@ -195,7 +195,7 @@ class LLMActivityResolverMicrometerTest
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
 
-        assertEquals(Set.of("matched-by-key", "gpt-4o"), data.serviceIds());
+        assertEquals(Set.of("matched-by-key", "arbitrary-key"), data.services().keySet());
         assertEquals(2, data.services().size());
         assertTrue(data.services().containsKey("matched-by-key"));
         assertTrue(data.services().containsKey("arbitrary-key"));
@@ -231,7 +231,7 @@ class LLMActivityResolverMicrometerTest
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
-        assertEquals(Set.of("svc-1"), data.serviceIds());
+        assertEquals(Set.of("svc-1"), data.services().keySet());
         assertEquals(1, data.services().size());
         assertEquals(500L, data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(10.0, data.requestCount());

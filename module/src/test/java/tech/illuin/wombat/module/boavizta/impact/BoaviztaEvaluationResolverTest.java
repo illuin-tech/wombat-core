@@ -34,7 +34,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -103,7 +102,6 @@ class BoaviztaEvaluationResolverTest
 
         KubernetesActivityData activity = new KubernetesActivityData(
             ActivityRegime.MODELED,
-            Set.of("srv-1"),
             range,
             CPUUsage.relative(0.50),
             Map.of("srv-1", 1.0),
@@ -139,7 +137,7 @@ class BoaviztaEvaluationResolverTest
 
         TestAsset asset = new TestAsset(K8S_TYPE, new TestServerProfile(ServerProviderId.of("hetzner"), CloudInstanceId.of("cx22"), Country.GERMANY, Lifetime.ofHours(1000), 1));
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
-        KubernetesActivityData activity = new KubernetesActivityData(ActivityRegime.MODELED, Set.of("srv-1"), range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of());
+        KubernetesActivityData activity = new KubernetesActivityData(ActivityRegime.MODELED, range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of());
 
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> evalResolver.resolve(asset, activity));
         assertEquals("Boavizta does not know cloud provider wombat:hetzner", error.getMessage());
@@ -160,7 +158,7 @@ class BoaviztaEvaluationResolverTest
 
         TestAsset asset = new TestAsset(K8S_TYPE, new TestServerProfile(BoaviztaServerProvider.aws.term(), CloudInstanceId.of("eks:c5a.4xlarge"), Country.FRANCE, Lifetime.ofHours(1000), 1));
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
-        evalResolver.resolve(asset, new KubernetesActivityData(ActivityRegime.MODELED, Set.of("srv-1"), range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
+        evalResolver.resolve(asset, new KubernetesActivityData(ActivityRegime.MODELED, range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
 
         verify(client, atLeastOnce()).getInstanceImpact(eq(true), anyInt(), anySet(), argThat(request -> request.provider() == BoaviztaServerProvider.aws && "c5a.4xlarge".equals(request.instanceType())));
     }
@@ -179,7 +177,7 @@ class BoaviztaEvaluationResolverTest
 
         TestAsset asset = new TestAsset(K8S_TYPE, new TestServerProfile(BoaviztaServerProvider.aws.term(), CloudInstanceId.of("c5a.4xlarge"), Country.WORLD, Lifetime.ofHours(1000), 1));
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
-        evalResolver.resolve(asset, new KubernetesActivityData(ActivityRegime.MODELED, Set.of("srv-1"), range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
+        evalResolver.resolve(asset, new KubernetesActivityData(ActivityRegime.MODELED, range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
 
         verify(client, atLeastOnce()).getInstanceImpact(eq(true), anyInt(), anySet(), argThat(request -> "WOR".equals(request.usage().usageLocation())));
         verify(client, never()).getInstanceImpact(eq(true), anyInt(), anySet(), argThat(request -> !"WOR".equals(request.usage().usageLocation())));
@@ -199,7 +197,7 @@ class BoaviztaEvaluationResolverTest
 
         TestAsset asset = new TestAsset(K8S_TYPE, new TestServerProfile(BoaviztaServerProvider.aws.term(), CloudInstanceId.of("c5a.4xlarge"), FRANCE, Lifetime.ofYears(3), 1));
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
-        evalResolver.resolve(asset, new KubernetesActivityData(ActivityRegime.MODELED, Set.of("srv-1"), range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
+        evalResolver.resolve(asset, new KubernetesActivityData(ActivityRegime.MODELED, range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
 
         long lifespanHours = Lifetime.ofYears(3).asHours();
         verify(client).getInstanceImpact(eq(true), eq((int) lifespanHours), anySet(), argThat(request -> request.usage().hoursLifeTime() == lifespanHours));
@@ -222,7 +220,7 @@ class BoaviztaEvaluationResolverTest
 
         TestBareServerProfile profile = bareServer(new BareServerProfile.Disk(2, 960), new BareServerProfile.GPU(1, "NVIDIA A100"));
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
-        evalResolver.resolve(new TestAsset(K8S_TYPE, profile), new KubernetesActivityData(ActivityRegime.MODELED, Set.of("srv-1"), range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
+        evalResolver.resolve(new TestAsset(K8S_TYPE, profile), new KubernetesActivityData(ActivityRegime.MODELED, range, CPUUsage.relative(0.50), Map.of("srv-1", 1.0), Map.of()));
 
         long lifespanHours = Lifetime.ofYears(5).asHours();
         BoaviztaServerImpactRequest.Configuration expected = new BoaviztaServerImpactRequest.Configuration(
@@ -252,7 +250,7 @@ class BoaviztaEvaluationResolverTest
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, bareServer(null, null)),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of("srv-1"), range, CPUUsage.nanocores(48_000_000_000.0), Map.of("srv-1", 1.0), Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.nanocores(48_000_000_000.0), Map.of("srv-1", 1.0), Map.of())
         );
 
         KubernetesImpact k8sImpact = (KubernetesImpact) impact.serviceImpacts().getFirst();
@@ -284,7 +282,7 @@ class BoaviztaEvaluationResolverTest
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T02:00:00Z"), Duration.ofHours(1));
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, bareServer(null, null)),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of("srv-1", "srv-2"), range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of())
         );
 
         // 96 vCPU at 144 cores: a full node at 30 W and one at 50% at 20 W, so 50 W over 2 hours = 0.1 kWh
@@ -312,7 +310,7 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, profile),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of(), power, Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.nanocores(144_000_000_000.0), Map.of("srv-1", 0.75, "srv-2", 0.25), Map.of(), power, Map.of())
         );
 
         verify(client).getServerImpact(eq(true), eq(1000), anySet(), argThat(request ->
@@ -352,11 +350,11 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact whole = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, profile),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), platform, Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), platform, Map.of())
         );
         AssetImpact partly = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, profile),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), mixed, Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.nanocores(8_000_000_000.0), Map.of("srv-1", 1.0), Map.of(), mixed, Map.of())
         );
 
         assertTrue(whole.warnings().isEmpty(), whole.warnings().toString());
@@ -377,7 +375,7 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, new TestServerProfile(BoaviztaServerProvider.aws.term(), CloudInstanceId.of("m5.metal"), FRANCE, Lifetime.ofHours(1000), 1)),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.relative(0.5), Map.of("srv-1", 1.0), Map.of(), PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 50.0)), Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.relative(0.5), Map.of("srv-1", 1.0), Map.of(), PowerDraw.of(PowerDraw.Part.of(PowerComponent.CPU, PowerState.ACTIVE_ONLY, 50.0)), Map.of())
         );
 
         verify(client).getInstanceImpact(eq(true), anyInt(), anySet(), argThat(request -> request.usage().avgPower() == null && request.usage().timeWorkload().getFirst().loadPercentage() == 50.0));
@@ -399,7 +397,7 @@ class BoaviztaEvaluationResolverTest
 
         AssetImpact impact = (AssetImpact) evalResolver.resolve(
             new TestAsset(K8S_TYPE, bareServer(null, null)),
-            new KubernetesActivityData(ActivityRegime.MEASURED, Set.of(), range, CPUUsage.nanocores(48_000_000_000.0), Map.of("srv-1", 1.0), Map.of())
+            new KubernetesActivityData(ActivityRegime.MEASURED, range, CPUUsage.nanocores(48_000_000_000.0), Map.of("srv-1", 1.0), Map.of())
         );
 
         verify(client).getServerImpact(eq(true), anyInt(), anySet(), argThat(request -> request.usage().avgPower() == null && request.usage().timeWorkload() != null));

@@ -109,7 +109,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         else
             throw new WombatEvaluationException("Unsupported CPUUsage type: " + (kubernetesActivityData.cpuUsage() != null ? kubernetesActivityData.cpuUsage().getClass() : "null"));
 
-        List<Share> includedShares = includedShares(kubernetesActivityData.containerShares(), kubernetesActivityData.serviceIds());
+        List<Share> includedShares = includedShares(kubernetesActivityData.containerShares());
 
         Comparator<KubernetesImpact> comparator = Comparator.comparingDouble(
             ki -> ki.footprint().gwp().totalValue()
@@ -155,14 +155,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         return this.convert(providerResponse, globalShare, timeRange, lifespanHours);
     }
 
-    private static List<Share> includedShares(Map<String, Double> containerShares, Collection<String> serviceIds)
+    private static List<Share> includedShares(Map<String, Double> containerShares)
     {
-        Set<String> serviceFilter = (serviceIds == null || serviceIds.isEmpty())
-            ? containerShares.keySet()
-            : new HashSet<>(serviceIds);
-
         return containerShares.entrySet().stream()
-            .filter(share -> serviceFilter.contains(share.getKey()))
             .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
             .map(share -> new Share(share.getKey(), share.getValue()))
             .toList();

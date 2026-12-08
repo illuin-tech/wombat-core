@@ -61,16 +61,9 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
         LLMProfile profile = (LLMProfile) asset.profile();
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
-        Map<String, LLMServiceActivity> targetServices = new LinkedHashMap<>();
-        Set<String> serviceFilter = llmActivityData.serviceIds();
-        llmActivityData.services().forEach((serviceId, serviceActivity) -> {
-            if (serviceFilter == null || serviceFilter.isEmpty() || serviceFilter.contains(serviceId) || (serviceActivity.model() != null && serviceFilter.stream().anyMatch(id -> Term.reads(id, serviceActivity.model()))))
-                targetServices.put(serviceId, serviceActivity);
-        });
-
         List<ServiceImpact> serviceImpacts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
-        for (Map.Entry<String, LLMServiceActivity> entry : targetServices.entrySet())
+        for (Map.Entry<String, LLMServiceActivity> entry : llmActivityData.services().entrySet())
         {
             String serviceId = entry.getKey();
             LLMServiceActivity serviceActivity = entry.getValue();

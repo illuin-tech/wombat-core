@@ -10,11 +10,9 @@ import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 
 import java.util.Map;
-import java.util.Set;
 
 public record LLMActivityData(
     ActivityRegime regime,
-    Set<String> serviceIds,
     TimeRange range,
     Map<String, LLMServiceActivity> services
 ) implements ActivityData
@@ -32,7 +30,6 @@ public record LLMActivityData(
     ) {
         this(
             regime,
-            Set.of(serviceId),
             range,
             Map.of(serviceId, new LLMServiceActivity(provider, model, location, tokens, requestCount, spend))
         );

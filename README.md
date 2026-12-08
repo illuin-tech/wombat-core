@@ -365,7 +365,6 @@ public class MySimulationActivityResolver implements WombatActivityResolver
 
             activities.add(new LLMActivityData(
                 ActivityRegime.MODELED,
-                Set.of(serviceId),
                 slot,
                 Map.of(serviceId, service)
             ));

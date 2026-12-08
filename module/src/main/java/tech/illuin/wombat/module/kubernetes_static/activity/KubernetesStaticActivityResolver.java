@@ -55,9 +55,9 @@ public class KubernetesStaticActivityResolver implements WombatActivityResolver
         Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(asset);
 
         String assetId = asset.identity().id();
-        Set<String> resolvedServiceIds = serviceIds.isEmpty() ? Set.of(assetId) : serviceIds;
-        Map<String, Double> containerShares = Map.of(assetId, 1.0);
-        Map<String, ClusterInfo> containerLocations = Map.of(assetId, new ClusterInfo(assetId, "default"));
+        boolean kept = serviceIds.isEmpty() || serviceIds.contains(assetId);
+        Map<String, Double> containerShares = kept ? Map.of(assetId, 1.0) : Map.of();
+        Map<String, ClusterInfo> containerLocations = kept ? Map.of(assetId, new ClusterInfo(assetId, "default")) : Map.of();
 
         ZoneId zone = profile.zoneId() != null ? profile.zoneId() : ZoneOffset.UTC;
 
@@ -79,7 +79,6 @@ public class KubernetesStaticActivityResolver implements WombatActivityResolver
 
             activities.add(new KubernetesActivityData(
                 ActivityRegime.MODELED,
-                resolvedServiceIds,
                 slot,
                 CPUUsage.relative(meanLoadFactor),
                 containerShares,

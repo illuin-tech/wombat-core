@@ -177,16 +177,6 @@ class LLMOpenRouterCostResolverTest
         assertTrue(cost.serviceCosts().isEmpty());
     }
 
-    @Test
-    void resolve_pricesOnlyTheServicesTheActivityIsFilteredOn()
-    {
-        Map<String, LLMServiceActivity> services = Map.of(SONNET, service(SONNET, TokenUsage.of(OUTPUT, 1)), QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1)));
-
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), new LLMActivityData(ActivityRegime.MEASURED, Set.of(QWEN), RANGE, services));
-
-        assertEquals(List.of(QWEN), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
-    }
-
     private static LLMServiceActivity service(String permaslug, TokenUsage tokens)
     {
         return new LLMServiceActivity(ModelProviderId.of(VOCABULARY, permaslug.substring(0, permaslug.indexOf('/'))), ModelId.of(VOCABULARY, permaslug), FRANCE, tokens, 1, Money.NONE);
@@ -194,7 +184,7 @@ class LLMOpenRouterCostResolverTest
 
     private static LLMActivityData activity(Map<String, LLMServiceActivity> services)
     {
-        return new LLMActivityData(ActivityRegime.MEASURED, services.keySet(), RANGE, services);
+        return new LLMActivityData(ActivityRegime.MEASURED, RANGE, services);
     }
 
     private static LLMOpenRouterAsset asset()

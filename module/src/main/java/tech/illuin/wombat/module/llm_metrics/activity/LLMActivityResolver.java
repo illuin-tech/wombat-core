@@ -65,10 +65,8 @@ public class LLMActivityResolver implements WombatActivityResolver
         if (activities.isEmpty())
             return Optional.empty();
 
-        Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;
         return Optional.of(new LLMActivityData(
             asset.type().regime(),
-            resolvedServiceIds,
             range,
             activities
         ));

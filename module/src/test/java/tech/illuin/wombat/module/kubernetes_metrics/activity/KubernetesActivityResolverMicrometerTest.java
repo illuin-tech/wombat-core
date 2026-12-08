@@ -131,7 +131,7 @@ class KubernetesActivityResolverMicrometerTest
         assertEquals(0.75, data1.containerShares().get("service-b"), 1e-6);
         assertEquals(new ClusterInfo("cluster-1", "ns-1"), data1.containerLocations().get("service-a"));
         assertEquals(new ClusterInfo("cluster-2", "ns-2"), data1.containerLocations().get("service-b"));
-        assertEquals(Set.of("service-a", "service-b"), data1.serviceIds());
+        assertEquals(Set.of("service-a", "service-b"), data1.containerShares().keySet());
 
         // Verify slot 2
         KubernetesActivityData data2 = (KubernetesActivityData) activity.activity().get(1);
@@ -143,11 +143,11 @@ class KubernetesActivityResolverMicrometerTest
         assertEquals(0.75, data2.containerShares().get("service-b"), 1e-6);
         assertEquals(new ClusterInfo("cluster-1", "ns-1"), data2.containerLocations().get("service-a"));
         assertEquals(new ClusterInfo("cluster-2", "ns-2"), data2.containerLocations().get("service-b"));
-        assertEquals(Set.of("service-a", "service-b"), data2.serviceIds());
+        assertEquals(Set.of("service-a", "service-b"), data2.containerShares().keySet());
     }
 
     @Test
-    void resolve_whenFilterIsNull_defaultsToEmptyServiceIds() throws WombatActivityException
+    void resolve_whenFilterIsNull_keepsEveryContainer() throws WombatActivityException
     {
         recordK8sMetric(ASSET_ID, "service-a", "cluster-1", "ns-1", "pod-1", 200.0, 1024.0);
 
@@ -158,7 +158,7 @@ class KubernetesActivityResolverMicrometerTest
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();
-        assertTrue(data.serviceIds().isEmpty());
+        assertEquals(Set.of("service-a"), data.containerShares().keySet());
         assertEquals(CPUUsage.nanocores(200.0), data.cpuUsage());
         assertEquals(Map.of("service-a", 1.0), data.containerShares());
         assertEquals(new ClusterInfo("cluster-1", "ns-1"), data.containerLocations().get("service-a"));

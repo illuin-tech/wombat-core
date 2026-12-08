@@ -73,7 +73,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
         });
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> resolveSlot(profile, slot, filteredServiceIds, tokensPerSlot))
+            .map(slot -> resolveSlot(profile, slot, tokensPerSlot))
             .flatMap(Optional::stream)
             .toList();
 
@@ -82,7 +82,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
             : Optional.of(new AssetActivity(asset.identity(), activities));
     }
 
-    private static Optional<ActivityData> resolveSlot(LLMAnthropicProfile profile, TimeRange range, Set<String> filteredServiceIds, Map<Long, Map<String, TokenUsage>> tokensPerSlot)
+    private static Optional<ActivityData> resolveSlot(LLMAnthropicProfile profile, TimeRange range, Map<Long, Map<String, TokenUsage>> tokensPerSlot)
     {
         Map<String, TokenUsage> tokensPerModel = tokensPerSlot.getOrDefault(toEpochMs(range.start()), Map.of());
         if (tokensPerModel.isEmpty())
@@ -98,8 +98,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
             Money.NONE
         )));
 
-        Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;
-        return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, resolvedServiceIds, range, activities));
+        return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, range, activities));
     }
 
     private Map<String, Map<Long, TokenUsage>> usage(LLMAnthropicAsset asset, TimeRange range, BucketWidth width) throws WombatActivityException

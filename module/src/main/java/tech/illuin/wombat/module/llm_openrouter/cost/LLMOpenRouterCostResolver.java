@@ -1,6 +1,5 @@
 package tech.illuin.wombat.module.llm_openrouter.cost;
 
-import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
@@ -27,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
@@ -59,7 +57,6 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     public AssetEvaluation resolve(Asset asset, ActivityData activity)
     {
         LLMActivityData llmActivityData = (LLMActivityData) activity;
-        Set<String> serviceFilter = llmActivityData.serviceIds();
 
         List<ServiceCost> serviceCosts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -67,8 +64,6 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
         {
             String serviceId = entry.getKey();
             LLMServiceActivity service = entry.getValue();
-            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.stream().anyMatch(id -> Term.reads(id, service.model()))))
-                continue;
 
             if (!service.spend().isEmpty())
             {

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
+import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
@@ -71,6 +72,23 @@ public class KubernetesStaticActivityResolverTest
             assertEquals(CPUUsage.relative(0.25), k8sData.cpuUsage());
             assertEquals(1.0, k8sData.containerShares().get("k8s-static-1"));
         }
+    }
+
+    @Test
+    void keepsItsContainerOnlyWhenTheFilterNamesTheAsset()
+    {
+        KubernetesStaticAsset asset = new KubernetesStaticAsset(
+            AssetIdentity.of("k8s-static-1", "env-test", KubernetesStaticModule.TYPE),
+            new KubernetesStaticProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5), ZoneOffset.UTC, List.of(new ConstantScenario(0.25, null)))
+        );
+        TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
+
+        KubernetesActivityData named = (KubernetesActivityData) this.resolver.resolve(asset, range, filter("k8s-static-1")).orElseThrow().activity().getFirst();
+        KubernetesActivityData other = (KubernetesActivityData) this.resolver.resolve(asset, range, filter("api")).orElseThrow().activity().getFirst();
+
+        assertEquals(Map.of("k8s-static-1", 1.0), named.containerShares());
+        assertEquals(Map.of(), other.containerShares());
+        assertEquals(Map.of(), other.containerLocations());
     }
 
     @Test
@@ -227,5 +245,10 @@ public class KubernetesStaticActivityResolverTest
             .map(a -> (KubernetesActivityData) a)
             .mapToDouble(a -> ((RelativeCPUUsage) a.cpuUsage()).ratio() * a.range().resolution().toSeconds() / 3600.0)
             .sum();
+    }
+
+    private static AssetFilter filter(String serviceId)
+    {
+        return new AssetFilter(new AssetFilter.Environment("env-test", Set.of(new AssetFilter.Asset("k8s-static-1", Set.of(serviceId)))));
     }
 }

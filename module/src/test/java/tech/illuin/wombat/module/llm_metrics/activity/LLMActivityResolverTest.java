@@ -121,7 +121,7 @@ class LLMActivityResolverTest
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
         assertEquals(ActivityRegime.MODELED, data1.regime());
-        assertEquals(Set.of("mistral-large", "gpt-4o"), data1.serviceIds());
+        assertEquals(Set.of("mistral-large"), data1.services().keySet());
         assertEquals(1, data1.services().size());
         assertEquals(500L, data1.tokens().by(OUTPUT).orElseThrow());
         assertEquals(10.0, data1.requestCount());
@@ -131,7 +131,7 @@ class LLMActivityResolverTest
         assertEquals(mid, data2.range().start());
         assertEquals(END, data2.range().end());
         assertEquals(ActivityRegime.MODELED, data2.regime());
-        assertEquals(Set.of("mistral-large", "gpt-4o"), data2.serviceIds());
+        assertEquals(Set.of("gpt-4o"), data2.services().keySet());
         assertEquals(1, data2.services().size());
         assertEquals(1500L, data2.tokens().by(OUTPUT).orElseThrow());
         assertEquals(30.0, data2.requestCount());
@@ -162,7 +162,7 @@ class LLMActivityResolverTest
     }
 
     @Test
-    void resolve_whenFilterIsNull_defaultsToAllActivitiesAndUsesKeysAsServiceIds() throws WombatActivityException
+    void resolve_whenFilterIsNull_keepsEveryService() throws WombatActivityException
     {
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION); // 1 slot
         long t0 = toEpochMs(START);
@@ -181,7 +181,7 @@ class LLMActivityResolverTest
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
 
-        assertEquals(Set.of("svc-1", "svc-2"), data.serviceIds());
+        assertEquals(Set.of("svc-1", "svc-2"), data.services().keySet());
         assertEquals(2, data.services().size());
         assertEquals(2000L, data.tokens().by(OUTPUT).orElseThrow());
         assertEquals(40.0, data.requestCount());
@@ -219,7 +219,7 @@ class LLMActivityResolverTest
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
 
-        assertEquals(Set.of("matched-by-key", "gpt-4o"), data.serviceIds());
+        assertEquals(Set.of("matched-by-key", "arbitrary-key"), data.services().keySet());
         assertEquals(2, data.services().size());
         assertTrue(data.services().containsKey("matched-by-key"));
         assertTrue(data.services().containsKey("arbitrary-key"));

@@ -119,7 +119,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
         });
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> resolveSlot(profile, slot, filteredServiceIds, trafficPerSlot))
+            .map(slot -> resolveSlot(profile, slot, trafficPerSlot))
             .flatMap(Optional::stream)
             .toList();
 
@@ -128,7 +128,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
             : Optional.of(new AssetActivity(asset.identity(), activities));
     }
 
-    private static Optional<ActivityData> resolveSlot(LLMOpenRouterProfile profile, TimeRange range, Set<String> filteredServiceIds, Map<Long, Map<String, Traffic>> trafficPerSlot)
+    private static Optional<ActivityData> resolveSlot(LLMOpenRouterProfile profile, TimeRange range, Map<Long, Map<String, Traffic>> trafficPerSlot)
     {
         Map<String, Traffic> trafficPerModel = trafficPerSlot.getOrDefault(toEpochMs(range.start()), Map.of());
         if (trafficPerModel.isEmpty())
@@ -144,8 +144,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
             traffic.spend()
         )));
 
-        Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;
-        return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, resolvedServiceIds, range, activities));
+        return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, range, activities));
     }
 
     /**

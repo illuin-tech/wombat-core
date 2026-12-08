@@ -10,7 +10,6 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 
 import java.util.Map;
-import java.util.Set;
 
 import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY;
 
@@ -23,7 +22,6 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY;
  */
 public record KubernetesActivityData(
     ActivityRegime regime,
-    Set<String> serviceIds,
     TimeRange range,
     CPUUsage cpuUsage,
     Map<String, Double> containerShares,
@@ -43,24 +41,22 @@ public record KubernetesActivityData(
      */
     public KubernetesActivityData(
         ActivityRegime regime,
-        Set<String> serviceIds,
         TimeRange range,
         CPUUsage cpuUsage,
         Map<String, Double> containerShares,
         Map<String, ClusterInfo> containerLocations
     ) {
-        this(regime, serviceIds, range, cpuUsage, containerShares, containerLocations, PowerDraw.NONE, Map.of());
+        this(regime, range, cpuUsage, containerShares, containerLocations, PowerDraw.NONE, Map.of());
     }
 
     public KubernetesActivityData(
         ActivityRegime regime,
-        Set<String> serviceIds,
         TimeRange range,
         double cpuUsage,
         Map<String, Double> containerShares,
         Map<String, ClusterInfo> containerLocations
     ) {
-        this(regime, serviceIds, range, CPUUsage.nanocores(cpuUsage), containerShares, containerLocations);
+        this(regime, range, CPUUsage.nanocores(cpuUsage), containerShares, containerLocations);
     }
 
     @Override

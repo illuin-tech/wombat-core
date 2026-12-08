@@ -107,10 +107,8 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
                 ));
             }
 
-            Set<String> resolvedServiceIds = serviceIds.isEmpty() ? serviceActivities.keySet() : serviceIds;
             activities.add(new LLMActivityData(
                 ActivityRegime.MODELED,
-                resolvedServiceIds,
                 slot,
                 serviceActivities
             ));
