@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
+import tech.illuin.wombat.module.TestVersions;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
@@ -29,7 +30,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -81,14 +81,15 @@ public class KubernetesAPIModuleTest
     }
 
     @Test
-    void providesAProfileResolverRejectingADeclaredProfile() throws Exception
+    void providesAProfileResolverServingADeclaredProfile_whichItKeeps() throws Exception
     {
         KubernetesAPICloudProfile declared = new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5));
 
         try (KubernetesProfileResolver resolver = (KubernetesProfileResolver) this.module.profileResolver().orElseThrow().create(services(Map.of()), asset(declared)))
         {
-            assertFalse(resolver.accept(asset(declared)));
-            // Handed one anyway, e.g. after an edit not refreshed yet, it keeps it without a cluster, hence without a kubeconfig
+            // It serves the asset whatever it declares now: one of its versions may have left its profile to infer
+            assertTrue(resolver.accept(asset(declared)));
+            // A declared profile is kept without a cluster, hence without a kubeconfig
             assertSame(declared, ProfileResolution.resolveNow(resolver, asset(declared)));
         }
     }
@@ -125,7 +126,7 @@ public class KubernetesAPIModuleTest
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
             List.of()
-        );
+        ).withVersions(TestVersions.ANY);
     }
 
     private static KubernetesAPIAsset asset()

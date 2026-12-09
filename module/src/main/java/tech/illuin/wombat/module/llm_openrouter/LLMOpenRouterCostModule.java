@@ -37,6 +37,6 @@ public class LLMOpenRouterCostModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> costResolver()
     {
-        return Optional.of((services, asset) -> new LLMOpenRouterCostResolver(services.terms()));
+        return Optional.of((services, asset) -> new LLMOpenRouterCostResolver(services.terms(), services.versions()));
     }
 }

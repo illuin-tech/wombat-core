@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.conformance.canonical;
 
+import tech.illuin.wombat.module.TestVersions;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -51,7 +52,7 @@ public final class CanonicalEcologits implements CanonicalEngine
         this.mapper = new ObjectMapper();
         EcologitsClient client = EcologitsClientConfig.create(uri.toString(), null);
         /* Wombat estimates a model under the provider Ecologits lists it under */
-        this.resolver = new EcologitsEvaluationResolver(client, new InMemoryTermResolver().feed(List.of(new EcologitsReferential(client))));
+        this.resolver = new EcologitsEvaluationResolver(client, new InMemoryTermResolver().feed(List.of(new EcologitsReferential(client))), TestVersions.ANY);
     }
 
     @Override

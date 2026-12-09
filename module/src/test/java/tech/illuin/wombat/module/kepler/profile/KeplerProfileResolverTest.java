@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kepler.profile;
 
+import tech.illuin.wombat.module.TestVersions;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
@@ -150,7 +151,7 @@ class KeplerProfileResolverTest
                 return KeplerProfileResolverTest.this.now.get();
             }
         };
-        return new KeplerProfileResolver(client, new KeplerClusterInventory(client, null), null, new KubernetesProfileInference(), Duration.ofHours(1), clock);
+        return new KeplerProfileResolver(client, new KeplerClusterInventory(client, null), null, new KubernetesProfileInference(), Duration.ofHours(1), clock, TestVersions.ANY);
     }
 
     private static PrometheusClient prometheus(PrometheusQueryResponse capacity, PrometheusQueryResponse cpuInfo)

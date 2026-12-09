@@ -5,8 +5,7 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
-import tech.illuin.wombat.core.asset.PatchableAsset;
-import tech.illuin.wombat.core.context.ProfileHistory;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -60,10 +59,6 @@ public final class WombatCore implements AutoCloseable
         {
             case AssetType type when module.assetClass().isEmpty() ->
                 throw new IllegalArgumentException("Module " + type.name() + " defines an asset-type but no asset class");
-            case AssetType type when module.profileResolver().isPresent() && !PatchableAsset.class.isAssignableFrom(module.assetClass().get()) ->
-                throw new IllegalArgumentException(
-                    "Module " + type.name() + " provides a profile-resolver but its asset class " + module.assetClass().get().getSimpleName() + " is not a PatchableAsset"
-                );
             case FamilyType type when module.assetClass().isPresent() ->
                 throw new IllegalArgumentException("Module " + type.name() + " serves family " + type.family() + " but declares an asset class");
             default -> {}
@@ -104,17 +99,17 @@ public final class WombatCore implements AutoCloseable
 
     public AssetEvaluator createEvaluator()
     {
-        return this.createEvaluator(ProfileHistory.CURRENT);
+        return this.createEvaluator(VersionHistory.CURRENT);
     }
 
     /**
-     * @param profileHistory the profiles assets declared over time, so that each part of a range is evaluated with the
-     *                       profile its asset had then
+     * @param versionHistory the versions assets had over time, so that each part of a range is resolved and evaluated
+     *                       with the profile and the configuration its asset had then
      */
-    public AssetEvaluator createEvaluator(ProfileHistory profileHistory)
+    public AssetEvaluator createEvaluator(VersionHistory versionHistory)
     {
         logger.info("Creating wombat impact-calculator out of {} registered modules", this.modules.size());
-        AssetEvaluator calculator = new AssetEvaluator(this.contextProvider, this.services, profileHistory);
+        AssetEvaluator calculator = new AssetEvaluator(this.contextProvider, this.services, versionHistory);
 
         for (WombatModule module : this.modules.values())
         {

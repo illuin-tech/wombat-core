@@ -3,6 +3,9 @@ package tech.illuin.wombat.module.kubernetes_metrics.cost;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.module.AssetVersions;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
@@ -19,6 +22,16 @@ import java.util.List;
  */
 public class KubernetesSpendCostResolver implements WombatEvaluationResolver
 {
+    private final AssetVersions versions;
+
+    /**
+     * @param versions tells the type of the assets evaluated: this resolver serves the whole family
+     */
+    public KubernetesSpendCostResolver(AssetVersions versions)
+    {
+        this.versions = versions;
+    }
+
     @Override
     public boolean accept(Asset asset)
     {
@@ -26,18 +39,19 @@ public class KubernetesSpendCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, AssetProfile profile, ActivityData activity)
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, ActivityData activity)
     {
+        AssetType type = this.versions.type(identity);
         KubernetesActivityData kubernetesActivity = (KubernetesActivityData) activity;
 
         List<ServiceCost> serviceCosts = kubernetesActivity.spend().entrySet().stream()
-            .<ServiceCost>map(spend -> new KubernetesSpendServiceCost(spend.getKey(), asset.type(), profile, spend.getValue()))
+            .<ServiceCost>map(spend -> new KubernetesSpendServiceCost(spend.getKey(), type, profile, spend.getValue()))
             .toList();
         List<String> warnings = serviceCosts.isEmpty()
-            ? List.of("The sources of asset " + asset.identity().id() + " report no spend: it has no cost")
+            ? List.of("The sources of asset " + identity.id() + " report no spend: it has no cost")
             : List.of();
 
         Money cost = Money.sum(serviceCosts.stream().map(ServiceCost::cost).toList());
-        return new AssetCost(asset.identity(), cost, serviceCosts, activity.range(), warnings);
+        return new AssetCost(identity, cost, serviceCosts, activity.range(), warnings);
     }
 }

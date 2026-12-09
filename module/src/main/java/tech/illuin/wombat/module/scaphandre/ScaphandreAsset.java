@@ -7,10 +7,9 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.PatchableAsset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.secret.SecretAware;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -33,7 +32,7 @@ public record ScaphandreAsset(
     PowerMode powerMode,
     @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period,
     @NotNull @Valid @JsonPropertyDescription("Server hardware profile of the nodes, inferred when omitted") ScaphandreServerProfile profile
-) implements PatchableAsset, SecretAware, Monitorable, PrometheusEndpoint
+) implements Asset, SecretAware, Monitorable, PrometheusEndpoint
 {
     public static final PowerMode DEFAULT_POWER_MODE = PowerMode.REPORTED;
 
@@ -51,29 +50,13 @@ public record ScaphandreAsset(
     }
 
     /**
-     * Inferred profiles become the bare server profile they describe.
+     * The namespaces its profile is inferred from, which change the inferred hardware: a change of them gives the asset
+     * a new version.
      */
     @Override
-    public ScaphandreAsset withProfile(AssetProfile profile)
+    public NamespacesConfiguration configuration()
     {
-        ScaphandreServerProfile serverProfile = switch (profile)
-        {
-            case ScaphandreServerProfile declared -> declared;
-            case BareServerProfile bare -> new ScaphandreBareServerProfile(bare.location(), bare.lifespan(), bare.cpu(), bare.ram(), bare.ssd(), bare.hdd(), bare.gpu());
-            default -> throw new IllegalArgumentException("Asset-type " + this.type().name() + " cannot have a " + profile.getClass().getSimpleName() + " profile");
-        };
-        return new ScaphandreAsset(
-            this.identity,
-            this.prometheusUrl,
-            this.proxyUrl,
-            this.username,
-            this.passwordKey,
-            this.namespaces,
-            this.selector,
-            this.powerMode,
-            this.period,
-            serverProfile
-        );
+        return new NamespacesConfiguration(this.namespaces);
     }
 
     @Override

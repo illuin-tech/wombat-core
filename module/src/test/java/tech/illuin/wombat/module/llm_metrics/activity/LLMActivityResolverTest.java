@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_metrics.activity;
 
+import tech.illuin.wombat.module.TestVersions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,7 +57,7 @@ class LLMActivityResolverTest
     @BeforeEach
     void setUp()
     {
-        resolver = new LLMActivityResolver(metricResolver);
+        resolver = new LLMActivityResolver(metricResolver, TestVersions.ANY);
         lenient().when(asset.type()).thenReturn(TYPE);
     }
 
@@ -85,7 +86,7 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(metricResolver.serviceActivitiesPerBucket(any(), eq(ASSET_ID))).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, filter);
 
         assertTrue(result.isEmpty());
     }
@@ -100,7 +101,7 @@ class LLMActivityResolverTest
         long t2 = toEpochMs(END);
 
         when(asset.identity()).thenReturn(IDENTITY);
-        when(filter.filterServiceIds(asset)).thenReturn(Set.of("mistral-large", "gpt-4o"));
+        when(filter.filterServiceIds(TestVersions.identity(asset))).thenReturn(Set.of("mistral-large", "gpt-4o"));
 
         LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1500L), 30.0, Money.NONE);
@@ -109,7 +110,7 @@ class LLMActivityResolverTest
             t1, Map.of("gpt-4o", s2)
         ));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, filter);
 
         assertTrue(result.isPresent());
         AssetActivity assetActivity = result.get();
@@ -150,7 +151,7 @@ class LLMActivityResolverTest
         LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("mistral-large", activity)));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         assertEquals(1, result.get().activity().size());
@@ -176,7 +177,7 @@ class LLMActivityResolverTest
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -195,7 +196,7 @@ class LLMActivityResolverTest
         long t1 = toEpochMs(START.plus(RESOLUTION));
 
         when(asset.identity()).thenReturn(IDENTITY);
-        when(filter.filterServiceIds(asset)).thenReturn(Set.of("matched-by-key", "gpt-4o"));
+        when(filter.filterServiceIds(TestVersions.identity(asset))).thenReturn(Set.of("matched-by-key", "gpt-4o"));
 
         // Match 1: key is in filter ("matched-by-key")
         LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("other-model"), FRANCE, TokenUsage.of(OUTPUT, 100L), 2.0, Money.NONE);
@@ -214,7 +215,7 @@ class LLMActivityResolverTest
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, filter);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -236,12 +237,12 @@ class LLMActivityResolverTest
         long t1 = toEpochMs(START.plus(RESOLUTION));
 
         when(asset.identity()).thenReturn(IDENTITY);
-        when(filter.filterServiceIds(asset)).thenReturn(Set.of("non-existent-filter"));
+        when(filter.filterServiceIds(TestVersions.identity(asset))).thenReturn(Set.of("non-existent-filter"));
 
         LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("svc-1", s1)));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, filter);
 
         assertTrue(result.isEmpty());
     }
@@ -261,7 +262,7 @@ class LLMActivityResolverTest
             t2, Map.of("mistral-large", activity)
         ));
 
-        Optional<AssetActivity> result = resolver.resolve(asset, asset.profile(), range, null);
+        Optional<AssetActivity> result = resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
 
         assertEquals(1, result.orElseThrow().activity().size());
         assertEquals(START, result.get().activity().getFirst().range().start());

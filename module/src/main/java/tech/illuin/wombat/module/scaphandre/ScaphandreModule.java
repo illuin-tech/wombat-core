@@ -62,7 +62,8 @@ public class ScaphandreModule implements WombatModule
     {
         return Optional.of((services, asset) -> new ScaphandreProfileResolver(
             PrometheusClientConfig.create((ScaphandreAsset) asset, services.secrets()),
-            ((ScaphandreAsset) asset).selector()
+            ((ScaphandreAsset) asset).selector(),
+            services.versions()
         ));
     }
 }

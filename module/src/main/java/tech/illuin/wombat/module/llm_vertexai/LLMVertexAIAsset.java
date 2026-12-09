@@ -43,6 +43,15 @@ public record LLMVertexAIAsset(
         return this.usesServiceAccountKey() ? Set.of(this.credentialsKey.value()) : Set.of();
     }
 
+    /**
+     * The scope its usage is queried over: a change of it gives the asset a new version.
+     */
+    @Override
+    public LLMVertexAIConfiguration configuration()
+    {
+        return new LLMVertexAIConfiguration(this.resourceName);
+    }
+
     public boolean usesServiceAccountKey()
     {
         return this.credentialsKey != null;

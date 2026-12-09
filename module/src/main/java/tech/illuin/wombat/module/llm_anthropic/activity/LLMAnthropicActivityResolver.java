@@ -13,6 +13,7 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -51,11 +52,11 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         LLMAnthropicProfile profile = (LLMAnthropicProfile) declared;
-        Map<String, Map<Long, TokenUsage>> usage = fetch(this.client, profile, range.start(), range.end(), BucketWidth.forResolution(range.resolution()), asset.identity().id());
-        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
+        Map<String, Map<Long, TokenUsage>> usage = fetch(this.client, profile, range.start(), range.end(), BucketWidth.forResolution(range.resolution()), identity.id());
+        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
 
         List<TimeRange> slots = range.split();
         long rangeStart = toEpochMs(range.start());
@@ -79,7 +80,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
 
         return activities.isEmpty()
             ? Optional.empty()
-            : Optional.of(new AssetActivity(asset.identity(), activities));
+            : Optional.of(new AssetActivity(identity, activities));
     }
 
     private static Optional<ActivityData> resolveSlot(LLMAnthropicProfile profile, TimeRange range, Map<Long, Map<String, TokenUsage>> tokensPerSlot)
