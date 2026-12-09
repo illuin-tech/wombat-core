@@ -57,7 +57,7 @@ public class EcologitsModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms()));
+        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms(), services.versions()));
     }
 
     private static EcologitsClient client(WombatServices services)

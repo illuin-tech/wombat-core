@@ -7,7 +7,9 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.module.AssetVersions;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse;
@@ -41,6 +43,7 @@ import java.util.stream.Collectors;
 public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 {
     private final BoaviztaClient client;
+    private final AssetVersions versions;
     private final TermResolver terms;
 
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
@@ -52,8 +55,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     private static final Logger logger = LoggerFactory.getLogger(BoaviztaEvaluationResolver.class);
 
-    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms)
+    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms, AssetVersions versions)
     {
+        this.versions = versions;
         this.client = client;
         this.terms = terms;
     }
@@ -65,8 +69,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
     {
+        AssetType type = this.versions.type(identity);
         ServerProfile profile = (ServerProfile) evaluated;
         KubernetesActivityData kubernetesActivityData = (KubernetesActivityData) activity;
 
@@ -119,7 +124,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         List<ServiceImpact> serviceImpacts = includedShares.stream()
             .map(share -> new KubernetesImpact(
                 share.serviceId(),
-                asset.type(),
+                type,
                 profile,
                 share.share(),
                 this.convert(impactResponse, share.share(), kubernetesActivityData.range(), profile.lifespan().asHours()),
@@ -137,7 +142,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         Footprint globalFootprint = this.resolveGlobalFootprint(impactResponse, includedShares, kubernetesActivityData.range(), profile.lifespan().asHours());
 
         return new AssetImpact(
-            asset.identity(),
+            identity,
             globalFootprint,
             serviceImpacts,
             ImpactProvider.BOAVIZTA,

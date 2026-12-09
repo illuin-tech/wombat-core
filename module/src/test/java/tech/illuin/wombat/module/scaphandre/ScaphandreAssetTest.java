@@ -1,16 +1,12 @@
 package tech.illuin.wombat.module.scaphandre;
 
+import tech.illuin.wombat.module.ConfigurationConvention;
+import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.module.kubernetes_api.profile.InferredBareServerProfile;
-import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileOrigin;
 
-import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,14 +28,10 @@ class ScaphandreAssetTest
     }
 
     @Test
-    void anInferredServerBecomesTheBareServerItDescribes()
+    void itsConfigurationIsTheNamespacesItsProfileIsInferredFrom()
     {
-        BareServerProfile.CPU cpu = new BareServerProfile.CPU(1, 48, 2, null);
-        InferredBareServerProfile inferred = new InferredBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(1, 256), 3, KubernetesProfileOrigin.NODES, List.of());
-
-        ScaphandreServerProfile patched = ScaphandreModuleTest.asset(null, null).withProfile(inferred).profile();
-
-        assertEquals(new ScaphandreBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(1, 256), null, null, null), patched);
+        assertEquals(new NamespacesConfiguration(Set.of()), ScaphandreModuleTest.asset(null, null).configuration());
+        ConfigurationConvention.assertNamedAfterItsFields(ScaphandreModuleTest.asset(null, null));
     }
 
     /* There is no cloud profile to default to, as kubernetes-api's untyped profiles do */

@@ -24,7 +24,7 @@ public final class ProfileResolution
      */
     public static AssetProfile resolveNow(WombatProfileResolver resolver, Asset asset) throws WombatEvaluationException
     {
-        List<ProfilePeriod> periods = resolver.resolve(asset, ProfilePeriod.of(ANY, asset.profile()));
+        List<ProfilePeriod> periods = resolver.resolve(TestVersions.identity(asset), ProfilePeriod.of(ANY, asset.profile()));
         if (periods.size() != 1 || !periods.getFirst().range().equals(ANY))
             throw new AssertionError("A resolver keeping no history must resolve a single period spanning the declared one, got " + periods);
         return periods.getFirst().profile();

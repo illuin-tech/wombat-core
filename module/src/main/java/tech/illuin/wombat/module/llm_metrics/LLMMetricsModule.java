@@ -40,12 +40,12 @@ public class LLMMetricsModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
-        return Optional.of((services, asset) -> new LLMActivityResolver(services.metrics().llm()));
+        return Optional.of((services, asset) -> new LLMActivityResolver(services.metrics().llm(), services.versions()));
     }
 
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> costResolver()
     {
-        return Optional.of((services, asset) -> new LLMSpendCostResolver());
+        return Optional.of((services, asset) -> new LLMSpendCostResolver(services.versions()));
     }
 }

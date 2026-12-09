@@ -61,7 +61,8 @@ public class KeplerModule implements WombatModule
     {
         return Optional.of((services, asset) -> new KeplerProfileResolver(
             PrometheusClientConfig.create((KeplerAsset) asset, services.secrets()),
-            ((KeplerAsset) asset).selector()
+            ((KeplerAsset) asset).selector(),
+            services.versions()
         ));
     }
 }

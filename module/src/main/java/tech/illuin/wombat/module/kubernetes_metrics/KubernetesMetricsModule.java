@@ -40,12 +40,12 @@ public class KubernetesMetricsModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
-        return Optional.of((services, asset) -> new KubernetesActivityResolver(services.metrics().kubernetes()));
+        return Optional.of((services, asset) -> new KubernetesActivityResolver(services.metrics().kubernetes(), services.versions()));
     }
 
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> costResolver()
     {
-        return Optional.of((services, asset) -> new KubernetesSpendCostResolver());
+        return Optional.of((services, asset) -> new KubernetesSpendCostResolver(services.versions()));
     }
 }

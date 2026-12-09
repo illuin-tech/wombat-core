@@ -7,11 +7,9 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.PatchableAsset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
+import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.secret.SecretAware;
 import tech.illuin.wombat.core.secret.SecretKey;
@@ -32,7 +30,7 @@ public record KubernetesAPIAsset(
     @JsonPropertyDescription("Read timeout of the Kubernetes API requests (ISO-8601), the client's default when omitted") @JsonAlias("read-timeout") Optional<Duration> readTimeout,
     @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period,
     @NotNull @Valid @JsonPropertyDescription("Server hardware profile, inferred from the cluster when omitted") KubernetesAPIServerProfile profile
-) implements PatchableAsset, SecretAware, Monitorable
+) implements Asset, SecretAware, Monitorable
 {
     public KubernetesAPIAsset
     {
@@ -61,19 +59,13 @@ public record KubernetesAPIAsset(
     }
 
     /**
-     * Inferred profiles become the cloud or bare server profile they describe.
+     * The namespaces its profile is inferred from, which change the inferred hardware: a change of them gives the asset
+     * a new version.
      */
     @Override
-    public KubernetesAPIAsset withProfile(AssetProfile profile)
+    public NamespacesConfiguration configuration()
     {
-        KubernetesAPIServerProfile serverProfile = switch (profile)
-        {
-            case KubernetesAPIServerProfile declared -> declared;
-            case CloudServerProfile cloud -> new KubernetesAPICloudProfile(cloud.provider(), cloud.instanceType(), cloud.location(), cloud.lifespan());
-            case BareServerProfile bare -> new KubernetesAPIBareServerProfile(bare.location(), bare.lifespan(), bare.cpu(), bare.ram(), bare.ssd(), bare.hdd(), bare.gpu());
-            default -> throw new IllegalArgumentException("Asset-type " + this.type().name() + " cannot have a " + profile.getClass().getSimpleName() + " profile");
-        };
-        return new KubernetesAPIAsset(this.identity, this.auth, this.namespaces, this.readTimeout, this.period, serverProfile);
+        return new NamespacesConfiguration(this.namespaces);
     }
 
     @Override

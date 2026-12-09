@@ -10,7 +10,6 @@ import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.ResolvedContext;
@@ -21,7 +20,6 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
-import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
@@ -247,34 +245,6 @@ class WombatCoreTest
     }
 
     @Test
-    void register_rejectsAProfileResolverForAnAssetClassThatIsNotPatchable()
-    {
-        WombatModule module = new WombatModule()
-        {
-            @Override
-            public AssetType type()
-            {
-                return TYPE_STATIC;
-            }
-
-            @Override
-            public Optional<Class<? extends Asset>> assetClass()
-            {
-                return Optional.of(ModeledAsset.class);
-            }
-
-            @Override
-            public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
-            {
-                return Optional.of((services, asset) -> (resolved, declared) -> List.of(ProfilePeriod.of(declared.range(), PROFILE)));
-            }
-        };
-
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> core(context(), module));
-        assertTrue(error.getMessage().contains("ModeledAsset is not a PatchableAsset"), error.getMessage());
-    }
-
-    @Test
     void referentials_listTheVocabulariesTheModulesDeclare()
     {
         WombatCore core = core(context(), new ResolvingModule(), speaking(TYPE_FAMILY, "anthropic"), speaking(TYPE_FAMILY_SECOND, "ecologits"));
@@ -361,17 +331,17 @@ class WombatCoreTest
 
     private static WombatEvaluationResolver impactResolver(String module)
     {
-        return (asset, profile, data) -> new LabeledImpact(module, asset.identity(), data.range());
+        return (asset, profile, data) -> new LabeledImpact(module, asset, data.range());
     }
 
     /**
      * Stands in for the activity a family module resolves for every asset of its family, e.g. out of the metric store.
      */
     private static final WombatActivityResolver ACTIVITY = (asset, profile, range, filter) -> Optional.of(new AssetActivity(
-        asset.identity(),
+        asset,
         List.of(new LLMActivityData(
             ActivityRegime.MODELED,
-            asset.identity().id(),
+            asset.id(),
             range,
             ModelProviderId.of("mistralai"),
             ModelId.of("test"),
@@ -394,7 +364,7 @@ class WombatCoreTest
         }
 
         @Override
-        public AssetEvaluation resolve(Asset asset, AssetProfile profile, ActivityData activity)
+        public AssetEvaluation resolve(AssetIdentity asset, AssetProfile profile, ActivityData activity)
         {
             throw new IllegalStateException("A resolver accepting no asset should never be asked to resolve one");
         }

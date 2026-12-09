@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.evaluation;
 
 import tech.illuin.wombat.core.activity.commons.ActivityData;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.module.AssetProcessor;
 
@@ -20,12 +20,12 @@ public interface WombatEvaluationResolver extends AssetProcessor
     }
 
     /**
-     * Evaluates {@code activity}, which {@code asset} had while its profile was {@code profile}.
+     * Evaluates {@code activity}, which the asset identified by {@code identity} had while its profile was {@code profile}.
      * <p>
-     * The profile is read from {@code profile}, never from {@link Asset#profile()}: that one is the asset's current
-     * declared profile, while {@code profile} is the one, declared or inferred, it had over the activity's range.
+     * The profile is the one, declared or inferred, the asset had over the activity's range; its type and its
+     * configuration then are read through {@link tech.illuin.wombat.core.module.WombatServices#versions()}.
      *
      * @param profile the profile the asset is evaluated with, which this resolver {@link #acceptProfile accepts}
      */
-    AssetEvaluation resolve(Asset asset, AssetProfile profile, ActivityData activity) throws WombatEvaluationException;
+    AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, ActivityData activity) throws WombatEvaluationException;
 }

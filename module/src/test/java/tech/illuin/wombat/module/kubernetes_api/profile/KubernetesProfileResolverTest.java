@@ -1,5 +1,9 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
+import tech.illuin.wombat.core.activity.commons.TimeRange;
+import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
+import tech.illuin.wombat.core.asset.AssetVersion;
+import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
@@ -13,7 +17,6 @@ import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -23,11 +26,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -44,7 +45,20 @@ class KubernetesProfileResolverTest
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
     private final KubernetesProfileResolver resolver = new KubernetesProfileResolver(
         this.inventory,
-        asset -> Set.of("payments"),
+        new AssetVersions()
+        {
+            @Override
+            public AssetType type(AssetIdentity identity)
+            {
+                return TYPE;
+            }
+
+            @Override
+            public AssetVersion at(AssetIdentity identity, TimeRange range)
+            {
+                return AssetVersion.of(range, null, new NamespacesConfiguration(Set.of("payments")));
+            }
+        },
         this.inference,
         Duration.ofHours(1),
         new Clock() {
@@ -69,13 +83,10 @@ class KubernetesProfileResolverTest
     );
 
     @Test
-    void acceptsOnlyAssetsLeftToInferAndKeepsADeclaredProfileWithoutInferring() throws WombatEvaluationException
+    void keepsADeclaredProfileWithoutInferring() throws WombatEvaluationException
     {
         ServerProfile declared = profile("m5.large");
-        assertTrue(this.resolver.accept(asset(NO_HINTS)));
-        assertFalse(this.resolver.accept(asset(declared)));
 
-        // An asset edited to declare its profile is still handed to the resolver until it is refreshed
         assertSame(declared, ProfileResolution.resolveNow(this.resolver, asset(declared)));
         verify(this.inference, times(0)).infer(any(), any(), any());
     }

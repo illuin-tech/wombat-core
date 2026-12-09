@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.conformance.canonical;
 
+import tech.illuin.wombat.module.TestVersions;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -56,7 +57,7 @@ public final class CanonicalBoavizta implements CanonicalEngine
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         /* Decimals as sent, so that each figure's last digit tells how Boavizta rounded it */
         this.mapper = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-        this.resolver = new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(uri.toString(), null), TermResolver.DIRECT);
+        this.resolver = new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(uri.toString(), null), TermResolver.DIRECT, TestVersions.ANY);
     }
 
     @Override
