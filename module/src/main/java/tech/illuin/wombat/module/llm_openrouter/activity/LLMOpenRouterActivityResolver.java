@@ -18,6 +18,7 @@ import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
+import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
@@ -91,9 +92,18 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
         LLMOpenRouterProfile profile = openRouterAsset.profile();
         BucketWidth width = BucketWidth.of(range);
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
-        Set<String> profileModels = profile.models().stream()
-            .map(model -> this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY).term().key())
-            .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<String> profileModels = new LinkedHashSet<>();
+        for (ModelId model : profile.models())
+        {
+            Optional<TermResolution> resolution = this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY);
+            if (resolution.isPresent())
+                profileModels.add(resolution.get().term().key());
+            else
+                logger.warn("OpenRouter lists no model {} of asset {}, the model is left out", model, asset.identity().id());
+        }
+        /* A profile whose models OpenRouter lists none of has nothing to query, rather than every model */
+        if (!profile.models().isEmpty() && profileModels.isEmpty())
+            return Optional.empty();
         Predicate<String> kept = key -> keeps(profileModels, key) && (filteredServiceIds.isEmpty() || filteredServiceIds.contains(key));
         Set<String> permaslugs = (filteredServiceIds.isEmpty() ? profileModels.stream() : filteredServiceIds.stream().filter(kept))
             .map(OpenRouterCatalog::permaslug)

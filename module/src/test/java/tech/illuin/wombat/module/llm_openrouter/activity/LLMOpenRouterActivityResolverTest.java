@@ -18,6 +18,8 @@ import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
+import tech.illuin.wombat.core.term.InMemoryTermResolver;
+import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
@@ -55,7 +57,13 @@ class LLMOpenRouterActivityResolverTest
 
     private final OpenRouterClient client = mock(OpenRouterClient.class);
     private final LLMOpenRouterResolverFixture fixture = new LLMOpenRouterResolverFixture(this.client);
-    private final LLMOpenRouterActivityResolver resolver = new LLMOpenRouterActivityResolver(this.client, TermResolver.DIRECT);
+    /* OpenRouter's referential, listing the two models of the fixture */
+    private final TermResolver listing = new InMemoryTermResolver().feed(List.of(Referential.of(
+        LLMOpenRouterModule.VOCABULARY,
+        () -> ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET),
+        () -> ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN)
+    )));
+    private final LLMOpenRouterActivityResolver resolver = new LLMOpenRouterActivityResolver(this.client, this.listing);
 
     @Test
     void readsTheTokensAndRequestsOfEachModel() throws WombatActivityException
@@ -168,16 +176,26 @@ class LLMOpenRouterActivityResolverTest
         assertEquals(List.of(), this.fixture.queries().getFirst().filters());
     }
 
-    /* The default resolver keeps a model's key, so a model written in another vocabulary is queried as its permaslug */
+    /* A model written in another vocabulary is queried as the permaslug OpenRouter lists under its key; one it lists under none is left out */
     @Test
     void queriesTheProfileModelsResolvedIntoPermaslugs() throws WombatActivityException
     {
         this.fixture.respond();
-        LLMOpenRouterAsset written = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(SONNET), ModelId.of("openrouter:" + QWEN)), null, null));
+        LLMOpenRouterAsset written = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(SONNET), ModelId.of("openrouter:" + QWEN), ModelId.of("mistral/unlisted")), null, null));
 
         this.resolver.resolve(written, THREE_HOURS, null);
 
         assertEquals(List.of(Filter.in("model", List.of(SONNET, QWEN))), this.fixture.queries().getFirst().filters());
+    }
+
+    /* Left unscoped, it would query every model */
+    @Test
+    void queriesNothingWhenOpenRouterListsNoModelOfTheProfile() throws WombatActivityException
+    {
+        LLMOpenRouterAsset unlisted = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of("mistral/unlisted")), null, null));
+
+        assertTrue(this.resolver.resolve(unlisted, THREE_HOURS, null).isEmpty());
+        verifyNoInteractions(this.client);
     }
 
     @Test

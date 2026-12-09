@@ -23,6 +23,8 @@ import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.impact.commons.AssetImpact;
 import tech.illuin.wombat.core.evaluation.impact.commons.ServiceImpact;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMImpact;
+import tech.illuin.wombat.core.term.InMemoryTermResolver;
+import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
@@ -30,6 +32,7 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.ecologits.referential.EcologitsReferential;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsModelsResponse;
 
@@ -49,9 +52,17 @@ import static tech.illuin.wombat.core.term.MetadataValue.term;
 class EcologitsEvaluationResolverTest
 {
     private static final AssetType LLM_TYPE = AssetType.of("tech.test", "llm", ActivityRegime.MODELED, ServiceFamily.LLM);
+    /* What Ecologits lists, gpt-0 included: a model it lists may still have no estimation */
+    private static final TermResolver LISTING = listing(
+        listed("mistral-large", "mistralai"),
+        listed("gpt-4o", "openai"),
+        listed("gpt-0", "openai"),
+        listed("claude-sonnet-4-5", "anthropic"),
+        listed("gemini-2.5-pro", "google_genai")
+    );
 
     private final EcologitsClient dummyClient = estimating(req -> dummyResponse(req.outputTokenCount()));
-    private final EcologitsEvaluationResolver resolver = new EcologitsEvaluationResolver(this.dummyClient, TermResolver.DIRECT);
+    private final EcologitsEvaluationResolver resolver = new EcologitsEvaluationResolver(this.dummyClient, LISTING);
 
     @Test
     void accept_llmFamilyWithLLMProfile_returnsTrue()
@@ -137,7 +148,7 @@ class EcologitsEvaluationResolverTest
         assertTrue(impact.serviceImpacts().isEmpty());
     }
 
-    /** The Anthropic source writes its models in its own vocabulary: Ecologits is sent their key */
+    /** The Anthropic source writes its models in its own vocabulary: Ecologits is sent the term it lists under their key */
     @Test
     void resolve_termsOfAnotherVocabulary_sendsTheirKeys() throws Exception
     {
@@ -145,7 +156,7 @@ class EcologitsEvaluationResolverTest
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }), TermResolver.DIRECT);
+        }), LISTING);
 
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         capturing.resolve(asset(), activity(Map.of("claude-sonnet-4-5", service)));
@@ -160,23 +171,10 @@ class EcologitsEvaluationResolverTest
     void resolve_aTranslatedModel_isEstimatedUnderTheProviderListingIt() throws Exception
     {
         List<EcologitsEstimationRequest> requests = new ArrayList<>();
-        ModelId listed = ModelId.of("ecologits:meta-llama/Meta-Llama-3.1-8B-Instruct");
-        TermResolver translating = new TermResolver()
-        {
-            @Override
-            public TermResolution resolve(Term term, Vocabulary target)
-            {
-                return term.value().equals("openrouter:meta-llama/llama-3.1-8b-instruct") ? new TermResolution(listed, Match.TRANSLATED) : DIRECT.resolve(term, target);
-            }
-
-            @Override
-            public Optional<TermEntry> entry(Term term)
-            {
-                return term.equals(listed)
-                    ? Optional.of(new TermEntry(listed, null, Map.of(EcologitsReferential.PROVIDER_KEY, term(ModelProviderId.of("ecologits:huggingface_hub")))))
-                    : Optional.empty();
-            }
-        };
+        TermEntry listed = listed("meta-llama/Meta-Llama-3.1-8B-Instruct", "huggingface_hub");
+        TermResolver translating = (term, target) -> term.value().equals("openrouter:meta-llama/llama-3.1-8b-instruct")
+            ? Optional.of(new TermResolution(listed, Match.TRANSLATED))
+            : TermResolver.DIRECT.resolve(term, target);
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
@@ -198,11 +196,24 @@ class EcologitsEvaluationResolverTest
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }), (term, target) -> switch (term.value())
+        }), new TermResolver()
         {
-            case "hf:Qwen/Qwen3-32B-AWQ" -> TermResolution.approximated(ModelId.of("ecologits:Qwen/Qwen3-32B"), VariantRelation.QUANTIZED);
-            case "wombat:claude-sonnet-4-5" -> TermResolution.approximated(ModelId.of("ecologits:claude-sonnet-4-5-20250929"), VariantRelation.SNAPSHOT);
-            default -> TermResolver.DIRECT.resolve(term, target);
+            @Override
+            public Optional<TermResolution> resolve(Term term, Vocabulary target)
+            {
+                return switch (term.value())
+                {
+                    case "hf:Qwen/Qwen3-32B-AWQ" -> Optional.of(TermResolution.approximated(listed("Qwen/Qwen3-32B", "huggingface_hub"), VariantRelation.QUANTIZED));
+                    case "wombat:claude-sonnet-4-5" -> Optional.of(TermResolution.approximated(listed("claude-sonnet-4-5-20250929", "anthropic"), VariantRelation.SNAPSHOT));
+                    default -> TermResolver.DIRECT.resolve(term, target);
+                };
+            }
+
+            @Override
+            public Optional<TermEntry> entry(Term term)
+            {
+                return term.value().equals("ecologits:Qwen/Qwen3-32B-AWQ") ? Optional.of(listed("Qwen/Qwen3-32B-AWQ", "huggingface_hub")) : Optional.empty();
+            }
         });
 
         capturing.resolve(asset(), activity(Map.of(
@@ -216,7 +227,7 @@ class EcologitsEvaluationResolverTest
     }
 
     @Test
-    void resolve_unknownProvider_leavesTheServiceOutWithAWarning() throws Exception
+    void resolve_aModelEcologitsDoesNotList_leavesTheServiceOutWithAWarning() throws Exception
     {
         LLMServiceActivity unknown = new LLMServiceActivity(ModelProviderId.of("meta-llama"), ModelId.of("Llama-3.1-8B"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         LLMServiceActivity known = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0, Money.NONE);
@@ -224,7 +235,19 @@ class EcologitsEvaluationResolverTest
         AssetImpact impact = (AssetImpact) this.resolver.resolve(asset(), activity(Map.of("llama", unknown, "gpt-4o", known)));
 
         assertEquals(List.of("gpt-4o"), impact.serviceImpacts().stream().map(ServiceImpact::serviceId).toList());
-        assertEquals(List.of("Ecologits does not know provider wombat:meta-llama: service llama is left out of the impact"), impact.warnings());
+        assertEquals(List.of("Ecologits does not list model wombat:Llama-3.1-8B: service llama is left out of the impact"), impact.warnings());
+    }
+
+    /** Ecologits' entry names the provider to estimate under: the service needs none */
+    @Test
+    void resolve_aServiceWithoutProvider_isEstimated() throws Exception
+    {
+        LLMServiceActivity service = new LLMServiceActivity(null, ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
+
+        AssetImpact impact = (AssetImpact) this.resolver.resolve(asset(), activity(Map.of("gpt-4o", service)));
+
+        assertEquals(List.of("gpt-4o"), impact.serviceImpacts().stream().map(ServiceImpact::serviceId).toList());
+        assertTrue(impact.warnings().isEmpty());
     }
 
     @Test
@@ -232,7 +255,7 @@ class EcologitsEvaluationResolverTest
     {
         EcologitsEvaluationResolver unknownModel = new EcologitsEvaluationResolver(
             estimating(req -> req.modelName().equals("gpt-4o") ? dummyResponse(req.outputTokenCount()) : new EcologitsEstimationResponse(null)),
-            TermResolver.DIRECT
+            LISTING
         );
         LLMServiceActivity unknown = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-0"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         LLMServiceActivity known = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0, Money.NONE);
@@ -240,7 +263,7 @@ class EcologitsEvaluationResolverTest
         AssetImpact impact = (AssetImpact) unknownModel.resolve(asset(), activity(Map.of("gpt-0", unknown, "gpt-4o", known)));
 
         assertEquals(List.of("gpt-4o"), impact.serviceImpacts().stream().map(ServiceImpact::serviceId).toList());
-        assertEquals(List.of("Ecologits has no estimation for model wombat:gpt-0 of provider wombat:openai: service gpt-0 is left out of the impact"), impact.warnings());
+        assertEquals(List.of("Ecologits has no estimation for model wombat:gpt-0 of provider openai: service gpt-0 is left out of the impact"), impact.warnings());
     }
 
     /** ISO 3166 has no code for the world, Ecologits names its electricity mix WOR. */
@@ -251,7 +274,7 @@ class EcologitsEvaluationResolverTest
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }), TermResolver.DIRECT);
+        }), LISTING);
 
         TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
@@ -290,6 +313,31 @@ class EcologitsEvaluationResolverTest
             energy, gwp, adpe, pe, null, null, null
         );
         return new EcologitsEstimationResponse(impacts);
+    }
+
+    /** A resolver fed with what Ecologits lists */
+    private static TermResolver listing(TermEntry... entries)
+    {
+        return new InMemoryTermResolver().feed(List.of(new Referential()
+        {
+            @Override
+            public Vocabulary vocabulary()
+            {
+                return EcologitsModule.VOCABULARY;
+            }
+
+            @Override
+            public List<TermEntry> entries()
+            {
+                return List.of(entries);
+            }
+        }));
+    }
+
+    /** A model Ecologits lists under {@code provider} */
+    private static TermEntry listed(String key, String provider)
+    {
+        return new TermEntry(ModelId.of(EcologitsModule.VOCABULARY, key), null, Map.of(EcologitsReferential.PROVIDER_KEY, term(ModelProviderId.of("ecologits:" + provider))));
     }
 
     private static TestAsset asset()

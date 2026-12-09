@@ -11,8 +11,10 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.module.ecologits.impact.EcologitsEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
-import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.core.term.InMemoryTermResolver;
+import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClientConfig;
+import tech.illuin.wombat.module.ecologits.referential.EcologitsReferential;
 
 import java.io.IOException;
 import java.net.URI;
@@ -47,7 +49,9 @@ public final class CanonicalEcologits implements CanonicalEngine
         /* No h2c upgrade: the sidecars' servers drop the body of an upgraded POST */
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         this.mapper = new ObjectMapper();
-        this.resolver = new EcologitsEvaluationResolver(EcologitsClientConfig.create(uri.toString(), null), TermResolver.DIRECT);
+        EcologitsClient client = EcologitsClientConfig.create(uri.toString(), null);
+        /* Wombat estimates a model under the provider Ecologits lists it under */
+        this.resolver = new EcologitsEvaluationResolver(client, new InMemoryTermResolver().feed(List.of(new EcologitsReferential(client))));
     }
 
     @Override

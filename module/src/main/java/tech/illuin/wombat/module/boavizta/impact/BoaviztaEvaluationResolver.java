@@ -28,6 +28,7 @@ import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ServerSpecification;
@@ -422,13 +423,21 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     private BoaviztaServerProvider provider(CloudServerProfile cloud)
     {
         ServerProviderId provider = cloud.provider();
-        return BoaviztaServerProvider.forKey(this.terms.resolve(provider, BoaviztaModule.VOCABULARY).term().key())
+        return BoaviztaServerProvider.forKey(this.key(provider))
             .orElseThrow(() -> new IllegalArgumentException("Boavizta does not know cloud provider " + provider));
     }
 
     private String instanceType(CloudServerProfile cloud)
     {
-        return this.terms.resolve(cloud.instanceType(), BoaviztaModule.VOCABULARY).term().key();
+        return this.key(cloud.instanceType());
+    }
+
+    /* No other vocabulary names Boavizta's terms: one that resolves to none is sent under its own key */
+    private String key(Term term)
+    {
+        return this.terms.resolve(term, BoaviztaModule.VOCABULARY)
+            .map(resolution -> resolution.term().key())
+            .orElse(term.key());
     }
 
     private static String getLocation(Country location)

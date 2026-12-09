@@ -101,7 +101,7 @@ class LLMOpenRouterCostResolverTest
         assertEquals(
             Set.of(
                 "OpenRouter gives no fixed price for model openrouter:openrouter/auto: service openrouter/auto is left out of the cost",
-                "No entry is known for model openrouter:mistral/unknown: service mistral/unknown is left out of the cost"
+                "OpenRouter gives no fixed price for model openrouter:mistral/unknown: service mistral/unknown is left out of the cost"
             ),
             Set.copyOf(cost.warnings())
         );
@@ -118,18 +118,21 @@ class LLMOpenRouterCostResolverTest
         /* 1,000,000 output tokens at the batch price, $7.5 per million; Qwen has no batch variant in the catalog */
         assertEquals(List.of(SONNET + ":batch"), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
         assertEquals(7.5, usd(cost.cost()), 1e-9);
-        assertEquals(List.of("No entry is known for model openrouter:" + QWEN + ":batch: service " + QWEN + ":batch is left out of the cost"), cost.warnings());
+        assertEquals(List.of("OpenRouter gives no fixed price for model openrouter:" + QWEN + ":batch: service " + QWEN + ":batch is left out of the cost"), cost.warnings());
     }
 
-    /* A guessed term keeps its key, which a permaslug would match by chance only */
+    /* A term matched by its key alone would name another model by chance only */
     @Test
     void resolve_leavesOutAModelOfAnotherVocabulary_unlessItIsTranslated()
     {
         LLMServiceActivity anthropic = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
         LLMServiceActivity guessed = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of(SONNET), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
-        Prices translating = new Prices((term, target) -> term.value().equals("anthropic:claude-sonnet-4-5")
-            ? new TermResolution(ModelId.of(VOCABULARY, SONNET), Match.TRANSLATED)
-            : TermResolver.DIRECT.resolve(term, target));
+        Prices translating = new Prices((term, target) -> switch (term.value())
+        {
+            case "anthropic:claude-sonnet-4-5" -> Optional.of(new TermResolution(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), Match.TRANSLATED));
+            case "wombat:" + SONNET -> Optional.of(new TermResolution(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), Match.GUESSED));
+            default -> TermResolver.DIRECT.resolve(term, target);
+        });
         Map<String, LLMServiceActivity> services = Map.of("claude-sonnet-4-5", anthropic, "guessed", guessed);
 
         AssetCost untranslated = (AssetCost) this.resolver.resolve(asset(), activity(services));
@@ -154,8 +157,8 @@ class LLMOpenRouterCostResolverTest
         LLMServiceActivity offered = new LLMServiceActivity(ModelProviderId.of("groq"), ModelId.of("openmodels:groq/claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
         Prices approximating = new Prices((term, target) -> switch (term.value())
         {
-            case "wombat:claude-sonnet-4-5" -> TermResolution.approximated(ModelId.of(VOCABULARY, SONNET), VariantRelation.SNAPSHOT);
-            case "openmodels:groq/claude-sonnet-4-5" -> TermResolution.approximated(ModelId.of(VOCABULARY, SONNET), VariantRelation.OFFERING);
+            case "wombat:claude-sonnet-4-5" -> Optional.of(TermResolution.approximated(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), VariantRelation.SNAPSHOT));
+            case "openmodels:groq/claude-sonnet-4-5" -> Optional.of(TermResolution.approximated(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), VariantRelation.OFFERING));
             default -> TermResolver.DIRECT.resolve(term, target);
         });
 
@@ -231,7 +234,8 @@ class LLMOpenRouterCostResolverTest
 
     /**
      * The entries OpenRouter's referential gives, as served on 2026-12-02, trimmed to a priced model and its batch variant,
-     * one with no cache price and a router; and a model priced in two currencies, which OpenRouter's is not
+     * one with no cache price and a router; and a model priced in two currencies, which OpenRouter's is not. Its
+     * resolutions carry these entries, as a host's do
      */
     private record Prices(TermResolver translation) implements TermResolver
     {
@@ -244,9 +248,10 @@ class LLMOpenRouterCostResolverTest
         ).collect(Collectors.toMap(TermEntry::term, entry -> entry));
 
         @Override
-        public TermResolution resolve(Term term, Vocabulary target)
+        public Optional<TermResolution> resolve(Term term, Vocabulary target)
         {
-            return this.translation.resolve(term, target);
+            return this.translation.resolve(term, target)
+                .map(found -> new TermResolution(this.entry(found.term()).orElse(found.entry()), found.match(), found.relation()));
         }
 
         @Override

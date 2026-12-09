@@ -72,34 +72,29 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
             }
 
             ModelId model = service.model() != null ? service.model() : ModelId.of(serviceId);
-            /* A guessed term keeps its key, which a permaslug would match by chance only */
-            TermResolution resolution = this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY);
-            if (resolution.match() == Match.GUESSED)
+            /* A term matched by its key alone would name another model by chance only */
+            Optional<TermResolution> resolution = this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY).filter(found -> found.match() != Match.GUESSED);
+            if (resolution.isEmpty())
             {
                 warnings.add("OpenRouter has no known equivalent of model " + model + ": service " + serviceId + " is left out of the cost");
                 continue;
             }
             /* A snapshot names the same model; another variant, e.g. a provider's offering, has prices of its own */
-            if (resolution.match() == Match.APPROXIMATED && resolution.relation() != VariantRelation.SNAPSHOT)
+            if (resolution.get().match() == Match.APPROXIMATED && resolution.get().relation() != VariantRelation.SNAPSHOT)
             {
-                warnings.add("OpenRouter knows model " + model + " only by its " + resolution.relation().key() + " relation, which is priced otherwise: service " + serviceId + " is left out of the cost");
+                warnings.add("OpenRouter knows model " + model + " only by its " + resolution.get().relation().key() + " relation, which is priced otherwise: service " + serviceId + " is left out of the cost");
                 continue;
             }
-            ModelId pricedAs = (ModelId) resolution.term();
-            Optional<TermEntry> listed = this.terms.entry(pricedAs);
-            if (listed.isEmpty())
-            {
-                warnings.add("No entry is known for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
-                continue;
-            }
-            Optional<Money> inputPrice = price(listed.get(), Models.INPUT_PRICE.key());
-            Optional<Money> outputPrice = price(listed.get(), Models.OUTPUT_PRICE.key());
+            ModelId pricedAs = (ModelId) resolution.get().term();
+            TermEntry listed = resolution.get().entry();
+            Optional<Money> inputPrice = price(listed, Models.INPUT_PRICE.key());
+            Optional<Money> outputPrice = price(listed, Models.OUTPUT_PRICE.key());
             if (inputPrice.isEmpty() || outputPrice.isEmpty())
             {
                 warnings.add("OpenRouter gives no fixed price for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
                 continue;
             }
-            Money cachedInputPrice = price(listed.get(), Models.CACHED_INPUT_PRICE.key()).orElse(inputPrice.get());
+            Money cachedInputPrice = price(listed, Models.CACHED_INPUT_PRICE.key()).orElse(inputPrice.get());
             serviceCosts.add(cost(asset, serviceId, pricedAs, inputPrice.get(), cachedInputPrice, outputPrice.get(), service.tokens()));
         }
 
