@@ -15,8 +15,10 @@ import tech.illuin.wombat.core.term.TermResolver;
 
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -273,6 +275,33 @@ class ProcessorPoolTest
             assertEquals(1, first.closed.get());
             assertNotSame(first, pool.get(asset).orElseThrow());
             assertEquals(2, factory.created.get());
+        }
+    }
+
+    /* An asset refreshed while its processor is being built: the processor must not escape being closed */
+    @Test
+    void invalidate_waitsForAProcessorBeingBuiltAndClosesIt() throws InterruptedException
+    {
+        CompletableFuture<Void> building = new CompletableFuture<>();
+        CompletableFuture<Void> built = new CompletableFuture<>();
+        try (ProcessorPool<TestProcessor> pool = pool((services, asset) -> {
+            building.complete(null);
+            built.join();
+            return new ClosingProcessor();
+        }))
+        {
+            Asset asset = asset("a1", "v1");
+            AtomicReference<TestProcessor> obtained = new AtomicReference<>();
+            Thread getter = Thread.ofPlatform().start(() -> obtained.set(pool.get(asset).orElseThrow()));
+            building.join();
+            Thread invalidator = Thread.ofPlatform().start(() -> pool.invalidate(asset.identity()));
+            while (invalidator.getState() != Thread.State.WAITING)
+                Thread.onSpinWait();
+            built.complete(null);
+            getter.join();
+            invalidator.join();
+
+            assertEquals(1, ((ClosingProcessor) obtained.get()).closed.get());
         }
     }
 
