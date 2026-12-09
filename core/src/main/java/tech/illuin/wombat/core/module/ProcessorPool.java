@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Builds processors of a given kind from the factories registered per module, and keeps one per asset identity.
@@ -32,6 +33,8 @@ public final class ProcessorPool<P extends AssetProcessor> implements AutoClosea
     private final Map<ServiceFamily, List<Registration<P>>> familyFactories;
     /* Empty when no candidate accepts the asset, so that the candidates are not built again on every call */
     private final Map<AssetIdentity, Optional<P>> processors;
+    /* Rather than computeIfAbsent: on Java 21, a virtual thread blocking within it pins its carrier, and enough of them deadlock the scheduler */
+    private final ReentrantLock lock;
 
     private static final Logger logger = LoggerFactory.getLogger(ProcessorPool.class);
 
@@ -45,6 +48,7 @@ public final class ProcessorPool<P extends AssetProcessor> implements AutoClosea
         this.typeFactories = new ConcurrentHashMap<>();
         this.familyFactories = new ConcurrentHashMap<>();
         this.processors = new ConcurrentHashMap<>();
+        this.lock = new ReentrantLock();
     }
 
     public ProcessorPool<P> register(ModuleType type, ProcessorFactory<P> factory)
@@ -92,7 +96,23 @@ public final class ProcessorPool<P extends AssetProcessor> implements AutoClosea
      */
     public Optional<P> get(Asset asset)
     {
-        return this.processors.computeIfAbsent(asset.identity(), id -> this.select(asset));
+        Optional<P> processor = this.processors.get(asset.identity());
+        if (processor != null)
+            return processor;
+
+        this.lock.lock();
+        try {
+            processor = this.processors.get(asset.identity());
+            if (processor == null)
+            {
+                processor = this.select(asset);
+                this.processors.put(asset.identity(), processor);
+            }
+            return processor;
+        }
+        finally {
+            this.lock.unlock();
+        }
     }
 
     /**
@@ -113,10 +133,17 @@ public final class ProcessorPool<P extends AssetProcessor> implements AutoClosea
      */
     public void invalidate(AssetIdentity identity)
     {
-        // Removed before being closed, so that no caller can obtain a processor that is being closed.
-        Optional<P> processor = this.processors.remove(identity);
-        if (processor != null)
-            processor.ifPresent(p -> this.release(identity, p));
+        // Locked, so that a processor being built is removed and closed too, rather than kept.
+        this.lock.lock();
+        try {
+            // Removed before being closed, so that no caller can obtain a processor that is being closed.
+            Optional<P> processor = this.processors.remove(identity);
+            if (processor != null)
+                processor.ifPresent(p -> this.release(identity, p));
+        }
+        finally {
+            this.lock.unlock();
+        }
     }
 
     @Override
