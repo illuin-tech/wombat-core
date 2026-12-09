@@ -84,7 +84,7 @@ class LLMVertexAIActivityResolverTest
         assertEquals(new TimeRange(START, START.plus(Duration.ofHours(1)), Duration.ofHours(1)), first.range());
         assertEquals(Set.of(MODEL), first.services().keySet());
         LLMServiceActivity service = first.services().get(MODEL);
-        assertEquals(ModelProviderId.of("google_genai"), service.provider());
+        assertEquals(ModelProviderId.of("vertexai:google"), service.provider());
         assertEquals(ModelId.of(LLMVertexAIModule.VOCABULARY, MODEL), service.model());
         assertEquals(Country.US, service.location());
         assertEquals(1000L, service.tokens().by(OUTPUT).orElseThrow());

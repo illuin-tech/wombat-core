@@ -62,7 +62,7 @@ class LLMAnthropicActivityResolverTest
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         LLMServiceActivity opus = data.services().get("claude-opus-5-5");
-        assertEquals(ModelProviderId.of("anthropic"), opus.provider());
+        assertEquals(ModelProviderId.of("anthropic:anthropic"), opus.provider());
         assertEquals(ModelId.of(LLMAnthropicModule.VOCABULARY, "claude-opus-5-5"), opus.model());
         assertEquals(FRANCE, opus.location());
         assertEquals(2500, opus.tokens().by(OUTPUT).orElseThrow());
