@@ -27,6 +27,7 @@ The referential lists the models of the OpenRouter catalog, named, each after it
 |---|---|---|
 | `variant` | `text` | for a variant, its name, e.g. `batch` |
 | `base-model` | `term` | for a variant, its model, when the catalog lists it |
+| `base-model-relation` | `text` | `tier`, with `base-model` |
 | `context-length` | `numeric` | the context window, a count of tokens |
 | `huggingface-id` | `term` | the Hugging Face repository of its weights, e.g. `hf:Qwen/Qwen3-32B` |
 | `input-price`, `cached-input-price`, `output-price` | `price` | per million tokens, in the currency OpenRouter quotes (USD); left out when it varies, e.g. a router's |
@@ -68,7 +69,7 @@ profile: # required - Analytics scope.
 
 - **Services**: each model reported by OpenRouter becomes a service of the asset, identified by its **permaslug** (e.g. `anthropic/claude-4.5-sonnet-20250929`), the dated identity OpenRouter's analytics use. The traffic analytics report under a variant is a service of its own, its permaslug followed by the variant (e.g. `anthropic/claude-4.5-sonnet-20250929:batch`). Its model is that identifier in the `openrouter` vocabulary (e.g. `openrouter:anthropic/claude-4.5-sonnet-20250929`, see [`Term`](../type-glossary.md#term)), and its provider is the model's author (e.g. `openrouter:anthropic`).
 - **Activity**: prompt tokens as input, the cached part of the prompt as cached input, and completion tokens (reasoning included) as output. Requests are counted by OpenRouter. The spend is OpenRouter's `total_usage`, in USD, credits and BYOK alike, per model and variant; it is what the [LLM OpenRouter Cost module](llm-openrouter-cost.md) or the [LLM Metrics module](llm-metrics.md) prices the service at.
-- **Models**: the profile's `models` are [terms](../type-glossary.md#term), resolved into the `openrouter` vocabulary before querying. A model keeps the traffic of its variants too, a variant only its own. When the evaluation is restricted to some services, only those services are kept, within the profile's models.
+- **Models**: the profile's `models` are [terms](../type-glossary.md#term), resolved into the `openrouter` vocabulary before querying. A model nothing names in that vocabulary is left out, with a warning in the logs; a profile left with no model queries nothing. A model keeps the traffic of its variants too, a variant only its own. When the evaluation is restricted to some services, only those services are kept, within the profile's models.
 - **Bucketing**: OpenRouter counts by the day from midnight UTC, by the hour, and by the minute at the finest. The widest buckets falling whole into the evaluation's slots are used: daily ones for whole days starting at midnight UTC, hourly ones for whole hours starting at the start of an hour, minute ones for whole minutes, and hourly ones for a range of a single slot whatever its start. Other slots, e.g. 30 seconds, fail the evaluation. Hourly and minute buckets are read from raw generations, which OpenRouter serves 31 days at a time at most, so a longer range is read in several queries. A query truncated by OpenRouter's row limit is read again in halves.
 - **Empty usage**: time slots without any reported traffic produce no activity, so an asset with no traffic over the evaluated range yields no evaluation.
 

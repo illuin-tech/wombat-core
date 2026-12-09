@@ -2,6 +2,7 @@ package tech.illuin.wombat.core.term;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tech.illuin.wombat.core.term.TermResolution.Match;
 
 import java.util.Collection;
 import java.util.Map;
@@ -10,7 +11,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A {@link TermResolver} holding in memory the entries of the referentials it is fed, e.g. those of
- * {@link tech.illuin.wombat.core.WombatCore#referentials()}. It translates as {@link TermResolver#DIRECT} does.
+ * {@link tech.illuin.wombat.core.WombatCore#referentials()}. It knows no equivalence: it resolves a term into another
+ * vocabulary only when that vocabulary lists a term under the same key, as {@link Match#GUESSED}.
  */
 public final class InMemoryTermResolver implements TermResolver
 {
@@ -49,9 +51,11 @@ public final class InMemoryTermResolver implements TermResolver
     }
 
     @Override
-    public TermResolution resolve(Term term, Vocabulary target)
+    public Optional<TermResolution> resolve(Term term, Vocabulary target)
     {
-        return DIRECT.resolve(term, target);
+        if (term.vocabulary().equals(target))
+            return Optional.of(new TermResolution(this.entry(term).orElseGet(() -> TermEntry.of(term)), Match.EXACT));
+        return this.entry(term.in(target)).map(entry -> new TermResolution(entry, Match.GUESSED));
     }
 
     @Override

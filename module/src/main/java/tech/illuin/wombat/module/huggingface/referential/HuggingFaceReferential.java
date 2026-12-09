@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import static tech.illuin.wombat.core.term.MetadataValue.flag;
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.term;
@@ -107,6 +108,8 @@ public class HuggingFaceReferential implements Referential
     private static TermEntry entry(HuggingFaceModel model)
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
+        /* a repository on the Hub publishes its weights, whatever its license */
+        metadata.put(Models.OPEN_WEIGHTS.key(), flag(true));
         Weights weights = model.safetensors() != null ? model.safetensors() : model.gguf();
         if (weights != null && weights.total() != null)
             metadata.put(Models.PARAMETERS.key(), numeric(weights.total(), null));

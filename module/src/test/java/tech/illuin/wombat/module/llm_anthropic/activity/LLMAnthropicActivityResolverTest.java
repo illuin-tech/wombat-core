@@ -5,6 +5,7 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.core.activity.WombatActivityException;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
+import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
@@ -61,13 +62,24 @@ class LLMAnthropicActivityResolverTest
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         LLMServiceActivity opus = data.services().get("claude-opus-5-5");
-        assertEquals(ModelProviderId.of("anthropic"), opus.provider());
+        assertEquals(ModelProviderId.of("anthropic:anthropic"), opus.provider());
         assertEquals(ModelId.of(LLMAnthropicModule.VOCABULARY, "claude-opus-5-5"), opus.model());
         assertEquals(FRANCE, opus.location());
         assertEquals(2500, opus.tokens().by(OUTPUT).orElseThrow());
         assertEquals(5.0, opus.requestCount());
         assertEquals(250, data.services().get("claude-haiku-5-5").tokens().by(OUTPUT).orElseThrow());
         verify(this.client, times(2)).usageReport(any(), any(), any(), anyInt(), any(), any(), any(), any());
+    }
+
+    @Test
+    void keepsOnlyTheModelsTheFilterNames() throws WombatActivityException
+    {
+        this.stubTwoPages();
+        AssetFilter filter = new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("claude", Set.of("claude-haiku-5-5")))));
+
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, filter).orElseThrow().activity().getFirst();
+
+        assertEquals(Set.of("claude-haiku-5-5"), data.services().keySet());
     }
 
     /* The report counts uncached, cache-creation and cache-read input apart, all three being prompt tokens */

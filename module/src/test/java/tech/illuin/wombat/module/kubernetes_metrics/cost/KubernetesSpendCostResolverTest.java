@@ -32,11 +32,11 @@ class KubernetesSpendCostResolverTest
     private final KubernetesSpendCostResolver resolver = new KubernetesSpendCostResolver();
 
     @Test
-    void resolve_pricesEachContainerAtItsSpend_withinTheFilter()
+    void resolve_pricesEachContainerAtItsSpend()
     {
-        Map<String, Money> spend = Map.of("api", Money.of(0.12, "EUR"), "worker", Money.of(0.03, "USD"), "batch", Money.of(1, "EUR"));
+        Map<String, Money> spend = Map.of("api", Money.of(0.12, "EUR"), "worker", Money.of(0.03, "USD"));
 
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Set.of("api", "worker"), spend));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(spend));
 
         assertTrue(this.resolver.accept(asset()));
         assertEquals(Money.of(0.12, "EUR").plus(Money.of(0.03, "USD")), cost.cost());
@@ -47,15 +47,15 @@ class KubernetesSpendCostResolverTest
     @Test
     void resolve_hasNoCost_whenNoContainerReportsASpend()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Set.of(), Map.of()));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of()));
 
         assertEquals(Money.NONE, cost.cost());
         assertEquals(List.of("The sources of asset cluster report no spend: it has no cost"), cost.warnings());
     }
 
-    private static KubernetesActivityData activity(Set<String> serviceIds, Map<String, Money> spend)
+    private static KubernetesActivityData activity(Map<String, Money> spend)
     {
-        return new KubernetesActivityData(ActivityRegime.MEASURED, serviceIds, RANGE, CPUUsage.nanocores(5e8), Map.of(), Map.of(), PowerDraw.NONE, spend);
+        return new KubernetesActivityData(ActivityRegime.MEASURED, RANGE, CPUUsage.nanocores(5e8), Map.of(), Map.of(), PowerDraw.NONE, spend);
     }
 
     private static Asset asset()

@@ -9,7 +9,6 @@ import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -60,7 +59,6 @@ class CPUUsageTest
 
         KubernetesActivityData data = new KubernetesActivityData(
             ActivityRegime.MEASURED,
-            Set.of("srv-1"),
             range,
             1_500_000_000.0,
             Map.of("cnt-1", 1.0),

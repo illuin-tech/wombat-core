@@ -8,10 +8,12 @@ import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
+import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClientConfig;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -21,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.numericRange;
+import static tech.illuin.wombat.core.term.MetadataValue.term;
 import static tech.illuin.wombat.core.term.MetadataValue.text;
 
 class EcologitsReferentialTest
@@ -91,8 +94,15 @@ class EcologitsReferentialTest
         Map<String, TermEntry> entries = referential.entries().stream().collect(Collectors.toMap(entry -> entry.term().key(), entry -> entry));
 
         assertEquals(new TermEntry(ModelProviderId.of(EcologitsModule.VOCABULARY, "huggingface_hub"), "Hugging Face Hub", Map.of()), entries.get("huggingface_hub"));
-        assertEquals(new TermEntry(ModelId.of(EcologitsModule.VOCABULARY, "databricks/dolly-v1-6b"), null, Map.of("architecture", text("dense"), "parameters", count(6e9))), entries.get("databricks/dolly-v1-6b"));
-        assertEquals(Map.of("architecture", text("dense"), "parameters", counts(70e9, 405e9)), entries.get("meta-llama/dense-range").metadata());
+        assertEquals(
+            new TermEntry(ModelId.of(EcologitsModule.VOCABULARY, "databricks/dolly-v1-6b"), null, Map.of(
+                "provider", term(ModelProviderId.of(EcologitsModule.VOCABULARY, "huggingface_hub")),
+                "huggingface-id", term(ModelId.of(HuggingFaceModule.VOCABULARY, "databricks/dolly-v1-6b")),
+                "architecture", text("dense"), "parameters", count(6e9)
+            )),
+            entries.get("databricks/dolly-v1-6b")
+        );
+        assertEquals(Map.of("architecture", text("dense"), "parameters", counts(70e9, 405e9)), figures(entries.get("meta-llama/dense-range")));
         assertEquals(
             Map.of(
                 "architecture", text("moe"),
@@ -103,12 +113,36 @@ class EcologitsReferentialTest
                     text("The model architecture is multimodal, expect lower precision.")
                 ))
             ),
-            entries.get("moe-range").metadata()
+            figures(entries.get("moe-range"))
         );
-        assertEquals(Map.of("architecture", text("moe"), "parameters", count(46.7e9), "active-parameters", count(12.9e9)), entries.get("mistralai/Mixtral-8x7B-v0.1").metadata());
-        assertEquals(Map.of("architecture", text("dense"), "parameters", count(7e9)), entries.get("dense-int").metadata());
-        assertEquals(Map.of("architecture", text("dense"), "parameters", counts(1.5e9, 3e9)), entries.get("dense-float-range").metadata());
-        assertEquals(Map.of(), entries.get("no-architecture").metadata());
+        assertEquals(Map.of("architecture", text("moe"), "parameters", count(46.7e9), "active-parameters", count(12.9e9)), figures(entries.get("mistralai/Mixtral-8x7B-v0.1")));
+        assertEquals(Map.of("architecture", text("dense"), "parameters", count(7e9)), figures(entries.get("dense-int")));
+        assertEquals(Map.of("architecture", text("dense"), "parameters", counts(1.5e9, 3e9)), figures(entries.get("dense-float-range")));
+        assertEquals(Map.of(), figures(entries.get("no-architecture")));
+    }
+
+    @Test
+    void entries_nameTheProviderListingEachModel_andTheRepositoryOfHuggingFaceOnesOnly()
+    {
+        EcologitsReferential referential = new EcologitsReferential(EcologitsClientConfig.create("https://api.ecologits.ai/", null, (request, options) ->
+            request.url().endsWith("/anthropic") ? respond(request, 200, ANTHROPIC_MODELS) : respond(request, 200, "{\"models\": []}")
+        ));
+
+        Map<String, TermEntry> entries = referential.entries().stream().collect(Collectors.toMap(entry -> entry.term().key(), entry -> entry));
+
+        assertEquals(
+            Map.of("provider", term(ModelProviderId.of(EcologitsModule.VOCABULARY, "anthropic")), "architecture", text("moe")),
+            entries.get("claude-sonnet-4-5").metadata()
+        );
+    }
+
+    /* What Ecologits says of a model's figures, without the provider and repository each Hugging Face model carries */
+    private static Map<String, MetadataValue> figures(TermEntry entry)
+    {
+        Map<String, MetadataValue> figures = new LinkedHashMap<>(entry.metadata());
+        figures.remove(EcologitsReferential.PROVIDER_KEY);
+        figures.remove("huggingface-id");
+        return figures;
     }
 
     private static MetadataValue count(double value)

@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_static.activity;
 
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
@@ -81,7 +82,7 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
             for (LLMStaticProfile.ModelConfig modelConfig : profile.models())
             {
                 String serviceId = modelConfig.model().value();
-                if (!serviceIds.isEmpty() && !serviceIds.contains(serviceId))
+                if (!serviceIds.isEmpty() && serviceIds.stream().noneMatch(id -> Term.reads(id, modelConfig.model())))
                     continue;
 
                 double area = this.areas.computeIfAbsent(modelConfig, config -> this.averageYearArea(config.scenarios()));
@@ -106,10 +107,8 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
                 ));
             }
 
-            Set<String> resolvedServiceIds = serviceIds.isEmpty() ? serviceActivities.keySet() : serviceIds;
             activities.add(new LLMActivityData(
                 ActivityRegime.MODELED,
-                resolvedServiceIds,
                 slot,
                 serviceActivities
             ));

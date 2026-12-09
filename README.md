@@ -365,7 +365,6 @@ public class MySimulationActivityResolver implements WombatActivityResolver
 
             activities.add(new LLMActivityData(
                 ActivityRegime.MODELED,
-                Set.of(serviceId),
                 slot,
                 Map.of(serviceId, service)
             ));
@@ -404,8 +403,6 @@ Models and their providers are `Term`s: a key in a `Vocabulary`, written `vocabu
 * the terms a module knows upfront are best held as constants rather than written out: an enum implementing `KnownTerm` gives each constant's term (`MyProvider.aws.term()`) and, by overriding `entry()`, its name, and builds a static referential (`services -> Referential.of(VOCABULARY, MyProvider.values())`)
 * a component producing terms writes them in its own vocabulary, e.g. `ModelId.of(VOCABULARY, model)` for the model ids an API reports
 * a component carrying terms keeps them whole: it stores, groups and compares them as written
-* a component calling a system with a vocabulary of its own translates them where it builds its request, with the `TermResolver` of its services (`services.terms()`): `resolve(term, vocabulary)` gives the term in that vocabulary, and says whether it was already in it (`EXACT`), translated (`TRANSLATED`) or only guessed by keeping its key (`GUESSED`) ; the system may still not know the term, which the component reports rather than failing
-* a component needing what a vocabulary says about a term, e.g. a model's price, asks `services.terms().entry(term)`, which gives the `TermEntry` of its referential, or none ; the host decides how the referentials are listed and kept: `TermResolver.DIRECT` knows no entries, and an `InMemoryTermResolver` holds those of the referentials it is fed, e.g. `core.referentials().values()`
 
 ## How to build
 

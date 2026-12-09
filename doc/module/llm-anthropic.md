@@ -6,7 +6,7 @@
 | **Family**         | `LLM`                                                          |
 | **Java Class**     | `tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule`   |
 | **Components**     | `activity-resolver` (`LLMAnthropicActivityResolver`), `referential`           |
-| **Vocabulary**     | `anthropic`: the model ids of the Anthropic API, as its usage report names them |
+| **Vocabulary**     | `anthropic`: the model ids of the Anthropic API, as its usage report names them, and the provider `anthropic` |
 
 ## Description
 
@@ -44,7 +44,7 @@ profile: # required - Usage scope and request estimation.
 
 ### Behavior
 
-- **Services**: each Claude model reported by Anthropic becomes a service of the asset, identified by its model identifier (e.g. `claude-sonnet-5-5`), with `anthropic` as provider. Its model is that identifier in the `anthropic` vocabulary (e.g. `anthropic:claude-sonnet-5-5`, see [`Term`](../type-glossary.md#term)).
+- **Services**: each Claude model reported by Anthropic becomes a service of the asset, identified by its model identifier (e.g. `claude-sonnet-5-5`), with `anthropic:anthropic` as provider, the one term the referential lists. Its model is that identifier in the `anthropic` vocabulary (e.g. `anthropic:claude-sonnet-5-5`, see [`Term`](../type-glossary.md#term)).
 - **Activity**: input tokens (uncached, written to the cache and read from it), cached input tokens (read from the cache) and output tokens are accounted for. The usage report counts no requests, so the request count is estimated as `output tokens / output-tokens-per-request`.
 - **Bucketing**: the usage report is fetched in a single paginated call, with daily buckets when the evaluation resolution is a whole number of days and hourly buckets otherwise. Usage is resolved per evaluation slot, the finest granularity being one hour.
 - **Empty usage**: time slots without any reported usage produce no activity, so an asset with no usage over the evaluated range yields no evaluation.

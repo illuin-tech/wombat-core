@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
+import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
@@ -100,7 +101,7 @@ class LLMOpenRouterCostResolverTest
         assertEquals(
             Set.of(
                 "OpenRouter gives no fixed price for model openrouter:openrouter/auto: service openrouter/auto is left out of the cost",
-                "No entry is known for model openrouter:mistral/unknown: service mistral/unknown is left out of the cost"
+                "OpenRouter gives no fixed price for model openrouter:mistral/unknown: service mistral/unknown is left out of the cost"
             ),
             Set.copyOf(cost.warnings())
         );
@@ -117,18 +118,21 @@ class LLMOpenRouterCostResolverTest
         /* 1,000,000 output tokens at the batch price, $7.5 per million; Qwen has no batch variant in the catalog */
         assertEquals(List.of(SONNET + ":batch"), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
         assertEquals(7.5, usd(cost.cost()), 1e-9);
-        assertEquals(List.of("No entry is known for model openrouter:" + QWEN + ":batch: service " + QWEN + ":batch is left out of the cost"), cost.warnings());
+        assertEquals(List.of("OpenRouter gives no fixed price for model openrouter:" + QWEN + ":batch: service " + QWEN + ":batch is left out of the cost"), cost.warnings());
     }
 
-    /* A guessed term keeps its key, which a permaslug would match by chance only */
+    /* A term matched by its key alone would name another model by chance only */
     @Test
     void resolve_leavesOutAModelOfAnotherVocabulary_unlessItIsTranslated()
     {
         LLMServiceActivity anthropic = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
         LLMServiceActivity guessed = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of(SONNET), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
-        Prices translating = new Prices((term, target) -> term.value().equals("anthropic:claude-sonnet-4-5")
-            ? new TermResolution(ModelId.of(VOCABULARY, SONNET), Match.TRANSLATED)
-            : TermResolver.DIRECT.resolve(term, target));
+        Prices translating = new Prices((term, target) -> switch (term.value())
+        {
+            case "anthropic:claude-sonnet-4-5" -> Optional.of(new TermResolution(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), Match.TRANSLATED));
+            case "wombat:" + SONNET -> Optional.of(new TermResolution(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), Match.GUESSED));
+            default -> TermResolver.DIRECT.resolve(term, target);
+        });
         Map<String, LLMServiceActivity> services = Map.of("claude-sonnet-4-5", anthropic, "guessed", guessed);
 
         AssetCost untranslated = (AssetCost) this.resolver.resolve(asset(), activity(services));
@@ -138,11 +142,33 @@ class LLMOpenRouterCostResolverTest
         assertEquals(
             Set.of(
                 "OpenRouter has no known equivalent of model anthropic:claude-sonnet-4-5: service claude-sonnet-4-5 is left out of the cost",
-                "OpenRouter has no known equivalent of model " + SONNET + ": service guessed is left out of the cost"
+                "OpenRouter has no known equivalent of model wombat:" + SONNET + ": service guessed is left out of the cost"
             ),
             Set.copyOf(untranslated.warnings())
         );
         assertEquals(List.of("claude-sonnet-4-5"), translated.serviceCosts().stream().map(ServiceCost::serviceId).toList());
+    }
+
+    /* A dated id names the same model; a provider's offering is priced by that provider */
+    @Test
+    void resolve_pricesASnapshotApproximationAsTheModel_andLeavesOutAnyOtherRelation()
+    {
+        LLMServiceActivity undated = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
+        LLMServiceActivity offered = new LLMServiceActivity(ModelProviderId.of("groq"), ModelId.of("openmodels:groq/claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.NONE);
+        Prices approximating = new Prices((term, target) -> switch (term.value())
+        {
+            case "wombat:claude-sonnet-4-5" -> Optional.of(TermResolution.approximated(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), VariantRelation.SNAPSHOT));
+            case "openmodels:groq/claude-sonnet-4-5" -> Optional.of(TermResolution.approximated(TermEntry.of(ModelId.of(VOCABULARY, SONNET)), VariantRelation.OFFERING));
+            default -> TermResolver.DIRECT.resolve(term, target);
+        });
+
+        AssetCost cost = (AssetCost) new LLMOpenRouterCostResolver(approximating).resolve(asset(), activity(Map.of("undated", undated, "offered", offered)));
+
+        assertEquals(List.of("undated"), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
+        assertEquals(
+            List.of("OpenRouter knows model openmodels:groq/claude-sonnet-4-5 only by its offering relation, which is priced otherwise: service offered is left out of the cost"),
+            cost.warnings()
+        );
     }
 
     @Test
@@ -154,16 +180,6 @@ class LLMOpenRouterCostResolverTest
         assertTrue(cost.serviceCosts().isEmpty());
     }
 
-    @Test
-    void resolve_pricesOnlyTheServicesTheActivityIsFilteredOn()
-    {
-        Map<String, LLMServiceActivity> services = Map.of(SONNET, service(SONNET, TokenUsage.of(OUTPUT, 1)), QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1)));
-
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), new LLMActivityData(ActivityRegime.MEASURED, Set.of(QWEN), RANGE, services));
-
-        assertEquals(List.of(QWEN), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
-    }
-
     private static LLMServiceActivity service(String permaslug, TokenUsage tokens)
     {
         return new LLMServiceActivity(ModelProviderId.of(VOCABULARY, permaslug.substring(0, permaslug.indexOf('/'))), ModelId.of(VOCABULARY, permaslug), FRANCE, tokens, 1, Money.NONE);
@@ -171,7 +187,7 @@ class LLMOpenRouterCostResolverTest
 
     private static LLMActivityData activity(Map<String, LLMServiceActivity> services)
     {
-        return new LLMActivityData(ActivityRegime.MEASURED, services.keySet(), RANGE, services);
+        return new LLMActivityData(ActivityRegime.MEASURED, RANGE, services);
     }
 
     private static LLMOpenRouterAsset asset()
@@ -218,7 +234,8 @@ class LLMOpenRouterCostResolverTest
 
     /**
      * The entries OpenRouter's referential gives, as served on 2026-12-02, trimmed to a priced model and its batch variant,
-     * one with no cache price and a router; and a model priced in two currencies, which OpenRouter's is not
+     * one with no cache price and a router; and a model priced in two currencies, which OpenRouter's is not. Its
+     * resolutions carry these entries, as a host's do
      */
     private record Prices(TermResolver translation) implements TermResolver
     {
@@ -231,9 +248,10 @@ class LLMOpenRouterCostResolverTest
         ).collect(Collectors.toMap(TermEntry::term, entry -> entry));
 
         @Override
-        public TermResolution resolve(Term term, Vocabulary target)
+        public Optional<TermResolution> resolve(Term term, Vocabulary target)
         {
-            return this.translation.resolve(term, target);
+            return this.translation.resolve(term, target)
+                .map(found -> new TermResolution(this.entry(found.term()).orElse(found.entry()), found.match(), found.relation()));
         }
 
         @Override

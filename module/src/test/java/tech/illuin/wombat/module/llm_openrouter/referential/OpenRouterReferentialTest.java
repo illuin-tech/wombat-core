@@ -91,7 +91,7 @@ class OpenRouterReferentialTest
         );
         assertEquals(
             new TermEntry(ModelId.of(VOCABULARY, "openai/gpt-6.2-astra-20261117:batch"), "OpenAI: GPT-6.2 Astra (batch)", Map.of(
-                "variant", text("batch"), "base-model", term(ModelId.of(VOCABULARY, "openai/gpt-6.2-astra-20261117")),
+                "variant", text("batch"), "base-model", term(ModelId.of(VOCABULARY, "openai/gpt-6.2-astra-20261117")), "base-model-relation", text("tier"),
                 "context-length", count(1050000), "input-price", usd(4), "cached-input-price", usd(0.2), "output-price", usd(20)
             )),
             entries.get("openai/gpt-6.2-astra-20261117:batch")

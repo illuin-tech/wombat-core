@@ -10,5 +10,9 @@ import java.util.Optional;
 
 public interface WombatActivityResolver extends AssetProcessor
 {
+    /**
+     * @param filter the services to keep, when non-empty: the returned activity should hold those alone,
+     *               evaluation and cost resolvers should process the activity as is
+     */
     Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException;
 }

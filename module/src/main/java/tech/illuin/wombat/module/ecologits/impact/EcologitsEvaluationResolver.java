@@ -11,11 +11,17 @@ import tech.illuin.wombat.core.asset.profile.LLMProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.term.MetadataValue.TermValue;
+import tech.illuin.wombat.core.term.Term;
+import tech.illuin.wombat.core.term.TermEntry;
+import tech.illuin.wombat.core.term.TermResolution;
+import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationRequest;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationResponse;
+import tech.illuin.wombat.module.ecologits.referential.EcologitsReferential;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
@@ -56,16 +62,9 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
         LLMProfile profile = (LLMProfile) asset.profile();
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
-        Map<String, LLMServiceActivity> targetServices = new LinkedHashMap<>();
-        Set<String> serviceFilter = llmActivityData.serviceIds();
-        llmActivityData.services().forEach((serviceId, serviceActivity) -> {
-            if (serviceFilter == null || serviceFilter.isEmpty() || serviceFilter.contains(serviceId) || (serviceActivity.model() != null && serviceFilter.contains(serviceActivity.model().value())))
-                targetServices.put(serviceId, serviceActivity);
-        });
-
         List<ServiceImpact> serviceImpacts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
-        for (Map.Entry<String, LLMServiceActivity> entry : targetServices.entrySet())
+        for (Map.Entry<String, LLMServiceActivity> entry : llmActivityData.services().entrySet())
         {
             String serviceId = entry.getKey();
             LLMServiceActivity serviceActivity = entry.getValue();
@@ -91,26 +90,22 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             /* We estimate a mean token count per request */
             long tokenPerRequest = Math.round(outputTokens.get() / serviceActivity.requestCount());
 
-            if (provider == null)
-                throw new WombatEvaluationException("No provider specified for LLM service " + serviceId + " (asset " + asset.identity().id() + ")");
-
-            /* Ecologits knows its providers by name, and its models by the ids of their vendors' APIs */
-            Optional<EcologitsEstimationRequest.Provider> ecologitsProvider = EcologitsEstimationRequest.Provider.forKey(
-                this.terms.resolve(provider, EcologitsModule.VOCABULARY).term().key()
-            );
+            /* Ecologits knows its models by the ids of their vendors' APIs, and estimates each under the provider listing it */
+            Optional<TermEntry> ecologitsModel = this.model(model);
+            Optional<EcologitsEstimationRequest.Provider> ecologitsProvider = ecologitsModel.flatMap(EcologitsEvaluationResolver::listedUnder);
             if (ecologitsProvider.isEmpty())
             {
-                logger.warn("Ecologits does not know provider {} of service {} (asset {}), the service is left out of the impact", provider, serviceId, asset.identity().id());
-                warnings.add("Ecologits does not know provider " + provider + ": service " + serviceId + " is left out of the impact");
+                logger.warn("Ecologits does not list model {} of service {} (asset {}), the service is left out of the impact", model, serviceId, asset.identity().id());
+                warnings.add("Ecologits does not list model " + model + ": service " + serviceId + " is left out of the impact");
                 continue;
             }
 
-            String modelName = this.terms.resolve(model, EcologitsModule.VOCABULARY).term().key();
+            String modelName = ecologitsModel.map(TermEntry::term).map(Term::key).orElseThrow();
             EcologitsEstimationResponse estimation = this.estimate(ecologitsProvider.get(), modelName, location, tokenPerRequest);
             if (!validate(estimation))
             {
-                logger.error("Ecologits returned no impact estimation for model {} of provider {} (asset {}), the model may not be registered in Ecologits", model, provider, asset.identity().id());
-                warnings.add("Ecologits has no estimation for model " + model + " of provider " + provider + ": service " + serviceId + " is left out of the impact");
+                logger.error("Ecologits returned no impact estimation for model {} of provider {} (asset {}), the model may not be registered in Ecologits", model, ecologitsProvider.get(), asset.identity().id());
+                warnings.add("Ecologits has no estimation for model " + model + " of provider " + ecologitsProvider.get() + ": service " + serviceId + " is left out of the impact");
                 continue;
             }
 
@@ -147,6 +142,22 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             ProfileOrigin.DECLARED,
             warnings
         );
+    }
+
+    /* A quantized copy computes otherwise than its model: it is estimated under its own key, when Ecologits lists it, rather than as its model */
+    private Optional<TermEntry> model(ModelId model)
+    {
+        Optional<TermResolution> resolution = this.terms.resolve(model, EcologitsModule.VOCABULARY);
+        if (resolution.isPresent() && resolution.get().match() == Match.APPROXIMATED && !resolution.get().relation().sameWeights())
+            return this.terms.entry(model.in(EcologitsModule.VOCABULARY));
+        return resolution.map(TermResolution::entry);
+    }
+
+    private static Optional<EcologitsEstimationRequest.Provider> listedUnder(TermEntry model)
+    {
+        return Optional.ofNullable(model.metadata().get(EcologitsReferential.PROVIDER_KEY))
+            .filter(TermValue.class::isInstance)
+            .flatMap(provider -> EcologitsEstimationRequest.Provider.forKey(((TermValue) provider).term().key()));
     }
 
     private EcologitsEstimationResponse estimate(EcologitsEstimationRequest.Provider provider, String modelName, Country location, long outputTokenCount)

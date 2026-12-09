@@ -3,6 +3,7 @@ package tech.illuin.wombat.core.term;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
+import tech.illuin.wombat.core.term.TermResolution.Match;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,11 +51,13 @@ class InMemoryTermResolverTest
     }
 
     @Test
-    void resolve_translatesAsDirectDoes()
+    void resolve_givesTheTermListedUnderTheSameKey_asGuessed()
     {
-        ModelId model = ModelId.of("anthropic:claude-sonnet-4-5");
+        InMemoryTermResolver resolver = new InMemoryTermResolver().feed(List.of(referential(ECOLOGITS, List.of(List.of(DENSE)))));
 
-        assertEquals(TermResolver.DIRECT.resolve(model, ECOLOGITS), new InMemoryTermResolver().resolve(model, ECOLOGITS));
+        assertEquals(Optional.of(new TermResolution(DENSE, Match.EXACT)), resolver.resolve(DENSE.term(), ECOLOGITS));
+        assertEquals(Optional.of(new TermResolution(DENSE, Match.GUESSED)), resolver.resolve(ModelId.of("anthropic:dense"), ECOLOGITS));
+        assertTrue(resolver.resolve(ModelId.of("anthropic:sparse"), ECOLOGITS).isEmpty());
     }
 
     /** A referential listing each of {@code listings} in turn, then failing */

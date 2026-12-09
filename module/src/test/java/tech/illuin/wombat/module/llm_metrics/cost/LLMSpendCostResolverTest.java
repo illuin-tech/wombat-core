@@ -51,7 +51,7 @@ class LLMSpendCostResolverTest
             "mistral", service(Money.of(0.5, "EUR").plus(Money.of(0.25, "USD"))),
             "free", service(Money.of(0, "USD")),
             "unreported", service(Money.NONE)
-        ), Set.of()));
+        )));
 
         assertEquals(Money.of(1.75, "USD").plus(Money.of(0.5, "EUR")), cost.cost());
         assertEquals(Set.of("sonnet", "mistral", "free"), Set.copyOf(cost.serviceCosts().stream().map(ServiceCost::serviceId).toList()));
@@ -59,23 +59,14 @@ class LLMSpendCostResolverTest
         assertEquals(RANGE, cost.range());
     }
 
-    @Test
-    void resolve_pricesOnlyTheServicesTheActivityIsFilteredOn()
-    {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE), activity(Map.of("a", service(Money.of(1, "USD")), "b", service(Money.of(2, "USD"))), Set.of("b")));
-
-        assertEquals(Money.of(2, "USD"), cost.cost());
-        assertEquals(List.of(), cost.warnings());
-    }
-
     private static LLMServiceActivity service(Money spend)
     {
         return new LLMServiceActivity(ModelProviderId.of("openrouter:anthropic"), ModelId.of("openrouter:anthropic/claude"), FRANCE, TokenUsage.of(OUTPUT, 10), 1, spend);
     }
 
-    private static LLMActivityData activity(Map<String, LLMServiceActivity> services, Set<String> serviceIds)
+    private static LLMActivityData activity(Map<String, LLMServiceActivity> services)
     {
-        return new LLMActivityData(ActivityRegime.MEASURED, serviceIds, RANGE, services);
+        return new LLMActivityData(ActivityRegime.MEASURED, RANGE, services);
     }
 
     private static Asset asset(AssetType type)

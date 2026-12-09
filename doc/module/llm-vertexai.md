@@ -6,7 +6,7 @@
 | **Family**         | `LLM`                                                      |
 | **Java Class**     | `tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule` |
 | **Components**     | `activity-resolver` (`LLMVertexAIActivityResolver`), `referential`        |
-| **Vocabulary**     | `vertexai`: the model ids Cloud Monitoring reports |
+| **Vocabulary**     | `vertexai`: the model ids Cloud Monitoring reports, and the provider `google` |
 
 ## Description
 
@@ -18,7 +18,7 @@ The module builds the Cloud Monitoring filter internally, selecting `aiplatform.
 
 `resource-name` selects the API scope: `projects/<project-id-or-number>`, `folders/<folder-id>`, or `organizations/<organization-id>`. These are the [resource names accepted by Google's time-series API](https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v3/projects.timeSeries/list). Organization/folder scope does not guarantee visibility of every descendant project's Vertex AI metrics: metric availability and permissions still apply. Use a project scope when its metrics are not exposed through a broader scope. A Google folder contains projects, not the reverse.
 
-There is no region filter. `location` is the country assumed for impact calculations, not a restriction on the serving region. All models in an asset share the configured provider, country, and average output tokens per request; use separate assets when these assumptions differ. Selecting all models should only be used when those shared assumptions apply.
+There is no region filter. `location` is the country assumed for impact calculations, not a restriction on the serving region. All models in an asset share the provider `vertexai:google`, the one term the referential lists, the configured country, and average output tokens per request; use separate assets when these assumptions differ. Selecting all models should only be used when those shared assumptions apply.
 
 Totals and timelines are computed from the resolver's evaluations, which carry their time ranges and measured token volumes. Google usage is fetched directly for each evaluation rather than read from Wombat's metric store.
 

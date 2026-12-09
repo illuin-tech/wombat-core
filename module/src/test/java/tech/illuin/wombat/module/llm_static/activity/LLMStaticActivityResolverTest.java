@@ -60,13 +60,13 @@ class LLMStaticActivityResolverTest
         LLMActivityData llmActivity = assertInstanceOf(LLMActivityData.class, activityOpt.get().activity().getFirst());
         assertEquals(2, llmActivity.services().size());
 
-        LLMServiceActivity a1 = llmActivity.services().get("mistral-large-latest");
+        LLMServiceActivity a1 = llmActivity.services().get("wombat:mistral-large-latest");
         assertEquals(ModelProviderId.of("mistralai"), a1.provider());
         assertEquals(ModelId.of("mistral-large-latest"), a1.model());
         assertEquals(100.0, a1.requestCount(), 100.0 * EXACT);
         assertEquals(50_000L, a1.tokens().by(OUTPUT).orElseThrow());
 
-        LLMServiceActivity a2 = llmActivity.services().get("gpt-4o");
+        LLMServiceActivity a2 = llmActivity.services().get("wombat:gpt-4o");
         assertEquals(ModelProviderId.of("openai"), a2.provider());
         assertEquals(ModelId.of("gpt-4o"), a2.model());
         assertEquals(200.0, a2.requestCount(), 200.0 * EXACT);
@@ -85,8 +85,8 @@ class LLMStaticActivityResolverTest
         LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
             .orElseThrow().activity().getFirst();
 
-        assertEquals(TokenUsage.of(INPUT, 500_000).with(CACHED_INPUT, 400_000).with(OUTPUT, 50_000), llmActivity.services().get("mistral-large-latest").tokens());
-        assertEquals(TokenUsage.of(OUTPUT, 50_000), llmActivity.services().get("gpt-4o").tokens());
+        assertEquals(TokenUsage.of(INPUT, 500_000).with(CACHED_INPUT, 400_000).with(OUTPUT, 50_000), llmActivity.services().get("wombat:mistral-large-latest").tokens());
+        assertEquals(TokenUsage.of(OUTPUT, 50_000), llmActivity.services().get("wombat:gpt-4o").tokens());
     }
 
     @Test
@@ -99,7 +99,7 @@ class LLMStaticActivityResolverTest
         LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), filter)
             .orElseThrow().activity().getFirst();
 
-        assertEquals(Set.of("mistral-large-latest"), llmActivity.services().keySet());
+        assertEquals(Set.of("wombat:mistral-large-latest"), llmActivity.services().keySet());
         assertEquals(100.0, llmActivity.requestCount(), 100.0 * EXACT);
         assertEquals(50_000L, llmActivity.tokens().by(OUTPUT).orElseThrow());
     }

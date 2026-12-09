@@ -11,7 +11,6 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
 
 import java.util.List;
-import java.util.Set;
 
 /**
  * The cost of Kubernetes containers as their sources report it: a container costs the spend its activity carries. An
@@ -29,10 +28,8 @@ public class KubernetesSpendCostResolver implements WombatEvaluationResolver
     public AssetEvaluation resolve(Asset asset, ActivityData activity)
     {
         KubernetesActivityData kubernetesActivity = (KubernetesActivityData) activity;
-        Set<String> serviceFilter = kubernetesActivity.serviceIds();
 
         List<ServiceCost> serviceCosts = kubernetesActivity.spend().entrySet().stream()
-            .filter(spend -> serviceFilter == null || serviceFilter.isEmpty() || serviceFilter.contains(spend.getKey()))
             .<ServiceCost>map(spend -> new KubernetesSpendServiceCost(spend.getKey(), asset.type(), asset.profile(), spend.getValue()))
             .toList();
         List<String> warnings = serviceCosts.isEmpty()

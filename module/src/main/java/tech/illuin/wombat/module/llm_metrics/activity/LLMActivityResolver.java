@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_metrics.activity;
 
+import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.activity.WombatActivityException;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
@@ -55,7 +56,7 @@ public class LLMActivityResolver implements WombatActivityResolver
         {
             Map<String, LLMServiceActivity> filtered = new LinkedHashMap<>();
             activities.forEach((key, activity) -> {
-                if (filteredServiceIds.contains(key) || (activity.model() != null && filteredServiceIds.contains(activity.model().value())))
+                if (filteredServiceIds.contains(key) || (activity.model() != null && filteredServiceIds.stream().anyMatch(id -> Term.reads(id, activity.model()))))
                     filtered.put(key, activity);
             });
             activities = filtered;
@@ -64,10 +65,8 @@ public class LLMActivityResolver implements WombatActivityResolver
         if (activities.isEmpty())
             return Optional.empty();
 
-        Set<String> resolvedServiceIds = filteredServiceIds.isEmpty() ? activities.keySet() : filteredServiceIds;
         return Optional.of(new LLMActivityData(
             asset.type().regime(),
-            resolvedServiceIds,
             range,
             activities
         ));

@@ -21,7 +21,8 @@ public class LLMVertexAIModule implements WombatModule
     public static final AssetType TYPE = AssetType.of("tech.illuin", "wombat-module", "llm-vertexai", ActivityRegime.MEASURED, ServiceFamily.LLM);
     /** The model ids of its API, as reported in its usage */
     public static final Vocabulary VOCABULARY = Vocabulary.of("vertexai");
-    public static final ModelProviderId PROVIDER = ModelProviderId.of("google_genai");
+    /** The provider of every model the module reports, the one term its referential lists */
+    public static final ModelProviderId PROVIDER = ModelProviderId.of(VOCABULARY, "google");
 
     @Override
     public AssetType type()
@@ -50,7 +51,7 @@ public class LLMVertexAIModule implements WombatModule
     @Override
     public Optional<ReferentialFactory> referential()
     {
-        return Optional.of(services -> Referential.of(VOCABULARY));
+        return Optional.of(services -> Referential.of(VOCABULARY, () -> PROVIDER));
     }
 
     @Override

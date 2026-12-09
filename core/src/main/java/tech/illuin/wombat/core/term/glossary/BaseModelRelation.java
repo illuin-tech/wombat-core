@@ -7,6 +7,8 @@ public enum BaseModelRelation implements Choice
     FINETUNE("finetune", "Its weights, trained further"),
     ADAPTER("adapter", "An adapter, e.g. a LoRA, loaded over its weights"),
     MERGE("merge", "A merge of its weights with others'"),
+    TIER("tier", "Its weights, served under other conditions, e.g. a free or batch tier with prices of its own"),
+    OFFERING("offering", "Its weights, as one provider serves them, with that provider's prices"),
     ;
 
     private final String key;

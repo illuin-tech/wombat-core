@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
 import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.TermResolution;
+import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
@@ -25,7 +26,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
@@ -57,7 +57,6 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     public AssetEvaluation resolve(Asset asset, ActivityData activity)
     {
         LLMActivityData llmActivityData = (LLMActivityData) activity;
-        Set<String> serviceFilter = llmActivityData.serviceIds();
 
         List<ServiceCost> serviceCosts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -65,8 +64,6 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
         {
             String serviceId = entry.getKey();
             LLMServiceActivity service = entry.getValue();
-            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.contains(service.model().value())))
-                continue;
 
             if (!service.spend().isEmpty())
             {
@@ -75,28 +72,29 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
             }
 
             ModelId model = service.model() != null ? service.model() : ModelId.of(serviceId);
-            /* A guessed term keeps its key, which a permaslug would match by chance only */
-            TermResolution resolution = this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY);
-            if (resolution.match() == Match.GUESSED)
+            /* A term matched by its key alone would name another model by chance only */
+            Optional<TermResolution> resolution = this.terms.resolve(model, LLMOpenRouterModule.VOCABULARY).filter(found -> found.match() != Match.GUESSED);
+            if (resolution.isEmpty())
             {
                 warnings.add("OpenRouter has no known equivalent of model " + model + ": service " + serviceId + " is left out of the cost");
                 continue;
             }
-            ModelId pricedAs = (ModelId) resolution.term();
-            Optional<TermEntry> listed = this.terms.entry(pricedAs);
-            if (listed.isEmpty())
+            /* A snapshot names the same model; another variant, e.g. a provider's offering, has prices of its own */
+            if (resolution.get().match() == Match.APPROXIMATED && resolution.get().relation() != VariantRelation.SNAPSHOT)
             {
-                warnings.add("No entry is known for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
+                warnings.add("OpenRouter knows model " + model + " only by its " + resolution.get().relation().key() + " relation, which is priced otherwise: service " + serviceId + " is left out of the cost");
                 continue;
             }
-            Optional<Money> inputPrice = price(listed.get(), Models.INPUT_PRICE.key());
-            Optional<Money> outputPrice = price(listed.get(), Models.OUTPUT_PRICE.key());
+            ModelId pricedAs = (ModelId) resolution.get().term();
+            TermEntry listed = resolution.get().entry();
+            Optional<Money> inputPrice = price(listed, Models.INPUT_PRICE.key());
+            Optional<Money> outputPrice = price(listed, Models.OUTPUT_PRICE.key());
             if (inputPrice.isEmpty() || outputPrice.isEmpty())
             {
                 warnings.add("OpenRouter gives no fixed price for model " + pricedAs + ": service " + serviceId + " is left out of the cost");
                 continue;
             }
-            Money cachedInputPrice = price(listed.get(), Models.CACHED_INPUT_PRICE.key()).orElse(inputPrice.get());
+            Money cachedInputPrice = price(listed, Models.CACHED_INPUT_PRICE.key()).orElse(inputPrice.get());
             serviceCosts.add(cost(asset, serviceId, pricedAs, inputPrice.get(), cachedInputPrice, outputPrice.get(), service.tokens()));
         }
 

@@ -52,7 +52,7 @@ public class KubernetesActivityResolver implements WombatActivityResolver
             return Optional.empty();
 
         Map<Long, Map<String, Double>> sharesPerSlot = this.metricResolver.containerSharesPerBucket(range, assetIds);
-        Map<String, ClusterInfo> containerLocations = toClusterInfo(this.metricResolver.containerLocations(range, assetIds));
+        Map<String, ClusterInfo> containerLocations = kept(toClusterInfo(this.metricResolver.containerLocations(range, assetIds)), serviceIds);
         Map<Long, PowerDraw> powerPerSlot = this.metricResolver.averagePowerPerBucket(range, assetIds);
         Map<Long, Map<String, Money>> spendPerSlot = this.metricResolver.spendPerBucket(range, assetIds);
 
@@ -81,14 +81,24 @@ public class KubernetesActivityResolver implements WombatActivityResolver
         return Optional.ofNullable(cpuPerSlot.get(start))
             .map(cpuUsage -> new KubernetesActivityData(
                 asset.type().regime(),
-                serviceIds,
                 range,
                 CPUUsage.nanocores(cpuUsage),
-                sharesPerSlot.getOrDefault(start, Map.of()),
+                kept(sharesPerSlot.getOrDefault(start, Map.of()), serviceIds),
                 containerLocations,
                 powerPerSlot.getOrDefault(start, PowerDraw.NONE),
-                spendPerSlot.getOrDefault(start, Map.of())
+                kept(spendPerSlot.getOrDefault(start, Map.of()), serviceIds)
             ));
+    }
+
+    /* A filter naming no service keeps every container */
+    private static <V> Map<String, V> kept(Map<String, V> perContainer, Set<String> serviceIds)
+    {
+        if (serviceIds.isEmpty())
+            return perContainer;
+
+        Map<String, V> kept = new LinkedHashMap<>(perContainer);
+        kept.keySet().retainAll(serviceIds);
+        return kept;
     }
 
     private static Map<String, ClusterInfo> toClusterInfo(Map<String, List<ContainerLocation>> locations)

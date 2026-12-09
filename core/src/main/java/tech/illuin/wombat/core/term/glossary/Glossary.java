@@ -36,6 +36,8 @@ public final class Glossary
         CACHED_INPUT_PRICE("cached-input-price", "The list price of a million input tokens read from the prompt cache; input-price applies when there is none"),
         CACHE_WRITE_PRICE("cache-write-price", "The list price of a million input tokens written to the prompt cache"),
         OUTPUT_PRICE("output-price", "The list price of a million output tokens, reasoning tokens included"),
+        MOVING("moving", "Whether its id is an alias that points at another model over time, e.g. the latest of a line"),
+        ROUTER("router", "Whether its id names a router that picks a model per request rather than a model"),
         ;
 
         private final String key;

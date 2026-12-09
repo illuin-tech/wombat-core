@@ -82,9 +82,9 @@ class LLMVertexAIActivityResolverTest
         LLMActivityData first = (LLMActivityData) activity.activity().getFirst();
         assertEquals(ActivityRegime.MEASURED, first.regime());
         assertEquals(new TimeRange(START, START.plus(Duration.ofHours(1)), Duration.ofHours(1)), first.range());
-        assertEquals(Set.of(MODEL), first.serviceIds());
+        assertEquals(Set.of(MODEL), first.services().keySet());
         LLMServiceActivity service = first.services().get(MODEL);
-        assertEquals(ModelProviderId.of("google_genai"), service.provider());
+        assertEquals(ModelProviderId.of("vertexai:google"), service.provider());
         assertEquals(ModelId.of(LLMVertexAIModule.VOCABULARY, MODEL), service.model());
         assertEquals(Country.US, service.location());
         assertEquals(1000L, service.tokens().by(OUTPUT).orElseThrow());
@@ -215,7 +215,7 @@ class LLMVertexAIActivityResolverTest
         AssetActivity activity = this.resolver.resolve(allModels, THREE_HOURS, null).orElseThrow();
         LLMActivityData first = (LLMActivityData) activity.activity().getFirst();
 
-        assertEquals(Set.of(MODEL, "gemini-2.5-pro"), first.serviceIds());
+        assertEquals(Set.of(MODEL, "gemini-2.5-pro"), first.services().keySet());
         assertEquals(1000L, first.services().get(MODEL).tokens().by(OUTPUT).orElseThrow());
         assertEquals(250L, first.services().get("gemini-2.5-pro").tokens().by(OUTPUT).orElseThrow());
         verify(this.client).query("folders/123", BASE_FILTER, START.toString(), THREE_HOURS.end().toString(), "3600s", null);
@@ -231,7 +231,7 @@ class LLMVertexAIActivityResolverTest
 
         AssetActivity activity = this.resolver.resolve(multiple, THREE_HOURS, filter).orElseThrow();
 
-        assertEquals(Set.of(MODEL), activity.activity().getFirst().serviceIds());
+        assertEquals(Set.of(MODEL), ((LLMActivityData) activity.activity().getFirst()).services().keySet());
         verify(this.client).query("organizations/456", FILTER, START.toString(), THREE_HOURS.end().toString(), "3600s", null);
     }
 

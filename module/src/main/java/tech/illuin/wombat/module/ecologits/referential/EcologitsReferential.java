@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.ecologits.EcologitsModule;
+import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.ecologits.connector.EcologitsClient;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationRequest.Provider;
 import tech.illuin.wombat.module.ecologits.connector.model.EcologitsEstimationResponse.Metric.EcologitsRange;
@@ -29,6 +30,7 @@ import java.util.Objects;
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.numericRange;
+import static tech.illuin.wombat.core.term.MetadataValue.term;
 
 /**
  * The providers Ecologits takes, and the models it lists for each of them, with their architecture and warnings.
@@ -36,6 +38,9 @@ import static tech.illuin.wombat.core.term.MetadataValue.numericRange;
 public class EcologitsReferential implements Referential
 {
     private final EcologitsClient client;
+
+    /** The key of a model's provider in Ecologits, the one whose list holds it: Ecologits estimates the model under it. */
+    public static final String PROVIDER_KEY = "provider";
 
     private static final Logger logger = LoggerFactory.getLogger(EcologitsReferential.class);
 
@@ -74,7 +79,7 @@ public class EcologitsReferential implements Referential
                 return List.of();
             return response.models().stream()
                 .filter(model -> model.name() != null && !model.name().isBlank())
-                .map(EcologitsReferential::entry)
+                .map(model -> entry(provider, model))
                 .toList();
         }
         catch (FeignException e) {
@@ -83,9 +88,14 @@ public class EcologitsReferential implements Referential
         }
     }
 
-    private static TermEntry entry(Model model)
+    private static TermEntry entry(Provider provider, Model model)
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
+        /* Ecologits estimates a model under the provider that lists it, whoever serves it */
+        metadata.put(PROVIDER_KEY, term(provider.term()));
+        /* its Hugging Face models are keyed by their repository */
+        if (provider == Provider.huggingface_hub)
+            metadata.put(Models.HUGGINGFACE_ID.key(), term(ModelId.of(HuggingFaceModule.VOCABULARY, model.name())));
         Architecture architecture = model.architecture();
         if (architecture != null)
         {

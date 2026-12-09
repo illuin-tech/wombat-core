@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static tech.illuin.wombat.core.term.MetadataValue.flag;
 import static tech.illuin.wombat.core.term.MetadataValue.items;
 import static tech.illuin.wombat.core.term.MetadataValue.numeric;
 import static tech.illuin.wombat.core.term.MetadataValue.term;
@@ -99,25 +100,25 @@ class HuggingFaceReferentialTest
 
         Map<String, TermEntry> entries = referential.entries().stream().collect(Collectors.toMap(entry -> entry.term().key(), entry -> entry));
 
-        assertEquals(new TermEntry(ModelId.of(HuggingFaceModule.VOCABULARY, "Qwen/Qwen3-32B"), null, Map.of("parameters", numeric(32762123264L, null))), entries.get("Qwen/Qwen3-32B"));
+        assertEquals(new TermEntry(ModelId.of(HuggingFaceModule.VOCABULARY, "Qwen/Qwen3-32B"), null, Map.of("open-weights", flag(true), "parameters", numeric(32762123264L, null))), entries.get("Qwen/Qwen3-32B"));
         assertEquals(
-            List.of("parameters", "architecture", "base-model", "base-model-relation"),
+            List.of("open-weights", "parameters", "architecture", "base-model", "base-model-relation"),
             List.copyOf(entries.get("Qwen/Qwen3-30B-A3B").metadata().keySet())
         );
         assertEquals(
-            Map.of("parameters", numeric(30532122624L, null), "architecture", text("moe"), "base-model", term(ModelId.of("hf:Qwen/Qwen3-30B-A3B-Base")), "base-model-relation", text("finetune")),
+            Map.of("open-weights", flag(true), "parameters", numeric(30532122624L, null), "architecture", text("moe"), "base-model", term(ModelId.of("hf:Qwen/Qwen3-30B-A3B-Base")), "base-model-relation", text("finetune")),
             entries.get("Qwen/Qwen3-30B-A3B").metadata()
         );
         assertEquals(
-            Map.of("parameters", numeric(14768307200L, null), "quantization", text("awq"), "base-model", term(ModelId.of("hf:Qwen/Qwen3-14B")), "base-model-relation", text("quantized")),
+            Map.of("open-weights", flag(true), "parameters", numeric(14768307200L, null), "quantization", text("awq"), "base-model", term(ModelId.of("hf:Qwen/Qwen3-14B")), "base-model-relation", text("quantized")),
             entries.get("Qwen/Qwen3-14B-AWQ").metadata()
         );
         assertEquals(
-            Map.of("parameters", numeric(1777088000L, null), "quantization", text("gguf"), "base-model", term(ModelId.of("hf:Qwen/Qwen2.5-1.5B-Instruct")), "base-model-relation", text("quantized")),
+            Map.of("open-weights", flag(true), "parameters", numeric(1777088000L, null), "quantization", text("gguf"), "base-model", term(ModelId.of("hf:Qwen/Qwen2.5-1.5B-Instruct")), "base-model-relation", text("quantized")),
             entries.get("Qwen/Qwen2.5-1.5B-Instruct-GGUF").metadata()
         );
         assertEquals(
-            Map.of("base-model", items(List.of(term(ModelId.of("hf:Qwen/Qwen3-8B")), term(ModelId.of("hf:Qwen/Qwen3-8B-Base")))), "base-model-relation", text("merge")),
+            Map.of("open-weights", flag(true), "base-model", items(List.of(term(ModelId.of("hf:Qwen/Qwen3-8B")), term(ModelId.of("hf:Qwen/Qwen3-8B-Base")))), "base-model-relation", text("merge")),
             entries.get("Qwen/Qwen3-8B-Merged").metadata()
         );
     }

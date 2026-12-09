@@ -105,17 +105,19 @@ class KubernetesActivityResolverTest
         List<String> assetIds = List.of(ASSET_ID);
 
         when(asset.identity()).thenReturn(IDENTITY);
-        when(filter.filterServiceIds(asset)).thenReturn(Set.of("service-a"));
+        /* "other" is outside the filter */
+        when(filter.filterServiceIds(asset)).thenReturn(Set.of(ASSET_ID));
 
         when(metricResolver.averageCpuPerBucket(range, assetIds)).thenReturn(Map.of(t0, 0.45, t1, 0.90));
         when(metricResolver.containerSharesPerBucket(range, assetIds)).thenReturn(Map.of(
-            t0, Map.of(ASSET_ID, 0.5),
-            t1, Map.of(ASSET_ID, 0.8)
+            t0, Map.of(ASSET_ID, 0.5, "other", 0.5),
+            t1, Map.of(ASSET_ID, 0.8, "other", 0.2)
         ));
         ContainerLocation location = mock(ContainerLocation.class);
         when(location.clusterId()).thenReturn("cluster-1");
         when(location.namespace()).thenReturn("ns-1");
-        when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of(ASSET_ID, List.of(location)));
+        when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of(ASSET_ID, List.of(location), "other", List.of(location)));
+        when(metricResolver.spendPerBucket(range, assetIds)).thenReturn(Map.of(t0, Map.of(ASSET_ID, Money.of(1, "EUR"), "other", Money.of(2, "EUR"))));
 
         Optional<AssetActivity> result = resolver.resolve(asset, range, filter);
 
@@ -131,7 +133,8 @@ class KubernetesActivityResolverTest
         assertEquals(CPUUsage.nanocores(0.45), data1.cpuUsage());
         assertEquals(Map.of(ASSET_ID, 0.5), data1.containerShares());
         assertEquals(new ClusterInfo("cluster-1", "ns-1"), data1.containerLocations().get(ASSET_ID));
-        assertEquals(Set.of("service-a"), data1.serviceIds());
+        assertEquals(Set.of(ASSET_ID), data1.containerLocations().keySet());
+        assertEquals(Map.of(ASSET_ID, Money.of(1, "EUR")), data1.spend());
 
         // Validate Slot 2
         KubernetesActivityData data2 = (KubernetesActivityData) activity.activity().get(1);
@@ -140,7 +143,8 @@ class KubernetesActivityResolverTest
         assertEquals(CPUUsage.nanocores(0.90), data2.cpuUsage());
         assertEquals(Map.of(ASSET_ID, 0.8), data2.containerShares());
         assertEquals(new ClusterInfo("cluster-1", "ns-1"), data2.containerLocations().get(ASSET_ID));
-        assertEquals(Set.of("service-a"), data2.serviceIds());
+        assertEquals(Set.of(ASSET_ID), data2.containerLocations().keySet());
+        assertEquals(Map.of(), data2.spend());
     }
 
     @Test
@@ -230,7 +234,7 @@ class KubernetesActivityResolverTest
     }
 
     @Test
-    void resolve_whenFilterIsNull_defaultsToEmptyServiceIds() throws WombatActivityException
+    void resolve_whenFilterIsNull_keepsEveryContainer() throws WombatActivityException
     {
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION); // 1 slot
         long t0 = toEpochMs(START);
@@ -240,14 +244,14 @@ class KubernetesActivityResolverTest
 
         when(asset.identity()).thenReturn(IDENTITY);
         when(metricResolver.averageCpuPerBucket(range, assetIds)).thenReturn(Map.of(t0, 0.2));
-        when(metricResolver.containerSharesPerBucket(range, assetIds)).thenReturn(Map.of());
+        when(metricResolver.containerSharesPerBucket(range, assetIds)).thenReturn(Map.of(t0, Map.of(ASSET_ID, 0.5, "other", 0.5)));
         when(metricResolver.containerLocations(range, assetIds)).thenReturn(Map.of());
 
         Optional<AssetActivity> result = resolver.resolve(asset, range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();
-        assertTrue(data.serviceIds().isEmpty());
+        assertEquals(Map.of(ASSET_ID, 0.5, "other", 0.5), data.containerShares());
     }
 
     @Test

@@ -10,7 +10,6 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
@@ -29,7 +28,6 @@ class LLMActivityDataTest
 
         LLMActivityData activityData = new LLMActivityData(
             ActivityRegime.MODELED,
-            Set.of("mistral-large", "gpt-4o"),
             RANGE,
             Map.of("mistral-large", s1, "gpt-4o", s2)
         );
@@ -39,7 +37,6 @@ class LLMActivityDataTest
         assertEquals(40.0, activityData.requestCount());
         assertEquals(Money.of(0.75, "USD").plus(Money.of(1, "EUR")), activityData.spend());
         assertEquals(2, activityData.services().size());
-        assertEquals(Set.of("mistral-large", "gpt-4o"), activityData.serviceIds());
     }
 
     @Test

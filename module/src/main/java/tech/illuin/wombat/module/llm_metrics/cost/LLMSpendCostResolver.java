@@ -14,7 +14,6 @@ import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * The cost of LLM services as their sources report it: a service costs the spend its activity carries. A service with
@@ -32,7 +31,6 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
     public AssetEvaluation resolve(Asset asset, ActivityData activity)
     {
         LLMActivityData llmActivityData = (LLMActivityData) activity;
-        Set<String> serviceFilter = llmActivityData.serviceIds();
 
         List<ServiceCost> serviceCosts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
@@ -40,8 +38,6 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
         {
             String serviceId = entry.getKey();
             LLMServiceActivity service = entry.getValue();
-            if (serviceFilter != null && !serviceFilter.isEmpty() && !serviceFilter.contains(serviceId) && !(service.model() != null && serviceFilter.contains(service.model().value())))
-                continue;
 
             if (service.spend().isEmpty())
             {

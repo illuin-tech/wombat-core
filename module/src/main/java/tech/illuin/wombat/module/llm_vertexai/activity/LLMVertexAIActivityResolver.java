@@ -212,7 +212,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         });
         return services.isEmpty()
             ? Optional.empty()
-            : Optional.of(new LLMActivityData(asset.type().regime(), services.keySet(), slot, services))
+            : Optional.of(new LLMActivityData(asset.type().regime(), slot, services))
         ;
     }
 

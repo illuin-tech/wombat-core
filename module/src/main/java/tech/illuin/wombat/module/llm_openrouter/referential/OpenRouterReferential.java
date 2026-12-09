@@ -10,6 +10,7 @@ import tech.illuin.wombat.core.term.MetadataValue;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.BaseModelRelation;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
 import tech.illuin.wombat.module.huggingface.HuggingFaceModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
@@ -90,7 +91,10 @@ public class OpenRouterReferential implements Referential
             metadata.put("variant", text(variant));
             String permaslug = OpenRouterCatalog.permaslug(key);
             if (catalog.model(permaslug).isPresent())
+            {
                 metadata.put(Models.BASE_MODEL.key(), term(ModelId.of(LLMOpenRouterModule.VOCABULARY, permaslug)));
+                metadata.put(Models.BASE_MODEL_RELATION.key(), BaseModelRelation.TIER.text());
+            }
         });
         if (model.contextLength() != null)
             metadata.put(Models.CONTEXT_LENGTH.key(), numeric(model.contextLength(), null));
@@ -104,9 +108,9 @@ public class OpenRouterReferential implements Referential
             putPrice(metadata, Models.OUTPUT_PRICE, pricing.completion());
         }
         if (key.startsWith("~"))
-            metadata.put("moving", flag(true));
+            metadata.put(Models.MOVING.key(), flag(true));
         if (key.startsWith("openrouter/"))
-            metadata.put("router", flag(true));
+            metadata.put(Models.ROUTER.key(), flag(true));
         return new TermEntry(ModelId.of(LLMOpenRouterModule.VOCABULARY, key), model.name(), metadata);
     }
 

@@ -67,7 +67,7 @@ class LLMPrometheusSourceTest
         assertInstanceOf(LLMData.class, dataList.getFirst());
 
         LLMData llmData = (LLMData) dataList.getFirst();
-        assertEquals("mistral-large-latest", llmData.serviceId());
+        assertEquals("wombat:mistral-large-latest", llmData.serviceId());
         assertEquals(ModelProviderId.of("mistralai"), llmData.provider());
         assertEquals(ModelId.of("mistral-large-latest"), llmData.model());
         assertEquals(Country.FRANCE, llmData.location());

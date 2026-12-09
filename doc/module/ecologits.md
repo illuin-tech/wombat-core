@@ -15,7 +15,7 @@ The **Ecologits Module** estimates the multi-criteria environmental footprint of
 
 It defines no asset-type: it can serve every asset of the `LLM` family whose profile is an LLM profile (`LLMProfile`), unless the asset's own module brings an impact-resolver that accepts it.
 
-EcoLogits is sent the key of each service's provider and model, which are [terms](../type-glossary.md#term): `anthropic:claude-sonnet-4-5` is sent as `claude-sonnet-4-5`. A provider EcoLogits does not know, or a model it has no estimation for, leaves its service out of the asset's impact, with a warning on the impact. EcoLogits estimates an inference from its output tokens alone: a service whose source measures no output tokens is left out too, and input tokens do not change its impact.
+Each service's model, a [term](../type-glossary.md#term), is resolved to a model EcoLogits lists, e.g. `anthropic:claude-sonnet-4-5` to `ecologits:claude-sonnet-4-5`, which is estimated under the provider listing it, whoever serves it: an OpenRouter Llama is estimated under `huggingface_hub`. The service's own provider is not needed. A model approximated by a variant takes it only when the variant runs the same weights (a `snapshot`, `tier`, `offering` or `packaging`): a `quantized` copy is estimated under its own key, when EcoLogits lists it. A model EcoLogits does not list, or has no estimation for, leaves its service out of the asset's impact, with a warning on the impact. The host's term resolver holds what EcoLogits lists: `TermResolver.DIRECT` holds nothing, so that every service is left out. EcoLogits estimates an inference from its output tokens alone: a service whose source measures no output tokens is left out too, and input tokens do not change its impact.
 
 ## Vocabulary
 
@@ -23,6 +23,8 @@ The referential lists the providers EcoLogits takes, named, and the models the A
 
 | Key | Type | Value |
 |---|---|---|
+| `provider` | `term` | the provider whose list holds the model, which EcoLogits estimates it under, e.g. `ecologits:huggingface_hub` |
+| `huggingface-id` | `term` | for a model of `huggingface_hub`, its Hugging Face repository, its key, e.g. `hf:meta-llama/Meta-Llama-3.1-8B-Instruct` |
 | `architecture` | `text` | `dense` or `moe` (mixture of experts) |
 | `parameters` | `numeric` or `numeric-range` | the total parameters, a count |
 | `active-parameters` | `numeric` or `numeric-range` | for `moe`, the parameters active per token, a count |
