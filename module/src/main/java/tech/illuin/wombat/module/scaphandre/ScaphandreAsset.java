@@ -29,13 +29,13 @@ public record ScaphandreAsset(
     @JsonPropertyDescription("Secret holding the basic authentication password, required with a username") SecretKey passwordKey,
     @JsonPropertyDescription("Namespaces to poll, all namespaces when empty or omitted") Set<String> namespaces,
     @JsonPropertyDescription("Label matchers added to every series selector, e.g. cluster=\"prod\", to pick one cluster out of a shared Prometheus") String selector,
-    @JsonProperty(defaultValue = "reported") @JsonPropertyDescription("Power recorded for each container: as Scaphandre reports it, or with a share of the power it attributes to no process")
+    @JsonProperty(defaultValue = "with_host_share") @JsonPropertyDescription("Power recorded for each container: as Scaphandre reports it, or with a share of the power it attributes to no process")
     PowerMode powerMode,
     @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period,
     @NotNull @Valid @JsonPropertyDescription("Server hardware profile of the nodes, inferred when omitted") ScaphandreServerProfile profile
 ) implements PatchableAsset, SecretAware, Monitorable, PrometheusEndpoint
 {
-    public static final PowerMode DEFAULT_POWER_MODE = PowerMode.REPORTED;
+    public static final PowerMode DEFAULT_POWER_MODE = PowerMode.WITH_HOST_SHARE;
 
     public ScaphandreAsset
     {

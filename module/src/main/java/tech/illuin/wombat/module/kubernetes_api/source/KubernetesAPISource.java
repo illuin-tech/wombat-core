@@ -16,6 +16,7 @@ import tech.illuin.wombat.core.source.data.MetricData;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
 import tech.illuin.wombat.module.kubernetes_api.connector.KubernetesClientSupplier;
 
+import java.math.BigDecimal;
 import java.net.HttpURLConnection;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -25,6 +26,8 @@ import java.util.Map;
 public class KubernetesAPISource implements WombatSource, AutoCloseable
 {
     private final KubernetesClientSupplier clients;
+
+    private static final BigDecimal NANOCORES_PER_CORE = BigDecimal.valueOf(1_000_000_000L);
 
     private static final Logger logger = LoggerFactory.getLogger(KubernetesAPISource.class);
 
@@ -123,12 +126,12 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
             logger.warn("No CPU metric for container {} in pod {}, recording 0", container, pod);
             return 0.0;
         }
-        String amount = usage.get("cpu").getAmount();
         try {
-            return Double.parseDouble(amount);
+            /* Read with its unit: the metrics-server measures nanocores, sent without trailing zeros, e.g. 1500u or 250m */
+            return Quantity.getAmountInBytes(usage.get("cpu")).multiply(NANOCORES_PER_CORE).doubleValue();
         }
-        catch (NumberFormatException e) {
-            logger.warn("CPU value {} for container {} in pod {} is not a parseable double, recording 0", amount, container, pod);
+        catch (IllegalArgumentException e) {
+            logger.warn("CPU value {} for container {} in pod {} is not parseable, recording 0", usage.get("cpu"), container, pod);
             return 0.0;
         }
     }

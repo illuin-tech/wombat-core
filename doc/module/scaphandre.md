@@ -28,8 +28,8 @@ It gives each process the node's power times the process' share of the node's wh
 Each container's power is recorded as active power, covering the platform (`psys`), or the CPU and the memory (packages and `dram`), or the CPU alone (packages without `dram`, as on many AMD CPUs).
 
 `power-mode` selects the power recorded for each container:
-- `reported` (the default): the power Scaphandre attributes to its processes;
-- `with_host_share`: that plus, as idle power, a share of what Scaphandre attributes to no container, in proportion to the container's CPU usage among the node's containers. The containers of a node then add up to the node's power. That share is mostly the node's power while its CPU is idle, but it also holds the kernel and the processes outside containers (kubelet, container runtime), which Kepler's `with_idle_share` leaves unattributed.
+- `reported`: the power Scaphandre attributes to its processes;
+- `with_host_share` (the default): that plus, as idle power, a share of what Scaphandre attributes to no container, in proportion to the container's CPU usage among the node's containers. The containers of a node then add up to the node's power. That share is mostly the node's power while its CPU is idle, but it also holds the kernel and the processes outside containers (kubelet, container runtime), which Kepler's `with_idle_share` leaves unattributed.
 
 The CPU usage is Scaphandre's own, its share of the node's capacity times the node's logical CPUs, which kube-state-metrics tells: it matches how the power is shared. Scaphandre attributes power by CPU time, which ignores how different workloads use the CPU: treat the figures as estimates grounded in measurement, not as metered values.
 
@@ -52,7 +52,7 @@ namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to 
   - "payments-api"
   - "payments-worker"
 selector: "cluster=\"onprem-paris\"" # optional (default: null) - Label matchers added to every series selector, to pick one cluster out of a shared Prometheus.
-power-mode: "reported" # optional (default: `reported`) - Power recorded per container: `reported` as Scaphandre attributes it, `with_host_share` with a share of the power it attributes to no container.
+power-mode: "with_host_share" # optional (default: `with_host_share`) - Power recorded per container: `reported` as Scaphandre attributes it, `with_host_share` with a share of the power it attributes to no container.
 period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
 profile: # optional (default: inferred from Prometheus) - Hardware of the cluster's nodes, a bare server specification or an inferred one (see Profile Types).
   type: "server" # required - Profile type: `server` for a bare server specification, `inferred` to read it from Prometheus.
