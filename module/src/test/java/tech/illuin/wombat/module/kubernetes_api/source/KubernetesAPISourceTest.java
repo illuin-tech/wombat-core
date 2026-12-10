@@ -99,13 +99,13 @@ public class KubernetesAPISourceTest
     @Test
     void cpuIsReadInNanocoresWhateverUnitItIsSentIn() throws WombatSourceException
     {
-        when(this.pods.metrics()).thenReturn(list(pod("shop", "nanocores", "123456789n"), pod("shop", "millicores", "250m"), pod("shop", "cores", "2")));
+        when(this.pods.metrics()).thenReturn(list(pod("shop", "nanocores", "123456789n"), pod("shop", "microcores", "1500u"), pod("shop", "millicores", "250m"), pod("shop", "cores", "2")));
 
         Map<String, Double> cpu = this.source(Set.of()).stream()
             .map(KubernetesData.class::cast)
             .collect(Collectors.toMap(KubernetesData::pod, KubernetesData::cpuNanocores));
 
-        assertEquals(Map.of("nanocores", 123_456_789.0, "millicores", 250_000_000.0, "cores", 2_000_000_000.0), cpu);
+        assertEquals(Map.of("nanocores", 123_456_789.0, "microcores", 1_500_000.0, "millicores", 250_000_000.0, "cores", 2_000_000_000.0), cpu);
     }
 
     @Test

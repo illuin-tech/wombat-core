@@ -127,7 +127,7 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
             return 0.0;
         }
         try {
-            /* Read with its unit: the metrics-server measures nanocores, but sends a whole number of millicores as 250m */
+            /* Read with its unit: the metrics-server measures nanocores, sent without trailing zeros, e.g. 1500u or 250m */
             return Quantity.getAmountInBytes(usage.get("cpu")).multiply(NANOCORES_PER_CORE).doubleValue();
         }
         catch (IllegalArgumentException e) {
