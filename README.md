@@ -150,6 +150,7 @@ Asset-type modules define a kind of asset and serve the assets of that type:
 | [`tech.illuin.wombat-module.llm-static`](doc/module/llm-static.md)                     | `LLM`                  | Models static LLM workloads based on annual request profiles.                                                        |
 | [`tech.illuin.wombat-module.llm-anthropic`](doc/module/llm-anthropic.md)               | `LLM`                  | Queries the Anthropic Admin usage report on demand for per-model token usage over the evaluated time range.          |
 | [`tech.illuin.wombat-module.llm-openrouter`](doc/module/llm-openrouter.md)             | `LLM`                  | Queries the OpenRouter analytics on demand for per-model tokens and requests over the evaluated time range.          |
+| [`tech.illuin.wombat-module.llm-openai`](doc/module/llm-openai.md)                     | `LLM`                  | Queries the OpenAI organization usage API on demand for per-model tokens and requests over the evaluated time range. |
 | [`tech.illuin.wombat-module.llm-vertexai`](doc/module/llm-vertexai.md)                 | `LLM`                  | Queries the VertexAI usage report on demand for per-model token usage over the evaluated time range.                 |
 
 Family modules define no asset type, and can serve every asset of their family (see [Family Modules](#family-modules)):
