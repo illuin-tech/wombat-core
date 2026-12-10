@@ -97,6 +97,18 @@ public class KubernetesAPISourceTest
     }
 
     @Test
+    void cpuIsReadInNanocoresWhateverUnitItIsSentIn() throws WombatSourceException
+    {
+        when(this.pods.metrics()).thenReturn(list(pod("shop", "nanocores", "123456789n"), pod("shop", "millicores", "250m"), pod("shop", "cores", "2")));
+
+        Map<String, Double> cpu = this.source(Set.of()).stream()
+            .map(KubernetesData.class::cast)
+            .collect(Collectors.toMap(KubernetesData::pod, KubernetesData::cpuNanocores));
+
+        assertEquals(Map.of("nanocores", 123_456_789.0, "millicores", 250_000_000.0, "cores", 2_000_000_000.0), cpu);
+    }
+
+    @Test
     void anUnboundKubeconfigFailsThePoll()
     {
         when(this.clients.get()).thenThrow(new MissingSecretException("KUBECONFIG_TEST"));
@@ -146,9 +158,14 @@ public class KubernetesAPISourceTest
 
     private static PodMetrics pod(String namespace, String name)
     {
+        return pod(namespace, name, "0.5");
+    }
+
+    private static PodMetrics pod(String namespace, String name, String cpu)
+    {
         ContainerMetrics container = new ContainerMetrics();
         container.setName("main");
-        container.setUsage(Map.of("cpu", new Quantity("0.5"), "memory", new Quantity("1Mi")));
+        container.setUsage(Map.of("cpu", new Quantity(cpu), "memory", new Quantity("1Mi")));
 
         PodMetrics pod = new PodMetrics();
         pod.setMetadata(new ObjectMetaBuilder().withNamespace(namespace).withName(name).build());
