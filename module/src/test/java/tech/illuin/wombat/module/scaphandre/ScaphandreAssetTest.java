@@ -27,7 +27,7 @@ class ScaphandreAssetTest
         ScaphandreAsset omitted = new ScaphandreAsset(asset.identity(), "http://prometheus", null, null, null, null, null, null, null, null);
 
         assertEquals(Set.of(), asset.namespaces());
-        assertEquals(ScaphandreAsset.PowerMode.REPORTED, asset.powerMode());
+        assertEquals(ScaphandreAsset.PowerMode.WITH_HOST_SHARE, asset.powerMode());
         assertSame(ScaphandreInferredProfile.DEFAULT, omitted.profile());
     }
 
