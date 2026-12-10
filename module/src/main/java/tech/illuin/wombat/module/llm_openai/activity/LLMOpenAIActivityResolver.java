@@ -1,0 +1,180 @@
+package tech.illuin.wombat.module.llm_openai.activity;
+
+import feign.FeignException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import tech.illuin.wombat.core.activity.WombatActivityException;
+import tech.illuin.wombat.core.activity.WombatActivityResolver;
+import tech.illuin.wombat.core.activity.commons.ActivityData;
+import tech.illuin.wombat.core.activity.commons.AssetActivity;
+import tech.illuin.wombat.core.activity.commons.AssetFilter;
+import tech.illuin.wombat.core.activity.commons.TimeRange;
+import tech.illuin.wombat.core.activity.llm.LLMActivityData;
+import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.term.ModelId;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
+import tech.illuin.wombat.core.evaluation.cost.commons.Money;
+import tech.illuin.wombat.module.llm_openai.LLMOpenAIModule;
+import tech.illuin.wombat.module.llm_openai.LLMOpenAIAsset;
+import tech.illuin.wombat.module.llm_openai.LLMOpenAIProfile;
+import tech.illuin.wombat.module.llm_openai.connector.OpenAIUsageClient;
+import tech.illuin.wombat.module.llm_openai.connector.model.OpenAIUsageReport;
+
+import java.time.Duration;
+import java.util.*;
+
+import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
+
+public class LLMOpenAIActivityResolver implements WombatActivityResolver
+{
+    private final OpenAIUsageClient client;
+
+    private static final Logger logger = LoggerFactory.getLogger(LLMOpenAIActivityResolver.class);
+
+    public LLMOpenAIActivityResolver(OpenAIUsageClient client)
+    {
+        this.client = client;
+    }
+
+    @Override
+    public boolean accept(Asset asset)
+    {
+        return asset instanceof LLMOpenAIAsset;
+    }
+
+    @Override
+    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    {
+        LLMOpenAIAsset openAIAsset = (LLMOpenAIAsset) asset;
+        LLMOpenAIProfile profile = openAIAsset.profile();
+        Map<String, Map<Long, ModelUsage>> usage = this.usage(openAIAsset, range, BucketWidth.forResolution(range.resolution()));
+        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
+
+        List<TimeRange> slots = range.split();
+        if (slots.isEmpty())
+            return Optional.empty();
+        long rangeStart = toEpochMs(range.start());
+        long resolutionMs = range.resolution().toMillis();
+
+        Map<Long, Map<String, ModelUsage>> usagePerSlot = new HashMap<>();
+        usage.forEach((model, perBucket) -> {
+            if (!filteredServiceIds.isEmpty() && !filteredServiceIds.contains(model))
+                return;
+            perBucket.forEach((bucketStart, modelUsage) -> {
+                long slotIndex = Math.clamp(Math.floorDiv(bucketStart - rangeStart, resolutionMs), 0, slots.size() - 1);
+                usagePerSlot.computeIfAbsent(rangeStart + slotIndex * resolutionMs, s -> new LinkedHashMap<>())
+                    .merge(model, modelUsage, ModelUsage::plus);
+            });
+        });
+
+        List<ActivityData> activities = slots.stream()
+            .map(slot -> resolveSlot(profile, slot, usagePerSlot.getOrDefault(toEpochMs(slot.start()), Map.of())))
+            .flatMap(Optional::stream)
+            .toList();
+
+        return activities.isEmpty()
+            ? Optional.empty()
+            : Optional.of(new AssetActivity(asset.identity(), activities));
+    }
+
+    private Map<String, Map<Long, ModelUsage>> usage(LLMOpenAIAsset asset, TimeRange range, BucketWidth width) throws WombatActivityException
+    {
+        String assetId = asset.identity().id();
+        logger.debug("Fetching OpenAI usage for asset {} over [{}, {}) with {} buckets", assetId, range.start(), range.end(), width.code);
+        Map<String, Map<Long, ModelUsage>> usage = new TreeMap<>();
+        String page = null;
+        try {
+            do {
+                OpenAIUsageReport report = this.client.usage(
+                    range.start().getEpochSecond(),
+                    range.end().getEpochSecond(),
+                    width.code,
+                    width.limit,
+                    nullIfEmpty(asset.profile().models()),
+                    nullIfEmpty(asset.profile().projectIds()),
+                    nullIfEmpty(asset.profile().apiKeyIds()),
+                    page
+                );
+                if (report == null || report.data() == null)
+                    break;
+
+                for (OpenAIUsageReport.Bucket bucket : report.data())
+                {
+                    if (bucket.results() == null)
+                        continue;
+                    long bucketStart = bucket.startTime() * 1000;
+                    for (OpenAIUsageReport.Result result : bucket.results())
+                    {
+                        if (result.model() == null || result.model().isBlank())
+                            continue;
+                        usage.computeIfAbsent(result.model(), model -> new TreeMap<>())
+                            .merge(bucketStart, new ModelUsage(result.outputTokens(), result.modelRequests()), ModelUsage::plus);
+                    }
+                }
+                page = report.hasMore() ? report.nextPage() : null;
+            }
+            while (page != null && !page.isBlank());
+        }
+        catch (FeignException e) {
+            throw new WombatActivityException("OpenAI usage report failed for asset " + assetId + ": " + e.getMessage(), e);
+        }
+        return usage;
+    }
+
+    private static Optional<ActivityData> resolveSlot(LLMOpenAIProfile profile, TimeRange range, Map<String, ModelUsage> usage)
+    {
+        if (usage.isEmpty())
+            return Optional.empty();
+
+        Map<String, LLMServiceActivity> activities = new LinkedHashMap<>();
+        usage.forEach((model, modelUsage) -> activities.put(model, new LLMServiceActivity(
+            LLMOpenAIModule.PROVIDER,
+            ModelId.of(LLMOpenAIModule.VOCABULARY, model),
+            profile.location(),
+            TokenUsage.of(TokenKind.OUTPUT, modelUsage.outputTokens()),
+            modelUsage.requests(),
+            Money.NONE
+        )));
+
+        return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, range, activities));
+    }
+
+    private static List<String> nullIfEmpty(List<String> values)
+    {
+        return values.isEmpty() ? null : values;
+    }
+
+    private record ModelUsage(long outputTokens, long requests)
+    {
+        private ModelUsage plus(ModelUsage other)
+        {
+            return new ModelUsage(this.outputTokens + other.outputTokens, this.requests + other.requests);
+        }
+    }
+
+    enum BucketWidth
+    {
+        HOUR("1h", 168, Duration.ofHours(1)),
+        DAY("1d", 31, Duration.ofDays(1)),
+        ;
+
+        private final String code;
+        private final int limit;
+        private final Duration duration;
+
+        BucketWidth(String code, int limit, Duration duration)
+        {
+            this.code = code;
+            this.limit = limit;
+            this.duration = duration;
+        }
+
+        static BucketWidth forResolution(Duration resolution)
+        {
+            return resolution.toMillis() % DAY.duration.toMillis() == 0 ? DAY : HOUR;
+        }
+    }
+}
