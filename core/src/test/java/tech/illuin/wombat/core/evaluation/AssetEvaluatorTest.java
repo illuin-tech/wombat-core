@@ -17,6 +17,8 @@ import tech.illuin.wombat.core.asset.profile.InferableProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
+import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -473,6 +475,100 @@ class AssetEvaluatorTest
     }
 
     @Test
+    void report_evaluatesWithTheProfilesRecorded_readBackByTheResolver_ratherThanInferringThemNow() throws WombatEvaluationException
+    {
+        AssetProfile inferable = new TestInferableProfile();
+        VersionHistory history = new VersionHistory()
+        {
+            @Override
+            public List<AssetVersion> versions(Asset asset, TimeRange range)
+            {
+                return List.of();
+            }
+
+            @Override
+            public List<RecordedProfilePeriod> inferred(Asset asset, AssetVersion version)
+            {
+                return List.of(
+                    RecordedProfilePeriod.of(TimeRange.between(T0, T0.plus(Duration.ofHours(1))), new RecordedProfile("test.v1", "small")),
+                    RecordedProfilePeriod.of(TimeRange.between(T0.plus(Duration.ofHours(1)), Instant.MAX), new RecordedProfile("test.v1", "large"))
+                );
+            }
+        };
+        Map<Instant, AssetProfile> evaluated = new ConcurrentHashMap<>();
+
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(new TestAsset("a1", inferable))), SERVICES, history))
+        {
+            evaluator.registerActivityResolver(TYPE, hourly());
+            evaluator.registerImpactResolver(TYPE, recordingBuckets(evaluated));
+            evaluator.registerProfileResolver(TYPE, (services, asset) -> new RecordingProfileResolver(SMALL, true));
+
+            evaluator.report(HOURS, AssetFilter.none());
+        }
+
+        assertEquals(Map.of(
+            T0, SMALL,
+            T0.plus(Duration.ofHours(1)), LARGE,
+            T0.plus(Duration.ofHours(2)), LARGE,
+            T0.plus(Duration.ofHours(3)), LARGE
+        ), evaluated);
+    }
+
+    @Test
+    void report_infersTheProfileNow_whenOneRecordedCannotBeReadBack() throws WombatEvaluationException
+    {
+        VersionHistory history = new VersionHistory()
+        {
+            @Override
+            public List<AssetVersion> versions(Asset asset, TimeRange range)
+            {
+                return List.of();
+            }
+
+            @Override
+            public List<RecordedProfilePeriod> inferred(Asset asset, AssetVersion version)
+            {
+                return List.of(RecordedProfilePeriod.of(TimeRange.between(T0, Instant.MAX), new RecordedProfile("acme.removed.v1", "?")));
+            }
+        };
+        Map<Instant, AssetProfile> evaluated = new ConcurrentHashMap<>();
+
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(new TestAsset("a1", new TestInferableProfile()))), SERVICES, history))
+        {
+            evaluator.registerActivityResolver(TYPE, hourly());
+            evaluator.registerImpactResolver(TYPE, recordingBuckets(evaluated));
+            evaluator.registerProfileResolver(TYPE, (services, asset) -> new RecordingProfileResolver(LARGE, false));
+
+            evaluator.report(HOURS, AssetFilter.none());
+        }
+
+        assertEquals(Set.of(LARGE), Set.copyOf(evaluated.values()));
+    }
+
+    @Test
+    void recordProfile_tellsWhatTheResolverInfersNow_asItRecordsIt() throws WombatEvaluationException
+    {
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
+        {
+            evaluator.registerProfileResolver(TYPE, (services, asset) -> new RecordingProfileResolver(new TestInferredProfile(), false));
+
+            assertEquals(Optional.of(new RecordedProfile("test.v1", "inferred")), evaluator.recordProfile(new TestAsset("a1", new TestInferableProfile())));
+        }
+    }
+
+    @Test
+    void recordProfile_tellsNothing_forADeclaredProfile_orAnAssetNoResolverAccepts() throws WombatEvaluationException
+    {
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
+        {
+            assertEquals(Optional.empty(), evaluator.recordProfile(new TestAsset("a1", SMALL)));
+
+            evaluator.registerProfileResolver(TYPE, (services, asset) -> new RecordingProfileResolver(SMALL, false));
+            assertEquals(Optional.empty(), evaluator.recordProfile(new TestAsset("a2", SMALL)));
+        }
+    }
+
+    @Test
     void report_infersAPastVersionLeftToInfer_asTheProfileResolverInfersItNow() throws WombatEvaluationException
     {
         /* Left to infer until 02:00, declared since: the declared one is handed back as is */
@@ -729,6 +825,35 @@ class AssetEvaluatorTest
     private static WombatContextProvider contextOf(List<Asset> assets)
     {
         return () -> new ResolvedContext(new Environment("env", List.copyOf(assets)));
+    }
+
+    /**
+     * Infers {@code inferred} as the cluster is now, unless {@code recordedOnly}, and records its profiles in a format of
+     * its own: a module's profile-resolver overriding the neutral form.
+     */
+    private record RecordingProfileResolver(AssetProfile inferred, boolean recordedOnly) implements WombatProfileResolver
+    {
+        @Override
+        public List<ProfilePeriod> resolve(AssetIdentity identity, ProfilePeriod declared)
+        {
+            if (this.recordedOnly)
+                throw new AssertionError("A profile recorded is read back rather than inferred now");
+            return List.of(ProfilePeriod.of(declared.range(), this.inferred));
+        }
+
+        @Override
+        public Optional<RecordedProfile> record(AssetProfile profile)
+        {
+            return Optional.of(new RecordedProfile("test.v1", profile instanceof TestInferredProfile ? "inferred" : "other"));
+        }
+
+        @Override
+        public Optional<AssetProfile> restore(RecordedProfile recorded)
+        {
+            if (!recorded.format().equals("test.v1"))
+                return Optional.empty();
+            return Optional.of(recorded.payload().equals("small") ? SMALL : LARGE);
+        }
     }
 
     /** Resolves no activity: only which assets it was handed, and whether it was closed, matter here. */
