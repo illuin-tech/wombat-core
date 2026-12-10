@@ -13,6 +13,8 @@ import tech.illuin.wombat.core.asset.AssetVersion;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
+import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.context.VersionHistory;
@@ -134,6 +136,47 @@ public class AssetEvaluator implements AutoCloseable
                 .toList(),
             List.copyOf(activities)
         );
+    }
+
+    /**
+     * Infers the profile of {@code asset} as it is now, and tells how a host keeps it: meant for a host recording the
+     * inferred profiles over time, see {@link VersionHistory#inferred(Asset, AssetVersion)}. The history is not read.
+     * <p>
+     * A failing factory or resolver throws unchecked exceptions, told as this asset's failure.
+     *
+     * @return the inferred profile as its profile-resolver records it; empty when no profile-resolver accepts the asset,
+     *         its profile is declared rather than inferred, or the resolver records none
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    public Optional<RecordedProfile> recordProfile(Asset asset) throws WombatEvaluationException
+    {
+        try {
+            Optional<WombatProfileResolver> resolver = this.profileResolvers.get(asset);
+            if (resolver.isEmpty())
+                return Optional.empty();
+
+            Instant now = Instant.now();
+            TimeRange instant = TimeRange.between(now, now.plusMillis(1));
+            List<ProfilePeriod> resolved = this.resolveProfile(asset, resolver.get(), AssetVersion.current(asset, instant));
+            if (resolved == null || resolved.isEmpty())
+                return Optional.empty();
+            AssetProfile profile = profileAt(sorted(resolved), instant).profile();
+            return profile instanceof InferredProfile ? resolver.get().record(profile) : Optional.empty();
+        }
+        catch (RuntimeException e) {
+            throw new WombatEvaluationException("Cannot infer the profile of asset " + asset.identity().id() + ": " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * @return the profiles {@code resolver} infers for {@code asset} over {@code version}'s range, with the version bound
+     *         while it does
+     */
+    private List<ProfilePeriod> resolveProfile(Asset asset, WombatProfileResolver resolver, AssetVersion version) throws WombatEvaluationException
+    {
+        try (EvaluatorVersions.Binding ignored = this.versions.bind(asset, List.of(version))) {
+            return resolver.resolve(asset.identity(), ProfilePeriod.of(version.range(), version.profile()));
+        }
     }
 
     /**
@@ -437,8 +480,9 @@ public class AssetEvaluator implements AutoCloseable
      * A failing resolver throws unchecked exceptions, which would fail every asset's evaluation instead of this one's.
      *
      * @param resolver the profile-resolver accepting the asset, if any
-     * @return the profiles the asset is evaluated with over {@code version}'s range, sorted: those {@code resolver}
-     *         infers; the declared one when there is none, or {@code resolver} tells none
+     * @return the profiles the asset is evaluated with over {@code version}'s range, sorted: those the history recorded
+     *         as inferred, read back by {@code resolver}, else those it infers now; the declared one when there is no
+     *         resolver, or it tells none
      * @throws WombatEvaluationException when they cannot be resolved
      */
     @SuppressWarnings("checkstyle:IllegalCatch")
@@ -449,12 +493,37 @@ public class AssetEvaluator implements AutoCloseable
             if (resolver.isEmpty())
                 return List.of(declared);
 
-            List<ProfilePeriod> resolved = resolver.get().resolve(asset.identity(), declared);
+            Optional<List<ProfilePeriod>> recorded = this.restoreProfiles(asset, resolver.get(), version);
+            List<ProfilePeriod> resolved = recorded.isPresent() ? recorded.get() : resolver.get().resolve(asset.identity(), declared);
             return resolved == null || resolved.isEmpty() ? List.of(declared) : sorted(resolved);
         }
         catch (RuntimeException e) {
             throw new WombatEvaluationException("Cannot resolve the profile of asset " + asset.identity().id() + ": " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * @return the profiles the history recorded as inferred over {@code version}, read back by {@code resolver}; empty
+     *         when none was recorded, or one cannot be read back: they are inferred as they are now then
+     */
+    private Optional<List<ProfilePeriod>> restoreProfiles(Asset asset, WombatProfileResolver resolver, AssetVersion version)
+    {
+        List<RecordedProfilePeriod> recorded = this.versionHistory.inferred(asset, version);
+        if (recorded == null || recorded.isEmpty())
+            return Optional.empty();
+
+        List<ProfilePeriod> restored = new ArrayList<>();
+        for (RecordedProfilePeriod period : recorded)
+        {
+            Optional<AssetProfile> profile = resolver.restore(period.profile());
+            if (profile.isEmpty())
+            {
+                logger.warn("Cannot read back a profile recorded for asset {} in format {}, inferring it as it is now", asset.identity(), period.profile().format());
+                return Optional.empty();
+            }
+            restored.add(ProfilePeriod.of(period.range(), profile.get()));
+        }
+        return Optional.of(restored);
     }
 
     @Override
