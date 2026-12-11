@@ -11,6 +11,11 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
+import tech.illuin.wombat.core.asset.profile.RecordedProfile;
+import tech.illuin.wombat.core.asset.profile.InferredProfile;
+import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
@@ -26,6 +31,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -81,6 +88,24 @@ class KubernetesProfileResolverTest
             }
         }
     );
+
+    @Test
+    void itsInferredProfilesAreRecordedInTheNeutralForm_andReadBack()
+    {
+        InferredCloudServerProfile inferred = new InferredCloudServerProfile(
+            ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of("mixed nodes")
+        );
+
+        RecordedProfile recorded = this.resolver.record(inferred).orElseThrow();
+        CloudServerProfile restored = assertInstanceOf(CloudServerProfile.class, this.resolver.restore(recorded).orElseThrow());
+
+        assertEquals(RecordedServerProfile.FORMAT, recorded.format());
+        assertEquals(CloudInstanceId.of("m5.xlarge"), restored.instanceType());
+        assertEquals(3, restored.nodeCount());
+        InferredProfile restoredInferred = assertInstanceOf(InferredProfile.class, restored);
+        assertEquals(KubernetesProfileOrigin.NODES.describe(), restoredInferred.origin().describe());
+        assertEquals(List.of("mixed nodes"), restoredInferred.warnings());
+    }
 
     @Test
     void keepsADeclaredProfileWithoutInferring() throws WombatEvaluationException
