@@ -8,6 +8,8 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticAsset;
@@ -48,13 +50,12 @@ public class KubernetesStaticActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter)
+    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter)
     {
-        KubernetesStaticAsset staticAsset = (KubernetesStaticAsset) asset;
-        KubernetesStaticProfile profile = staticAsset.profile();
-        Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(asset);
+        KubernetesStaticProfile profile = (KubernetesStaticProfile) declared;
+        Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(identity);
 
-        String assetId = asset.identity().id();
+        String assetId = identity.id();
         boolean kept = serviceIds.isEmpty() || serviceIds.contains(assetId);
         Map<String, Double> containerShares = kept ? Map.of(assetId, 1.0) : Map.of();
         Map<String, ClusterInfo> containerLocations = kept ? Map.of(assetId, new ClusterInfo(assetId, "default")) : Map.of();
@@ -86,7 +87,7 @@ public class KubernetesStaticActivityResolver implements WombatActivityResolver
             ));
         }
 
-        return Optional.of(new AssetActivity(asset.identity(), activities));
+        return Optional.of(new AssetActivity(identity, activities));
     }
 
     private static Duration resolveSamplingStep(Duration slotDuration)

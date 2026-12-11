@@ -40,11 +40,11 @@ public record AssetFilter(
         return this.environments.stream().map(Environment::id).collect(Collectors.toSet());
     }
 
-    public Set<String> filterServiceIds(tech.illuin.wombat.core.asset.Asset asset)
+    public Set<String> filterServiceIds(tech.illuin.wombat.core.asset.AssetIdentity identity)
     {
-        return this.environment(asset.identity().environmentId())
+        return this.environment(identity.environmentId())
             .map(environment -> environment.assets().stream()
-                .filter(filtered -> filtered.id().equals(asset.identity().id()))
+                .filter(filtered -> filtered.id().equals(identity.id()))
                 .flatMap(filtered -> filtered.serviceIds().stream())
                 .collect(Collectors.toSet()))
             .orElseGet(Set::of);

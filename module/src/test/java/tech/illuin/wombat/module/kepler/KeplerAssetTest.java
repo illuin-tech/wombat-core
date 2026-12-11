@@ -1,16 +1,12 @@
 package tech.illuin.wombat.module.kepler;
 
+import tech.illuin.wombat.module.ConfigurationConvention;
+import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.module.kepler.profile.KeplerInferredServerProfile;
-import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileOrigin;
 
-import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,17 +46,10 @@ class KeplerAssetTest
     }
 
     @Test
-    void anInferredServerBecomesTheBareServerItDescribes()
+    void itsConfigurationIsTheNamespacesItsProfileIsInferredFrom()
     {
-        BareServerProfile.CPU cpu = new BareServerProfile.CPU(2, 24, 2, "Intel Xeon Gold 6342");
-        BareServerProfile.GPU gpu = new BareServerProfile.GPU(2, "NVIDIA A100");
-        KeplerInferredServerProfile inferred = new KeplerInferredServerProfile(
-            Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(1, 256), gpu, 3, KubernetesProfileOrigin.NODES, List.of()
-        );
-
-        KeplerServerProfile patched = KeplerModuleTest.asset(null, null).withProfile(inferred).profile();
-
-        assertEquals(new KeplerBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(1, 256), null, null, gpu), patched);
+        assertEquals(new NamespacesConfiguration(Set.of()), KeplerModuleTest.asset(null, null).configuration());
+        ConfigurationConvention.assertNamedAfterItsFields(KeplerModuleTest.asset(null, null));
     }
 
     /* There is no cloud profile to default to, as kubernetes-api's untyped profiles do */

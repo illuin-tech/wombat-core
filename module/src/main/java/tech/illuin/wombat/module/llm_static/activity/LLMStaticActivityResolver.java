@@ -10,6 +10,8 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
@@ -66,10 +68,10 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter)
+    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter)
     {
-        LLMStaticProfile profile = (LLMStaticProfile) asset.profile();
-        Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(asset);
+        LLMStaticProfile profile = (LLMStaticProfile) declared;
+        Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(identity);
 
         List<ActivityData> activities = new ArrayList<>();
         for (TimeRange slot : range.split())
@@ -114,7 +116,7 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
             ));
         }
 
-        return Optional.of(new AssetActivity(asset.identity(), activities));
+        return Optional.of(new AssetActivity(identity, activities));
     }
 
     /* Each count follows the requests, the prompt tokens only when the model sets them */

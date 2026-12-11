@@ -4,6 +4,10 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.module.AssetVersions;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
@@ -21,6 +25,16 @@ import java.util.Map;
  */
 public class LLMSpendCostResolver implements WombatEvaluationResolver
 {
+    private final AssetVersions versions;
+
+    /**
+     * @param versions tells the type of the assets evaluated: this resolver serves the whole family
+     */
+    public LLMSpendCostResolver(AssetVersions versions)
+    {
+        this.versions = versions;
+    }
+
     @Override
     public boolean accept(Asset asset)
     {
@@ -28,8 +42,9 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity)
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, ActivityData activity)
     {
+        AssetType type = this.versions.type(identity);
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
         List<ServiceCost> serviceCosts = new ArrayList<>();
@@ -44,10 +59,10 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
                 warnings.add("The source of service " + serviceId + " reports no spend: it is left out of the cost");
                 continue;
             }
-            serviceCosts.add(new LLMSpendServiceCost(serviceId, asset.type(), asset.profile(), service.spend()));
+            serviceCosts.add(new LLMSpendServiceCost(serviceId, type, profile, service.spend()));
         }
 
         Money cost = Money.sum(serviceCosts.stream().map(ServiceCost::cost).toList());
-        return new AssetCost(asset.identity(), cost, serviceCosts, activity.range(), warnings);
+        return new AssetCost(identity, cost, serviceCosts, activity.range(), warnings);
     }
 }

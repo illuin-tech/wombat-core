@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_metrics.activity;
 
+import tech.illuin.wombat.module.TestVersions;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
@@ -62,7 +63,7 @@ class LLMActivityResolverMicrometerTest
     {
         this.registry = new SimpleMeterRegistry();
         this.metricResolver = new MicrometerLLMMetricResolver(this.registry);
-        this.resolver = new LLMActivityResolver(this.metricResolver);
+        this.resolver = new LLMActivityResolver(this.metricResolver, TestVersions.ANY);
         lenient().when(this.asset.type()).thenReturn(TYPE);
     }
 
@@ -89,7 +90,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -100,7 +101,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -111,12 +112,12 @@ class LLMActivityResolverMicrometerTest
         recordLLMMetric(ASSET_ID, "openai-service", ModelProviderId.of("openai"), "gpt-4o", "USA", 1500, 30);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
-        when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("mistral-service", "openai-service"));
+        when(this.filter.filterServiceIds(TestVersions.identity(this.asset))).thenReturn(Set.of("mistral-service", "openai-service"));
 
         TimeRange range = new TimeRange(START, END, RESOLUTION); // 2 slots of 1 hour
         Instant mid = START.plus(RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
 
         assertTrue(result.isPresent());
         AssetActivity assetActivity = result.get();
@@ -124,7 +125,7 @@ class LLMActivityResolverMicrometerTest
         assertEquals(2, assetActivity.activity().size());
 
         // Validate Slot 1
-        LLMActivityData data1 = (LLMActivityData) assetActivity.activity().get(0);
+        LLMActivityData data1 = (LLMActivityData) assetActivity.activity().getFirst();
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
         assertEquals(ActivityRegime.MODELED, data1.regime());
@@ -167,7 +168,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -186,11 +187,11 @@ class LLMActivityResolverMicrometerTest
         recordLLMMetric(ASSET_ID, "unrelated-key", ModelProviderId.of("mistralai"), "unrelated-model", "FRA", 300, 6);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
-        when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("matched-by-key", "gpt-4o"));
+        when(this.filter.filterServiceIds(TestVersions.identity(this.asset))).thenReturn(Set.of("matched-by-key", "gpt-4o"));
 
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -210,11 +211,11 @@ class LLMActivityResolverMicrometerTest
         recordLLMMetric(ASSET_ID, "svc-1", ModelProviderId.of("mistralai"), "mistral-large", "FRA", 500, 10);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
-        when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("non-existent-filter"));
+        when(this.filter.filterServiceIds(TestVersions.identity(this.asset))).thenReturn(Set.of("non-existent-filter"));
 
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -227,7 +228,7 @@ class LLMActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();

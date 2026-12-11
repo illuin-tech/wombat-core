@@ -6,7 +6,10 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.module.AssetVersions;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.term.ModelId;
@@ -38,28 +41,31 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 public class EcologitsEvaluationResolver implements WombatEvaluationResolver
 {
     private final EcologitsClient client;
+    private final AssetVersions versions;
     private final TermResolver terms;
 
     /** Ecologits' world electricity mix, ISO 3166 having no code for the world. */
     private static final String WORLD_ZONE = "WOR";
     private static final Logger logger = LoggerFactory.getLogger(EcologitsEvaluationResolver.class);
 
-    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms)
+    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms, AssetVersions versions)
     {
+        this.versions = versions;
         this.client = client;
         this.terms = terms;
     }
 
     @Override
-    public boolean accept(Asset asset)
+    public boolean acceptProfile(AssetProfile profile)
     {
-        return asset.profile() instanceof LLMProfile;
+        return profile instanceof LLMProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
     {
-        LLMProfile profile = (LLMProfile) asset.profile();
+        AssetType type = this.versions.type(identity);
+        LLMProfile profile = (LLMProfile) evaluated;
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
         List<ServiceImpact> serviceImpacts = new ArrayList<>();
@@ -95,7 +101,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             Optional<EcologitsEstimationRequest.Provider> ecologitsProvider = ecologitsModel.flatMap(EcologitsEvaluationResolver::listedUnder);
             if (ecologitsProvider.isEmpty())
             {
-                logger.warn("Ecologits does not list model {} of service {} (asset {}), the service is left out of the impact", model, serviceId, asset.identity().id());
+                logger.warn("Ecologits does not list model {} of service {} (asset {}), the service is left out of the impact", model, serviceId, identity.id());
                 warnings.add("Ecologits does not list model " + model + ": service " + serviceId + " is left out of the impact");
                 continue;
             }
@@ -104,7 +110,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             EcologitsEstimationResponse estimation = this.estimate(ecologitsProvider.get(), modelName, location, tokenPerRequest);
             if (!validate(estimation))
             {
-                logger.error("Ecologits returned no impact estimation for model {} of provider {} (asset {}), the model may not be registered in Ecologits", model, ecologitsProvider.get(), asset.identity().id());
+                logger.error("Ecologits returned no impact estimation for model {} of provider {} (asset {}), the model may not be registered in Ecologits", model, ecologitsProvider.get(), identity.id());
                 warnings.add("Ecologits has no estimation for model " + model + " of provider " + ecologitsProvider.get() + ": service " + serviceId + " is left out of the impact");
                 continue;
             }
@@ -113,7 +119,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
 
             ServiceImpact serviceImpact = new LLMImpact(
                 serviceId,
-                asset.type(),
+                type,
                 profile,
                 provider,
                 model,
@@ -134,7 +140,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
         Footprint globalFootprint = Footprint.sum(footprints);
 
         return new AssetImpact(
-            asset.identity(),
+            identity,
             globalFootprint,
             serviceImpacts,
             ImpactProvider.ECOLOGITS,

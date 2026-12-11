@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.llm_metrics;
 
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
+import tech.illuin.wombat.module.TestVersions;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
@@ -40,13 +42,15 @@ class LLMMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         LLMMetricResolver metrics = mock(LLMMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, List.of());
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, List.of())
+            .withVersions(TestVersions.ANY);
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("llm", "env", "tech.illuin.wombat-module.llm-prometheus"));
+        when(asset.type()).thenReturn(LLMPrometheusModule.TYPE);
 
         WombatActivityResolver resolver = this.module.activityResolver().orElseThrow().create(services, asset);
 
-        assertTrue(resolver.resolve(asset, new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(3_600)), null).isEmpty());
+        assertTrue(resolver.resolve(TestVersions.identity(asset), asset.profile(), new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(3_600)), null).isEmpty());
         verify(metrics).serviceActivitiesPerBucket(any(), eq("llm"));
     }
 }

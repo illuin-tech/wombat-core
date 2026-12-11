@@ -58,7 +58,8 @@ public class LLMVertexAIModule implements WombatModule
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
         return Optional.of((services, asset) -> new LLMVertexAIActivityResolver(
-            GoogleClientConfig.create((LLMVertexAIAsset) asset, services.secrets())
+            GoogleClientConfig.create((LLMVertexAIAsset) asset, services.secrets()),
+            services.versions()
         ));
     }
 }

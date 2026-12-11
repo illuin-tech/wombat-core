@@ -10,8 +10,12 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
+import tech.illuin.wombat.core.module.AssetVersions;
 
 import java.util.*;
 
@@ -20,10 +24,16 @@ import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
 public class LLMActivityResolver implements WombatActivityResolver
 {
     private final LLMMetricResolver metricResolver;
+    private final AssetVersions versions;
 
-    public LLMActivityResolver(LLMMetricResolver metricResolver)
+    /**
+     * @param versions tells the type of the assets resolved, whose regime the activity has: this resolver serves the
+     *                 whole family
+     */
+    public LLMActivityResolver(LLMMetricResolver metricResolver, AssetVersions versions)
     {
         this.metricResolver = metricResolver;
+        this.versions = versions;
     }
 
     @Override
@@ -33,24 +43,25 @@ public class LLMActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
+        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
+        ActivityRegime regime = this.versions.type(identity).regime();
 
         List<TimeRange> slots = range.split();
 
-        Map<Long, Map<String, LLMServiceActivity>> activitiesPerSlot = this.metricResolver.serviceActivitiesPerBucket(range, asset.identity().id());
+        Map<Long, Map<String, LLMServiceActivity>> activitiesPerSlot = this.metricResolver.serviceActivitiesPerBucket(range, identity.id());
         List<ActivityData> activities = slots.stream()
-            .map(slot -> resolveSlot(asset, slot, activitiesPerSlot.getOrDefault(toEpochMs(slot.start()), Map.of()), filteredServiceIds))
+            .map(slot -> resolveSlot(regime, slot, activitiesPerSlot.getOrDefault(toEpochMs(slot.start()), Map.of()), filteredServiceIds))
             .flatMap(Optional::stream)
             .toList();
 
         return activities.isEmpty()
             ? Optional.empty()
-            : Optional.of(new AssetActivity(asset.identity(), activities));
+            : Optional.of(new AssetActivity(identity, activities));
     }
 
-    private static Optional<ActivityData> resolveSlot(Asset asset, TimeRange range, Map<String, LLMServiceActivity> activities, Set<String> filteredServiceIds)
+    private static Optional<ActivityData> resolveSlot(ActivityRegime regime, TimeRange range, Map<String, LLMServiceActivity> activities, Set<String> filteredServiceIds)
     {
         if (!filteredServiceIds.isEmpty())
         {
@@ -66,7 +77,7 @@ public class LLMActivityResolver implements WombatActivityResolver
             return Optional.empty();
 
         return Optional.of(new LLMActivityData(
-            asset.type().regime(),
+            regime,
             range,
             activities
         ));

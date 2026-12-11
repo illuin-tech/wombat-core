@@ -20,7 +20,6 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
-import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
@@ -194,7 +193,7 @@ class WombatCoreTest
     void createCalculator_skipsAssetTypesWithoutAnyResolver() throws Exception
     {
         // No module provides an activity-resolver, the family modules included: there is nothing to evaluate with.
-        try (WombatCore core = core(context(modeled("static-1")), new ResolvingModule()) ; AssetEvaluator evaluator = assertDoesNotThrow(core::createEvaluator))
+        try (WombatCore core = core(context(modeled("static-1")), new ResolvingModule()) ; AssetEvaluator evaluator = assertDoesNotThrow(() -> core.createEvaluator()))
         {
             assertEquals(List.of(), evaluator.report(RANGE, AssetFilter.none()).evaluations());
         }
@@ -243,34 +242,6 @@ class WombatCoreTest
         };
 
         assertThrows(IllegalArgumentException.class, () -> core(context(), family));
-    }
-
-    @Test
-    void register_rejectsAProfileResolverForAnAssetClassThatIsNotPatchable()
-    {
-        WombatModule module = new WombatModule()
-        {
-            @Override
-            public AssetType type()
-            {
-                return TYPE_STATIC;
-            }
-
-            @Override
-            public Optional<Class<? extends Asset>> assetClass()
-            {
-                return Optional.of(ModeledAsset.class);
-            }
-
-            @Override
-            public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
-            {
-                return Optional.of((services, asset) -> resolved -> PROFILE);
-            }
-        };
-
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> core(context(), module));
-        assertTrue(error.getMessage().contains("ModeledAsset is not a PatchableAsset"), error.getMessage());
     }
 
     @Test
@@ -360,17 +331,17 @@ class WombatCoreTest
 
     private static WombatEvaluationResolver impactResolver(String module)
     {
-        return (asset, data) -> new LabeledImpact(module, asset.identity(), data.range());
+        return (asset, profile, data) -> new LabeledImpact(module, asset, data.range());
     }
 
     /**
      * Stands in for the activity a family module resolves for every asset of its family, e.g. out of the metric store.
      */
-    private static final WombatActivityResolver ACTIVITY = (asset, range, filter) -> Optional.of(new AssetActivity(
-        asset.identity(),
+    private static final WombatActivityResolver ACTIVITY = (asset, profile, range, filter) -> Optional.of(new AssetActivity(
+        asset,
         List.of(new LLMActivityData(
             ActivityRegime.MODELED,
-            asset.identity().id(),
+            asset.id(),
             range,
             ModelProviderId.of("mistralai"),
             ModelId.of("test"),
@@ -393,7 +364,7 @@ class WombatCoreTest
         }
 
         @Override
-        public AssetEvaluation resolve(Asset asset, ActivityData activity)
+        public AssetEvaluation resolve(AssetIdentity asset, AssetProfile profile, ActivityData activity)
         {
             throw new IllegalStateException("A resolver accepting no asset should never be asked to resolve one");
         }

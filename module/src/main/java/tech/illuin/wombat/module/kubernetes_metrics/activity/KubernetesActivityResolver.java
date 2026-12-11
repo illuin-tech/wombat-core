@@ -12,11 +12,15 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ContainerLocation;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
+import tech.illuin.wombat.core.module.AssetVersions;
 
 import java.util.*;
 
@@ -25,12 +29,18 @@ import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
 public class KubernetesActivityResolver implements WombatActivityResolver
 {
     private final KubernetesMetricResolver metricResolver;
+    private final AssetVersions versions;
 
     private static final Logger logger = LoggerFactory.getLogger(KubernetesActivityResolver.class);
 
-    public KubernetesActivityResolver(KubernetesMetricResolver metricResolver)
+    /**
+     * @param versions tells the type of the assets resolved, whose regime the activity has: this resolver serves the
+     *                 whole family
+     */
+    public KubernetesActivityResolver(KubernetesMetricResolver metricResolver, AssetVersions versions)
     {
         this.metricResolver = metricResolver;
+        this.versions = versions;
     }
 
     @Override
@@ -40,10 +50,11 @@ public class KubernetesActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        List<String> assetIds = List.of(asset.identity().id());
-        Set<String> serviceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
+        List<String> assetIds = List.of(identity.id());
+        Set<String> serviceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
+        ActivityRegime regime = this.versions.type(identity).regime();
 
         List<TimeRange> slots = range.split();
 
@@ -57,17 +68,17 @@ public class KubernetesActivityResolver implements WombatActivityResolver
         Map<Long, Map<String, Money>> spendPerSlot = this.metricResolver.spendPerBucket(range, assetIds);
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> resolveSlot(asset, slot, serviceIds, cpuPerSlot, sharesPerSlot, containerLocations, powerPerSlot, spendPerSlot))
+            .map(slot -> resolveSlot(regime, slot, serviceIds, cpuPerSlot, sharesPerSlot, containerLocations, powerPerSlot, spendPerSlot))
             .flatMap(Optional::stream)
             .toList();
 
         return activities.isEmpty()
             ? Optional.empty()
-            : Optional.of(new AssetActivity(asset.identity(), activities));
+            : Optional.of(new AssetActivity(identity, activities));
     }
 
     private static Optional<ActivityData> resolveSlot(
-        Asset asset,
+        ActivityRegime regime,
         TimeRange range,
         Set<String> serviceIds,
         Map<Long, Double> cpuPerSlot,
@@ -80,7 +91,7 @@ public class KubernetesActivityResolver implements WombatActivityResolver
 
         return Optional.ofNullable(cpuPerSlot.get(start))
             .map(cpuUsage -> new KubernetesActivityData(
-                asset.type().regime(),
+                regime,
                 range,
                 CPUUsage.nanocores(cpuUsage),
                 kept(sharesPerSlot.getOrDefault(start, Map.of()), serviceIds),

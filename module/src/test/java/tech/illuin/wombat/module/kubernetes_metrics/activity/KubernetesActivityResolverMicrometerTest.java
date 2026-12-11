@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kubernetes_metrics.activity;
 
+import tech.illuin.wombat.module.TestVersions;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
@@ -60,7 +61,7 @@ class KubernetesActivityResolverMicrometerTest
     {
         this.registry = new SimpleMeterRegistry();
         this.metricResolver = new MicrometerKubernetesMetricResolver(this.registry);
-        this.resolver = new KubernetesActivityResolver(this.metricResolver);
+        this.resolver = new KubernetesActivityResolver(this.metricResolver, TestVersions.ANY);
         lenient().when(this.asset.type()).thenReturn(TYPE);
     }
 
@@ -87,7 +88,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -98,7 +99,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -109,12 +110,12 @@ class KubernetesActivityResolverMicrometerTest
         recordK8sMetric(ASSET_ID, "service-b", "cluster-2", "ns-2", "pod-2", 300.0, 2048.0);
 
         when(this.asset.identity()).thenReturn(IDENTITY);
-        when(this.filter.filterServiceIds(this.asset)).thenReturn(Set.of("service-a", "service-b"));
+        when(this.filter.filterServiceIds(TestVersions.identity(this.asset))).thenReturn(Set.of("service-a", "service-b"));
 
         TimeRange range = new TimeRange(START, END, RESOLUTION); // 2 slots of 1 hour
         Instant mid = START.plus(RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, this.filter);
 
         assertTrue(result.isPresent());
         AssetActivity activity = result.get();
@@ -122,7 +123,7 @@ class KubernetesActivityResolverMicrometerTest
         assertEquals(2, activity.activity().size());
 
         // Verify slot 1
-        KubernetesActivityData data1 = (KubernetesActivityData) activity.activity().get(0);
+        KubernetesActivityData data1 = (KubernetesActivityData) activity.activity().getFirst();
         assertEquals(ActivityRegime.MEASURED, data1.regime());
         assertEquals(START, data1.range().start());
         assertEquals(mid, data1.range().end());
@@ -154,7 +155,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();
@@ -173,7 +174,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset, range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(this.asset), this.asset.profile(), range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();

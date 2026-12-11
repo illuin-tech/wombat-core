@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
+import tech.illuin.wombat.module.ConfigurationConvention;
+import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
@@ -11,23 +13,12 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.term.CloudInstanceId;
-import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
-import tech.illuin.wombat.module.kubernetes_api.profile.InferredBareServerProfile;
-import tech.illuin.wombat.module.kubernetes_api.profile.InferredCloudServerProfile;
-import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileOrigin;
-import tech.illuin.wombat.module.kubernetes_api.profile.ResourceAmount;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
 
 import java.io.IOException;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -82,15 +73,6 @@ public class KubernetesAPIAssetTest
     }
 
     @Test
-    void anInferredProfileKeepsTheAuth()
-    {
-        KubernetesAPIAsset inferred = serviceAccount()
-            .withProfile(new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of("m5.xlarge"), Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
-
-        assertEquals(new KubernetesAPIServiceAccountAuth(), inferred.auth());
-    }
-
-    @Test
     void theAuthIsRead() throws IOException
     {
         assertEquals(new KubernetesAPIKubeconfigAuth(SecretKey.of("KUBECONFIG_PROD"), Optional.of("prod")), read(JSON, """
@@ -132,31 +114,10 @@ public class KubernetesAPIAssetTest
     }
 
     @Test
-    void anInferredCloudProfileBecomesADeclaredOne()
+    void itsConfigurationIsTheNamespacesItsProfileIsInferredFrom()
     {
-        KubernetesAPIAsset asset = asset("KUBECONFIG_PROD");
-        KubernetesAPIAsset inferred = asset.withProfile(new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of("m5.xlarge"), Country.WORLD, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of()));
-
-        assertEquals(new KubernetesAPICloudProfile(CloudProvider.aws.term(), CloudInstanceId.of("m5.xlarge"), Country.WORLD, Lifetime.ofYears(5)), inferred.profile());
-        assertEquals(asset.identity(), inferred.identity());
-        assertEquals(asset.auth(), inferred.auth());
-    }
-
-    @Test
-    void anInferredBareServerProfileBecomesADeclaredOne()
-    {
-        var profile = InferredBareServerProfile.of(new ResourceAmount(4, 16.0 * 1024 * 1024 * 1024), Country.FRANCE, Lifetime.ofYears(6), 1, KubernetesProfileOrigin.RESOURCE_QUOTAS, List.of());
-
-        assertEquals(
-            new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(6), new BareServerProfile.CPU(1, 2, 2, null), new BareServerProfile.RAM(1, 16), null, null, null),
-            asset("KUBECONFIG_PROD").withProfile(profile).profile()
-        );
-    }
-
-    @Test
-    void otherProfilesAreRejected()
-    {
-        assertThrows(IllegalArgumentException.class, () -> asset("KUBECONFIG_PROD").withProfile(new AssetProfile() {}));
+        assertEquals(new NamespacesConfiguration(Set.of()), asset("KUBECONFIG_PROD").configuration());
+        ConfigurationConvention.assertNamedAfterItsFields(asset("KUBECONFIG_PROD"));
     }
 
     private static KubernetesAPIAsset read(ObjectMapper mapper, String asset) throws IOException
