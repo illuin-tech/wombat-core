@@ -4,7 +4,6 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
@@ -14,6 +13,7 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.cost.commons.AssetCost;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,14 +25,14 @@ import java.util.Map;
  */
 public class LLMSpendCostResolver implements WombatEvaluationResolver
 {
-    private final AssetVersions versions;
+    private final AssetType type;
 
     /**
-     * @param versions tells the type of the assets evaluated: this resolver serves the whole family
+     * @param type the type of the asset this resolver is built for
      */
-    public LLMSpendCostResolver(AssetVersions versions)
+    public LLMSpendCostResolver(AssetType type)
     {
-        this.versions = versions;
+        this.type = type;
     }
 
     @Override
@@ -42,10 +42,9 @@ public class LLMSpendCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, ActivityData activity)
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData activity)
     {
-        AssetType type = this.versions.type(identity);
-        LLMActivityData llmActivityData = (LLMActivityData) activity;
+                LLMActivityData llmActivityData = (LLMActivityData) activity;
 
         List<ServiceCost> serviceCosts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();

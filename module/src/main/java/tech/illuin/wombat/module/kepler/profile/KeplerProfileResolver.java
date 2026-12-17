@@ -6,10 +6,9 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.kepler.KeplerSettings;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
@@ -50,7 +49,6 @@ public final class KeplerProfileResolver implements WombatProfileResolver
     private final KubernetesProfileInference inference;
     private final Duration ttl;
     private final Clock clock;
-    private final AssetVersions versions;
     private Inferred inferred;
 
     private static final String CPU_INFO = "count by (node_name, model_name, physical_id, core_id) (kepler_node_cpu_info{%s})";
@@ -62,9 +60,9 @@ public final class KeplerProfileResolver implements WombatProfileResolver
     /**
      * @param selector label matchers added to every series selector, none when null
      */
-    public KeplerProfileResolver(PrometheusClient client, String selector, AssetVersions versions)
+    public KeplerProfileResolver(PrometheusClient client, String selector)
     {
-        this(client, new KeplerClusterInventory(client, selector), selector, new KubernetesProfileInference(), KubernetesProfileResolver.DEFAULT_TTL, Clock.systemUTC(), versions);
+        this(client, new KeplerClusterInventory(client, selector), selector, new KubernetesProfileInference(), KubernetesProfileResolver.DEFAULT_TTL, Clock.systemUTC());
     }
 
     public KeplerProfileResolver(
@@ -73,10 +71,8 @@ public final class KeplerProfileResolver implements WombatProfileResolver
         String selector,
         KubernetesProfileInference inference,
         Duration ttl,
-        Clock clock,
-        AssetVersions versions
+        Clock clock
     ) {
-        this.versions = versions;
         this.client = client;
         this.inventory = inventory;
         this.selector = selector;
@@ -100,25 +96,21 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public List<ProfilePeriod> resolve(AssetIdentity identity, ProfilePeriod declared) throws ProfileInferenceException
+    public AssetProfile resolve(AssetIdentity identity, AssetProfile declared, Settings settings) throws ProfileInferenceException
     {
-        return List.of(ProfilePeriod.of(declared.range(), this.inferOver(identity, declared)));
+        return this.infer(declared, (KeplerSettings) settings);
     }
 
     /**
-     * Infers the profile the cluster has now: keeping no history of what it inferred, the resolver evaluates any period
-     * with it.
+     * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
+     * host's history.
      */
-    /**
-     * @param declared a period of a single version: the namespaces are those of its configuration
-     */
-    private synchronized AssetProfile inferOver(AssetIdentity identity, ProfilePeriod period) throws ProfileInferenceException
+    private synchronized AssetProfile infer(AssetProfile declared, KeplerSettings settings) throws ProfileInferenceException
     {
-        AssetProfile declared = period.profile();
         if (!(declared instanceof KeplerInferredProfile hints))
             return declared;
 
-        Set<String> namespaces = this.versions.settings(identity, period.range(), KeplerSettings.class).namespaces();
+        Set<String> namespaces = settings.namespaces();
         Instant now = this.clock.instant();
         if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
             return this.inferred.profile();

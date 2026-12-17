@@ -12,7 +12,6 @@ import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
@@ -22,10 +21,15 @@ import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleClient;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleRegion;
 import tech.illuin.wombat.module.llm_vertexai.connector.model.GoogleQueryResponse;
+import tech.illuin.wombat.core.activity.commons.ActivityData;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.List;
 
 import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
@@ -33,17 +37,12 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 public class LLMVertexAIActivityResolver implements WombatActivityResolver
 {
     private final GoogleClient client;
-    private final AssetVersions versions;
 
     private static final Logger logger = LoggerFactory.getLogger(LLMVertexAIActivityResolver.class);
 
-    /**
-     * @param versions tells the scope each range is queried over: the settings the asset had then
-     */
-    public LLMVertexAIActivityResolver(GoogleClient client, AssetVersions versions)
+    public LLMVertexAIActivityResolver(GoogleClient client)
     {
         this.client = client;
-        this.versions = versions;
     }
 
     @Override
@@ -52,10 +51,25 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         return asset.settings() instanceof LLMVertexAISettings;
     }
 
+    /**
+     * Queries the usage once per scope and models the asset had over {@code range}, over the slots they applied to.
+     */
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        LLMVertexAIProfile profile = (LLMVertexAIProfile) declared;
+        requireBounded(identity, range);
+        Versioned<LLMVertexAIProfile> profiles = profile.as(LLMVertexAIProfile.class);
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<LLMVertexAISettings> scope : settings.as(LLMVertexAISettings.class).over(range).toList())
+        {
+            for (Versioned.Version<LLMVertexAIProfile> version : profiles.over(scope.range()).toList())
+                this.resolve(identity, version.value(), scope.value().resourceName(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        }
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
+
+    private Optional<AssetActivity> resolve(AssetIdentity identity, LLMVertexAIProfile profile, String resourceName, TimeRange range, AssetFilter filter) throws WombatActivityException
+    {
 
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
         Set<String> models = new HashSet<>(profile.models());
@@ -68,9 +82,6 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
             if (models.isEmpty())
                 return Optional.empty();
         }
-
-        requireBounded(identity, range);
-        String resourceName = this.versions.settings(identity, range, LLMVertexAISettings.class).resourceName();
 
         List<TimeRange> slots = range.split();
         if (slots.isEmpty())

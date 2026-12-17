@@ -16,7 +16,6 @@
     <properties>
         <micrometer.version>1.18.0</micrometer.version>
         <jackson-annotations.version>2.23</jackson-annotations.version>
-        <jackson.version>2.23.0</jackson.version>
         <jackson3.version>3.1.9</jackson3.version>
         <jakarta-validation.version>3.1.1</jakarta-validation.version>
     </properties>
@@ -26,12 +25,6 @@
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-annotations</artifactId>
             <version>${jackson-annotations.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <version>${jackson.version}</version>
         </dependency>
 
         <dependency>

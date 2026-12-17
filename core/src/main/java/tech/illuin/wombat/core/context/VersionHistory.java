@@ -2,46 +2,50 @@ package tech.illuin.wombat.core.context;
 
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.AssetVersion;
-import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.module.Settings;
 
-import java.util.List;
+import java.util.Optional;
 
 /**
- * Tells which versions an asset had over time, each a profile and settings, so that each part of a range is
- * resolved and evaluated with what the asset declared then rather than with what it declares now.
+ * Tells what an asset declared over time, so that each part of a range is resolved and evaluated with what the asset had
+ * then rather than with what it has now: one timeline per part, its profile, its settings, and the profiles inferred
+ * from them.
  * <p>
- * A declared profile asking to be inferred is resolved afterwards, version by version: with the profiles the host
- * recorded as {@link #inferred(Asset, AssetVersion) inferred} over the version, else by the
- * {@link tech.illuin.wombat.core.evaluation.WombatProfileResolver} of the asset's module, which infers it as it is now.
+ * Each timeline is the asset as it is now when nothing is known of it: by default, there is no history.
  */
-@FunctionalInterface
 public interface VersionHistory
 {
-    /** No history: the asset is evaluated as it is now over any range. */
-    VersionHistory CURRENT = (asset, range) -> List.of(AssetVersion.current(asset, range));
+    /** No history: an asset is evaluated as it is now over any range. */
+    VersionHistory CURRENT = new VersionHistory() {};
 
     /**
-     * @param asset the asset as it is now
-     * @return the versions the asset had over {@code range}, ordered and not overlapping; a part of the range no version
-     *         covers takes the version before it, or the first one. Empty when nothing is known of the asset, which is
-     *         then evaluated as it is now.
+     * @param asset the asset as it is now, which {@link Versioned#current()} tells
      */
-    List<AssetVersion> versions(Asset asset, TimeRange range);
-
-    /**
-     * Asked for the versions of the assets a {@link tech.illuin.wombat.core.evaluation.WombatProfileResolver} accepts. A
-     * host keeps this history by recording what
-     * {@link tech.illuin.wombat.core.evaluation.AssetEvaluator#recordProfile(Asset)} tells over time, as it is told: the
-     * resolver reads it back.
-     *
-     * @param version a version of the asset, over the part of its range being evaluated
-     * @return the profiles recorded as inferred from {@code version}'s profile over its range, ordered and not
-     *         overlapping, read like {@link #versions(Asset, TimeRange)}. Empty when none was recorded, the
-     *         profile-resolver then inferring it as it is now.
-     */
-    default List<RecordedProfilePeriod> inferred(Asset asset, AssetVersion version)
+    default Versioned<AssetProfile> profiles(Asset asset, TimeRange range)
     {
-        return List.of();
+        return Versioned.of(asset.profile());
+    }
+
+    /**
+     * @param asset the asset as it is now, which {@link Versioned#current()} tells
+     */
+    default Versioned<Settings> settings(Asset asset, TimeRange range)
+    {
+        return Versioned.of(asset.settings());
+    }
+
+    /**
+     * Asked for the assets a {@link tech.illuin.wombat.core.evaluation.WombatProfileResolver} accepts. A host keeps this
+     * history by recording what {@link tech.illuin.wombat.core.evaluation.AssetEvaluator#recordProfile(Asset)} tells
+     * over time, and an empty version when the asset's profile or settings change, since what was inferred from the
+     * former ones may no longer hold.
+     *
+     * @return the profiles inferred over time; an empty version is inferred when the asset is evaluated, as it is then
+     */
+    default Versioned<Optional<AssetProfile>> inferred(Asset asset, TimeRange range)
+    {
+        return Versioned.of(Optional.empty());
     }
 }

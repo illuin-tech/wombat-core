@@ -18,6 +18,8 @@ import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.Scenario;
 import tech.illuin.wombat.module.llm_static.scenario.evaluator.CompositeScenarioEvaluator;
 import tech.illuin.wombat.module.llm_static.scenario.evaluator.ScenarioEvaluator;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -67,9 +69,19 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter)
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter)
     {
-        LLMStaticProfile profile = (LLMStaticProfile) declared;
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<LLMStaticProfile> version : profile.as(LLMStaticProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
+
+    /**
+     * Resolves the activity over {@code range}, over which the asset declared {@code profile}.
+     */
+    private Optional<AssetActivity> resolve(AssetIdentity identity, LLMStaticProfile profile, TimeRange range, AssetFilter filter)
+    {
         Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(identity);
 
         List<ActivityData> activities = new ArrayList<>();

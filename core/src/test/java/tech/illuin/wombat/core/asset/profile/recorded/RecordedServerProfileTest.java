@@ -1,5 +1,7 @@
 package tech.illuin.wombat.core.asset.profile.recorded;
 
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
@@ -9,7 +11,6 @@ import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.LLMProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
-import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 
@@ -21,15 +22,16 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 class RecordedServerProfileTest
 {
+    /* As a host writes and reads it: the neutral form is described with annotations alone */
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
+
     @Test
     void anInferredCloudServerIsReadBackWithItsHardwareOriginAndWarnings()
     {
         ModuleCloud inferred = new ModuleCloud(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5), 3, List.of("nodes of mixed sizes"));
 
-        RecordedProfile recorded = RecordedServerProfile.record(inferred).orElseThrow();
-        RecordedCloudServerProfile restored = assertInstanceOf(RecordedCloudServerProfile.class, RecordedServerProfile.restore(recorded).orElseThrow());
+        RecordedCloudServerProfile restored = assertInstanceOf(RecordedCloudServerProfile.class, readBack(RecordedServerProfile.of(inferred).orElseThrow()));
 
-        assertEquals(RecordedServerProfile.FORMAT, recorded.format());
         assertEquals(inferred.provider(), restored.provider());
         assertEquals(inferred.instanceType(), restored.instanceType());
         assertEquals(inferred.location(), restored.location());
@@ -48,7 +50,7 @@ class RecordedServerProfileTest
         );
 
         RecordedBareServerProfile restored = assertInstanceOf(
-            RecordedBareServerProfile.class, RecordedServerProfile.restore(RecordedServerProfile.record(inferred).orElseThrow()).orElseThrow()
+            RecordedBareServerProfile.class, readBack(RecordedServerProfile.of(inferred).orElseThrow())
         );
 
         assertEquals(inferred.cpu(), restored.cpu());
@@ -63,15 +65,8 @@ class RecordedServerProfileTest
     {
         CloudServerProfile declared = new Declared(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5));
 
-        assertEquals(Optional.empty(), RecordedServerProfile.record(declared));
-        assertEquals(Optional.empty(), RecordedServerProfile.record(new InferredModels()));
-    }
-
-    @Test
-    void anotherFormat_orAPayloadThatCannotBeRead_isNotReadBack()
-    {
-        assertEquals(Optional.empty(), RecordedServerProfile.restore(new RecordedProfile("acme.v1", "{}")));
-        assertEquals(Optional.empty(), RecordedServerProfile.restore(new RecordedProfile(RecordedServerProfile.FORMAT, "{\"shape\":")));
+        assertEquals(Optional.empty(), RecordedServerProfile.of(declared));
+        assertEquals(Optional.empty(), RecordedServerProfile.of(new InferredModels()));
     }
 
     enum TestOrigin implements ProfileOrigin
@@ -133,5 +128,10 @@ class RecordedServerProfileTest
         {
             return List.of();
         }
+    }
+
+    private static RecordedServerProfile readBack(RecordedServerProfile profile)
+    {
+        return MAPPER.readValue(MAPPER.writeValueAsString(profile), RecordedServerProfile.class);
     }
 }

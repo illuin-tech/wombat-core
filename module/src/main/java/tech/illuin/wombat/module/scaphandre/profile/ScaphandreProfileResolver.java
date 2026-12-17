@@ -2,10 +2,9 @@ package tech.illuin.wombat.module.scaphandre.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
@@ -18,7 +17,6 @@ import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Set;
 
 /**
@@ -34,23 +32,18 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
     private final KubernetesProfileInference inference;
     private final Duration ttl;
     private final Clock clock;
-    private final AssetVersions versions;
     private Inferred inferred;
 
     /**
      * @param selector label matchers added to the series selector, none when null
      */
-    public ScaphandreProfileResolver(PrometheusClient client, String selector, AssetVersions versions)
+    public ScaphandreProfileResolver(PrometheusClient client, String selector)
     {
-        this(new ScaphandreClusterInventory(client, selector), new KubernetesProfileInference(), KubernetesProfileResolver.DEFAULT_TTL, Clock.systemUTC(), versions);
+        this(new ScaphandreClusterInventory(client, selector), new KubernetesProfileInference(), KubernetesProfileResolver.DEFAULT_TTL, Clock.systemUTC());
     }
 
-    /**
-     * @param versions tells the namespaces an asset polled over the range inferred, its settings
-     */
-    public ScaphandreProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference, Duration ttl, Clock clock, AssetVersions versions)
+    public ScaphandreProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference, Duration ttl, Clock clock)
     {
-        this.versions = versions;
         this.inventory = inventory;
         this.inference = inference;
         this.ttl = ttl;
@@ -72,25 +65,21 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public List<ProfilePeriod> resolve(AssetIdentity identity, ProfilePeriod declared) throws ProfileInferenceException
+    public AssetProfile resolve(AssetIdentity identity, AssetProfile declared, Settings settings) throws ProfileInferenceException
     {
-        return List.of(ProfilePeriod.of(declared.range(), this.inferOver(identity, declared)));
+        return this.infer(declared, (ScaphandreSettings) settings);
     }
 
     /**
-     * Infers the profile the cluster has now: keeping no history of what it inferred, the resolver evaluates any period
-     * with it.
+     * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
+     * host's history.
      */
-    /**
-     * @param period a period of a single version: the namespaces are those of its configuration
-     */
-    private synchronized AssetProfile inferOver(AssetIdentity identity, ProfilePeriod period) throws ProfileInferenceException
+    private synchronized AssetProfile infer(AssetProfile declared, ScaphandreSettings settings) throws ProfileInferenceException
     {
-        AssetProfile declared = period.profile();
         if (!(declared instanceof ScaphandreInferredProfile hints))
             return declared;
 
-        Set<String> namespaces = this.versions.settings(identity, period.range(), ScaphandreSettings.class).namespaces();
+        Set<String> namespaces = settings.namespaces();
         Instant now = this.clock.instant();
         if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
             return this.inferred.profile();

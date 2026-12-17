@@ -7,7 +7,6 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
@@ -35,6 +34,7 @@ import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ServerSpecification;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Duration;
 import java.util.*;
@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
 public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 {
     private final BoaviztaClient client;
-    private final AssetVersions versions;
+    private final AssetType type;
     private final TermResolver terms;
 
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
@@ -55,9 +55,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     private static final Logger logger = LoggerFactory.getLogger(BoaviztaEvaluationResolver.class);
 
-    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms, AssetVersions versions)
+    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms, AssetType type)
     {
-        this.versions = versions;
+        this.type = type;
         this.client = client;
         this.terms = terms;
     }
@@ -69,10 +69,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
-        AssetType type = this.versions.type(identity);
-        ServerProfile profile = (ServerProfile) evaluated;
+                ServerProfile profile = (ServerProfile) evaluated;
         KubernetesActivityData kubernetesActivityData = (KubernetesActivityData) activity;
 
         BoaviztaImpactResponse impactResponse;

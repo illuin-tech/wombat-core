@@ -6,7 +6,6 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
@@ -33,6 +32,7 @@ import tech.illuin.wombat.core.evaluation.impact.commons.Footprint;
 import tech.illuin.wombat.core.evaluation.impact.commons.ImpactProvider;
 import tech.illuin.wombat.core.evaluation.impact.commons.ServiceImpact;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMImpact;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.util.*;
 
@@ -41,16 +41,16 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 public class EcologitsEvaluationResolver implements WombatEvaluationResolver
 {
     private final EcologitsClient client;
-    private final AssetVersions versions;
+    private final AssetType type;
     private final TermResolver terms;
 
     /** Ecologits' world electricity mix, ISO 3166 having no code for the world. */
     private static final String WORLD_ZONE = "WOR";
     private static final Logger logger = LoggerFactory.getLogger(EcologitsEvaluationResolver.class);
 
-    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms, AssetVersions versions)
+    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms, AssetType type)
     {
-        this.versions = versions;
+        this.type = type;
         this.client = client;
         this.terms = terms;
     }
@@ -62,10 +62,9 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
-        AssetType type = this.versions.type(identity);
-        LLMProfile profile = (LLMProfile) evaluated;
+                LLMProfile profile = (LLMProfile) evaluated;
         LLMActivityData llmActivityData = (LLMActivityData) activity;
 
         List<ServiceImpact> serviceImpacts = new ArrayList<>();

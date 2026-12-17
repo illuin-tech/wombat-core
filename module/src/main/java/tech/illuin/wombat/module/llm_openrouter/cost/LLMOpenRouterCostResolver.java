@@ -5,7 +5,6 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
@@ -23,6 +22,7 @@ import tech.illuin.wombat.core.term.VariantRelation;
 import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.glossary.Glossary.Models;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.module.llm_metrics.cost.LLMSpendServiceCost;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 
@@ -43,13 +43,13 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
 {
     private final TermResolver terms;
-    private final AssetVersions versions;
+    private final AssetType type;
 
     private static final double MILLION = 1_000_000d;
 
-    public LLMOpenRouterCostResolver(TermResolver terms, AssetVersions versions)
+    public LLMOpenRouterCostResolver(TermResolver terms, AssetType type)
     {
-        this.versions = versions;
+        this.type = type;
         this.terms = terms;
     }
 
@@ -70,10 +70,9 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, ActivityData activity)
+    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData activity)
     {
-        AssetType type = this.versions.type(identity);
-        LLMActivityData llmActivityData = (LLMActivityData) activity;
+                LLMActivityData llmActivityData = (LLMActivityData) activity;
 
         List<ServiceCost> serviceCosts = new ArrayList<>();
         List<String> warnings = new ArrayList<>();

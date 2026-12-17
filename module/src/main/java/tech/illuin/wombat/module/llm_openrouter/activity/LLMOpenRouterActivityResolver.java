@@ -31,6 +31,8 @@ import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsQuery;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsQuery.Filter;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsResponse;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsResponse.Row;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -88,9 +90,19 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        LLMOpenRouterProfile profile = (LLMOpenRouterProfile) declared;
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<LLMOpenRouterProfile> version : profile.as(LLMOpenRouterProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
+
+    /**
+     * Resolves the activity over {@code range}, over which the asset declared {@code profile}.
+     */
+    private Optional<AssetActivity> resolve(AssetIdentity identity, LLMOpenRouterProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
+    {
         BucketWidth width = BucketWidth.of(range);
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
         Set<String> profileModels = new LinkedHashSet<>();

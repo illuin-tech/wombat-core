@@ -4,6 +4,7 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.module.AssetProcessor;
+import tech.illuin.wombat.core.module.Settings;
 
 public interface WombatEvaluationResolver extends AssetProcessor
 {
@@ -20,12 +21,12 @@ public interface WombatEvaluationResolver extends AssetProcessor
     }
 
     /**
-     * Evaluates {@code activity}, which the asset identified by {@code identity} had while its profile was {@code profile}.
-     * <p>
-     * The profile is the one, declared or inferred, the asset had over the activity's range; its type and its
-     * configuration then are read through {@link tech.illuin.wombat.core.module.WombatServices#versions()}.
+     * Evaluates {@code activity}, one bucket of what the asset identified by {@code identity} did, with what the asset
+     * had over it.
      *
-     * @param profile the profile the asset is evaluated with, which this resolver {@link #acceptProfile accepts}
+     * @param profile  the profile, declared or inferred, the asset is evaluated with over the activity's range, which this
+     *                 resolver {@link #acceptProfile accepts}
+     * @param settings the settings the asset had over the activity's range
      */
-    AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, ActivityData activity) throws WombatEvaluationException;
+    AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData activity) throws WombatEvaluationException;
 }

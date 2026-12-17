@@ -110,7 +110,7 @@ public final class ConformanceCore
         @Override
         public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
         {
-            return Optional.of((services, asset) -> this.engine.resolver());
+            return Optional.of((services, asset) -> this.engine.resolver(asset.type()));
         }
     }
 

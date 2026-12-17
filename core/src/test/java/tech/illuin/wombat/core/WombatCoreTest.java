@@ -333,13 +333,13 @@ class WombatCoreTest
 
     private static WombatEvaluationResolver impactResolver(String module)
     {
-        return (asset, profile, data) -> new LabeledImpact(module, asset, data.range());
+        return (asset, profile, settings, data) -> new LabeledImpact(module, asset, data.range());
     }
 
     /**
      * Stands in for the activity a family module resolves for every asset of its family, e.g. out of the metric store.
      */
-    private static final WombatActivityResolver ACTIVITY = (asset, profile, range, filter) -> Optional.of(new AssetActivity(
+    private static final WombatActivityResolver ACTIVITY = (asset, profile, settings, range, filter) -> Optional.of(new AssetActivity(
         asset,
         List.of(new LLMActivityData(
             ActivityRegime.MODELED,
@@ -366,7 +366,7 @@ class WombatCoreTest
         }
 
         @Override
-        public AssetEvaluation resolve(AssetIdentity asset, AssetProfile profile, ActivityData activity)
+        public AssetEvaluation resolve(AssetIdentity asset, AssetProfile profile, Settings settings, ActivityData activity)
         {
             throw new IllegalStateException("A resolver accepting no asset should never be asked to resolve one");
         }

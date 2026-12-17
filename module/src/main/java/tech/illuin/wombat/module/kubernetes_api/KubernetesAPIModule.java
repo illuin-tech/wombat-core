@@ -65,8 +65,7 @@ public class KubernetesAPIModule implements WombatModule
     public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
     {
         return Optional.of((services, asset) -> new KubernetesProfileResolver(
-            new KubernetesClusterInventory(() -> KubernetesClientConfig.create(asset, services.secrets())),
-            services.versions()
+            new KubernetesClusterInventory(() -> KubernetesClientConfig.create(asset, services.secrets()))
         ));
     }
 }

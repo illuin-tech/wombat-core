@@ -24,10 +24,14 @@ import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
 import tech.illuin.wombat.module.llm_anthropic.connector.AnthropicAdminClient;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
 
 import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
@@ -52,9 +56,19 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        LLMAnthropicProfile profile = (LLMAnthropicProfile) declared;
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<LLMAnthropicProfile> version : profile.as(LLMAnthropicProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
+
+    /**
+     * Resolves the activity over {@code range}, over which the asset declared {@code profile}.
+     */
+    private Optional<AssetActivity> resolve(AssetIdentity identity, LLMAnthropicProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
+    {
         Map<String, Map<Long, TokenUsage>> usage = fetch(this.client, profile, range.start(), range.end(), BucketWidth.forResolution(range.resolution()), identity.id());
         Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
 

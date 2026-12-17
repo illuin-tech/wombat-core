@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.conformance.canonical;
 
-import tech.illuin.wombat.module.TestVersions;
+import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
+import tech.illuin.wombat.core.asset.type.AssetType;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -40,7 +41,7 @@ public final class CanonicalBoavizta implements CanonicalEngine
     private final URI uri;
     private final HttpClient http;
     private final ObjectMapper mapper;
-    private final WombatEvaluationResolver resolver;
+    private final BoaviztaClient client;
 
     /**
      * Boavizta rounds each figure to the precision it claims for it, down to 2 significant digits: the canonical figure
@@ -58,7 +59,7 @@ public final class CanonicalBoavizta implements CanonicalEngine
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         /* Decimals as sent, so that each figure's last digit tells how Boavizta rounded it */
         this.mapper = JsonMapper.builderWithJackson2Defaults().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
-        this.resolver = new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(uri.toString(), null), TermResolver.DIRECT, TestVersions.ANY);
+        this.client = BoaviztaClientConfig.create(uri.toString(), null);
     }
 
     @Override
@@ -68,9 +69,9 @@ public final class CanonicalBoavizta implements CanonicalEngine
     }
 
     @Override
-    public WombatEvaluationResolver resolver()
+    public WombatEvaluationResolver resolver(AssetType type)
     {
-        return this.resolver;
+        return new BoaviztaEvaluationResolver(this.client, TermResolver.DIRECT, type);
     }
 
     @Override

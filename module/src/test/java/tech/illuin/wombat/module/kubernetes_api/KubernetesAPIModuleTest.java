@@ -1,7 +1,6 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.module.TestVersions;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
@@ -25,7 +24,6 @@ import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolve
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
 import tech.illuin.wombat.module.kubernetes_api.source.KubernetesAPISource;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -127,7 +125,7 @@ public class KubernetesAPIModuleTest
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
             Map.of()
-        ).withVersions(TestVersions.ANY);
+        );
     }
 
     private static Asset asset()

@@ -20,7 +20,9 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ContainerLocation;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
-import tech.illuin.wombat.core.module.AssetVersions;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.Versioned;
 
 import java.util.*;
 
@@ -29,18 +31,18 @@ import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
 public class KubernetesActivityResolver implements WombatActivityResolver
 {
     private final KubernetesMetricResolver metricResolver;
-    private final AssetVersions versions;
+    private final AssetType type;
 
     private static final Logger logger = LoggerFactory.getLogger(KubernetesActivityResolver.class);
 
     /**
-     * @param versions tells the type of the assets resolved, whose regime the activity has: this resolver serves the
+     * @param type the type of the asset this resolver is built for
      *                 whole family
      */
-    public KubernetesActivityResolver(KubernetesMetricResolver metricResolver, AssetVersions versions)
+    public KubernetesActivityResolver(KubernetesMetricResolver metricResolver, AssetType type)
     {
         this.metricResolver = metricResolver;
-        this.versions = versions;
+        this.type = type;
     }
 
     @Override
@@ -50,11 +52,11 @@ public class KubernetesActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, AssetProfile declared, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         List<String> assetIds = List.of(identity.id());
         Set<String> serviceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
-        ActivityRegime regime = this.versions.type(identity).regime();
+        ActivityRegime regime = this.type.regime();
 
         List<TimeRange> slots = range.split();
 

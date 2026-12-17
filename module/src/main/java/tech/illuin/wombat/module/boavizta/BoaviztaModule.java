@@ -57,7 +57,7 @@ public class BoaviztaModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(client(services), services.terms(), services.versions()));
+        return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(client(services), services.terms(), asset.type()));
     }
 
     private static BoaviztaClient client(WombatServices services)

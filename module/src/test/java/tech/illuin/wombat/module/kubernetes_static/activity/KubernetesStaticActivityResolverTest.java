@@ -1,8 +1,8 @@
 package tech.illuin.wombat.module.kubernetes_static.activity;
 
+import tech.illuin.wombat.core.asset.Versioned;
 import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.module.TestVersions;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
@@ -57,7 +57,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-01T02:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofHours(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
         assertTrue(result.isPresent());
 
         AssetActivity activity = result.get();
@@ -80,8 +80,8 @@ public class KubernetesStaticActivityResolverTest
         Asset asset = Asset.of(AssetIdentity.of("k8s-static-1", "env-test", KubernetesStaticModule.TYPE), KubernetesStaticModule.TYPE, new KubernetesStaticProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5), ZoneOffset.UTC, List.of(new ConstantScenario(0.25, null))), Settings.NONE);
         TimeRange range = new TimeRange(Instant.parse("2026-11-01T00:00:00Z"), Instant.parse("2026-11-01T01:00:00Z"), Duration.ofHours(1));
 
-        KubernetesActivityData named = (KubernetesActivityData) this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, filter("k8s-static-1")).orElseThrow().activity().getFirst();
-        KubernetesActivityData other = (KubernetesActivityData) this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, filter("api")).orElseThrow().activity().getFirst();
+        KubernetesActivityData named = (KubernetesActivityData) this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, filter("k8s-static-1")).orElseThrow().activity().getFirst();
+        KubernetesActivityData other = (KubernetesActivityData) this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, filter("api")).orElseThrow().activity().getFirst();
 
         assertEquals(Map.of("k8s-static-1", 1.0), named.containerShares());
         assertEquals(Map.of(), other.containerShares());
@@ -109,7 +109,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-02T00:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofHours(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
         assertTrue(result.isPresent());
 
         List<KubernetesActivityData> slots = result.get().activity().stream()
@@ -145,7 +145,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-01T01:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofHours(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
         assertTrue(result.isPresent());
 
         AssetActivity activity = result.get();
@@ -176,7 +176,7 @@ public class KubernetesStaticActivityResolverTest
         Instant end = Instant.parse("2026-11-02T00:00:00Z");
         TimeRange range = new TimeRange(start, end, Duration.ofDays(1));
 
-        Optional<AssetActivity> result = this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
         assertTrue(result.isPresent());
 
         AssetActivity activity = result.get();
@@ -226,7 +226,7 @@ public class KubernetesStaticActivityResolverTest
     /* The load integrated over the range, in node-hours at full load */
     private double loadHours(Asset asset, TimeRange range)
     {
-        return this.resolver.resolve(TestVersions.identity(asset), asset.profile(), range, null).orElseThrow().activity().stream()
+        return this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null).orElseThrow().activity().stream()
             .map(a -> (KubernetesActivityData) a)
             .mapToDouble(a -> ((RelativeCPUUsage) a.cpuUsage()).ratio() * a.range().resolution().toSeconds() / 3600.0)
             .sum();

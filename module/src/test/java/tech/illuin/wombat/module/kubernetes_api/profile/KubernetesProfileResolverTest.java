@@ -1,11 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
-import tech.illuin.wombat.core.activity.commons.TimeRange;
-import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
-import tech.illuin.wombat.core.asset.AssetVersion;
-import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
@@ -15,7 +11,6 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
-import tech.illuin.wombat.core.asset.profile.RecordedProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
@@ -55,20 +50,6 @@ class KubernetesProfileResolverTest
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
     private final KubernetesProfileResolver resolver = new KubernetesProfileResolver(
         this.inventory,
-        new AssetVersions()
-        {
-            @Override
-            public AssetType type(AssetIdentity identity)
-            {
-                return TYPE;
-            }
-
-            @Override
-            public AssetVersion at(AssetIdentity identity, TimeRange range)
-            {
-                return AssetVersion.of(range, null, new KubernetesAPISettings(new KubernetesAPIServiceAccountAuth(), Set.of("payments"), Optional.empty(), null));
-            }
-        },
         this.inference,
         Duration.ofHours(1),
         new Clock() {
@@ -93,21 +74,18 @@ class KubernetesProfileResolverTest
     );
 
     @Test
-    void itsInferredProfilesAreRecordedInTheNeutralForm_andReadBack()
+    void itsInferredProfilesAreRecordedInTheNeutralForm()
     {
         InferredCloudServerProfile inferred = new InferredCloudServerProfile(
             ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of("mixed nodes")
         );
 
-        RecordedProfile recorded = this.resolver.record(inferred).orElseThrow();
-        CloudServerProfile restored = assertInstanceOf(CloudServerProfile.class, this.resolver.restore(recorded).orElseThrow());
+        CloudServerProfile recorded = assertInstanceOf(CloudServerProfile.class, RecordedServerProfile.of(inferred).orElseThrow());
 
-        assertEquals(RecordedServerProfile.FORMAT, recorded.format());
-        assertEquals(CloudInstanceId.of("m5.xlarge"), restored.instanceType());
-        assertEquals(3, restored.nodeCount());
-        InferredProfile restoredInferred = assertInstanceOf(InferredProfile.class, restored);
-        assertEquals(KubernetesProfileOrigin.NODES.describe(), restoredInferred.origin().describe());
-        assertEquals(List.of("mixed nodes"), restoredInferred.warnings());
+        assertEquals(CloudInstanceId.of("m5.xlarge"), recorded.instanceType());
+        assertEquals(3, recorded.nodeCount());
+        InferredProfile recordedInferred = assertInstanceOf(InferredProfile.class, recorded);
+        assertEquals(KubernetesProfileOrigin.NODES.describe(), recordedInferred.origin().describe());
     }
 
     @Test
@@ -170,7 +148,7 @@ class KubernetesProfileResolverTest
 
     private static Asset asset(AssetProfile profile)
     {
-        return Asset.of(AssetIdentity.of("cluster", "env", TYPE), TYPE, profile, Settings.NONE);
+        return Asset.of(AssetIdentity.of("cluster", "env", TYPE), TYPE, profile, new KubernetesAPISettings(new KubernetesAPIServiceAccountAuth(), Set.of("payments"), Optional.empty(), null));
     }
 
     private record Hints(Country location, Lifetime lifespan) implements InferableServerProfile {}
