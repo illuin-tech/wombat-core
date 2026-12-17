@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_openrouter.activity;
 
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.TestVersions;
 import feign.FeignException;
 import feign.Request;
@@ -22,7 +23,7 @@ import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.term.InMemoryTermResolver;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.TermResolver;
-import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterProfile;
 import tech.illuin.wombat.module.llm_openrouter.connector.OpenRouterClient;
@@ -86,7 +87,7 @@ class LLMOpenRouterActivityResolverTest
     void namesTheAuthorOfAMovingAliasWithoutItsTilde() throws WombatActivityException
     {
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", "~google/gemini-carbon-latest", 10, 0, 10, 1));
-        LLMOpenRouterAsset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
+        Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
 
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(TestVersions.identity(unscoped), unscoped.profile(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
@@ -130,7 +131,7 @@ class LLMOpenRouterActivityResolverTest
             row("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1), batch("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1),
             row("2026-12-01T00:00:00.000Z", QWEN, 10, 0, 10, 1), batch("2026-12-01T00:00:00.000Z", QWEN, 10, 0, 10, 1)
         );
-        LLMOpenRouterAsset scoped = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN + ":batch")), null, null));
+        Asset scoped = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN + ":batch")), null, null));
 
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(TestVersions.identity(scoped), scoped.profile(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
@@ -142,7 +143,7 @@ class LLMOpenRouterActivityResolverTest
     void keepsOnlyTheServicesTheFilterKeeps_queryingTheirModels() throws WombatActivityException
     {
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1), batch("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1));
-        LLMOpenRouterAsset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
+        Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
 
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(TestVersions.identity(unscoped), unscoped.profile(), THREE_HOURS, keeping(SONNET + ":batch")).orElseThrow().activity().getFirst();
 
@@ -170,7 +171,7 @@ class LLMOpenRouterActivityResolverTest
     void sendsNoFilterWhenTheProfileHasNone() throws WombatActivityException
     {
         this.fixture.respond();
-        LLMOpenRouterAsset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
+        Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
 
         this.resolver.resolve(TestVersions.identity(unscoped), unscoped.profile(), THREE_HOURS, null);
 
@@ -182,7 +183,7 @@ class LLMOpenRouterActivityResolverTest
     void queriesTheProfileModelsResolvedIntoPermaslugs() throws WombatActivityException
     {
         this.fixture.respond();
-        LLMOpenRouterAsset written = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(SONNET), ModelId.of("openrouter:" + QWEN), ModelId.of("mistral/unlisted")), null, null));
+        Asset written = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(SONNET), ModelId.of("openrouter:" + QWEN), ModelId.of("mistral/unlisted")), null, null));
 
         this.resolver.resolve(TestVersions.identity(written), written.profile(), THREE_HOURS, null);
 
@@ -193,7 +194,7 @@ class LLMOpenRouterActivityResolverTest
     @Test
     void queriesNothingWhenOpenRouterListsNoModelOfTheProfile() throws WombatActivityException
     {
-        LLMOpenRouterAsset unlisted = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of("mistral/unlisted")), null, null));
+        Asset unlisted = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of("mistral/unlisted")), null, null));
 
         assertTrue(this.resolver.resolve(TestVersions.identity(unlisted), unlisted.profile(), THREE_HOURS, null).isEmpty());
         verifyNoInteractions(this.client);
@@ -203,8 +204,8 @@ class LLMOpenRouterActivityResolverTest
     void queriesTheServicesTheFilterKeeps_withinThoseOfTheProfile() throws WombatActivityException
     {
         this.fixture.respond();
-        LLMOpenRouterAsset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
-        LLMOpenRouterAsset scoped = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN)), null, null));
+        Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
+        Asset scoped = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN)), null, null));
 
         this.resolver.resolve(TestVersions.identity(unscoped), unscoped.profile(), THREE_HOURS, keeping(QWEN));
         this.resolver.resolve(TestVersions.identity(scoped), scoped.profile(), THREE_HOURS, keeping(QWEN, "mistral/unlisted"));
@@ -418,18 +419,16 @@ class LLMOpenRouterActivityResolverTest
         return new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("openrouter", Set.of(serviceIds)))));
     }
 
-    private static LLMOpenRouterAsset asset(LLMOpenRouterProfile profile)
+    private static Asset asset(LLMOpenRouterProfile profile)
     {
-        return new LLMOpenRouterAsset(
-            AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), null, null, SecretKey.of("OPENROUTER_MANAGEMENT_KEY"), profile
-        );
+        return Asset.of(AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), LLMOpenRouterModule.TYPE, profile, new LLMOpenRouterSettings(null, null, SecretKey.of("OPENROUTER_MANAGEMENT_KEY")));
     }
 
     /** An asset scoped by every filter, and a client answering every query alike while recording them */
     private static final class LLMOpenRouterResolverFixture
     {
         private final OpenRouterClient client;
-        private final LLMOpenRouterAsset asset = asset(new LLMOpenRouterProfile(FRANCE, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN)), List.of("prod"), List.of("key-1")));
+        private final Asset asset = asset(new LLMOpenRouterProfile(FRANCE, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN)), List.of("prod"), List.of("key-1")));
 
         private LLMOpenRouterResolverFixture(OpenRouterClient client)
         {

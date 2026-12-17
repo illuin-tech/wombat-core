@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.llm_prometheus;
 
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -35,16 +36,22 @@ public class LLMPrometheusModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends AssetProfile>> profileClass()
     {
-        return Optional.of(LLMPrometheusAsset.class);
+        return Optional.of(LLMPrometheusProfile.class);
+    }
+
+    @Override
+    public Optional<Class<? extends Settings>> settingsClass()
+    {
+        return Optional.of(LLMPrometheusSettings.class);
     }
 
     @Override
     public Optional<ProcessorFactory<WombatSource>> source()
     {
         return Optional.of((services, asset) -> new LLMPrometheusSource(
-            PrometheusClientConfig.create((LLMPrometheusAsset) asset, services.secrets())
+            PrometheusClientConfig.create((LLMPrometheusSettings) asset.settings(), services.secrets())
         ));
     }
 }

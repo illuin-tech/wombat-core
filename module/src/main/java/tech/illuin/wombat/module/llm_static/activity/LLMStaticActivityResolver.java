@@ -14,7 +14,6 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.Scenario;
 import tech.illuin.wombat.module.llm_static.scenario.evaluator.CompositeScenarioEvaluator;
@@ -64,7 +63,7 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMStaticAsset;
+        return asset.profile() instanceof LLMStaticProfile;
     }
 
     @Override

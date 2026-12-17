@@ -8,7 +8,7 @@ import tech.illuin.wombat.core.asset.profile.RecordedProfilePeriod;
 import java.util.List;
 
 /**
- * Tells which versions an asset had over time, each a profile and a configuration, so that each part of a range is
+ * Tells which versions an asset had over time, each a profile and settings, so that each part of a range is
  * resolved and evaluated with what the asset declared then rather than with what it declares now.
  * <p>
  * A declared profile asking to be inferred is resolved afterwards, version by version: with the profiles the host

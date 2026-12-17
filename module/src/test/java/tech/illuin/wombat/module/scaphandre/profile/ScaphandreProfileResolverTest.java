@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.scaphandre.profile;
 
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.TestVersions;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.ProfileResolution;
@@ -14,7 +15,7 @@ import tech.illuin.wombat.module.kubernetes_api.profile.InferredBareServerProfil
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileInference;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileOrigin;
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
-import tech.illuin.wombat.module.scaphandre.ScaphandreAsset;
+import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
 import tech.illuin.wombat.module.scaphandre.ScaphandreBareServerProfile;
 import tech.illuin.wombat.module.scaphandre.ScaphandreInferredProfile;
 import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
@@ -66,7 +67,7 @@ class ScaphandreProfileResolverTest
         PrometheusClient client = mock(PrometheusClient.class);
         when(client.query(anyString())).thenReturn(vector());
         ScaphandreProfileResolver resolver = this.resolver(client);
-        ScaphandreAsset asset = asset(ScaphandreInferredProfile.DEFAULT);
+        Asset asset = asset(ScaphandreInferredProfile.DEFAULT);
 
         assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(resolver, asset));
     }
@@ -76,7 +77,7 @@ class ScaphandreProfileResolverTest
     {
         PrometheusClient client = prometheus(96, 256 * GIB);
         ScaphandreProfileResolver resolver = this.resolver(client);
-        ScaphandreAsset asset = asset(ScaphandreInferredProfile.DEFAULT);
+        Asset asset = asset(ScaphandreInferredProfile.DEFAULT);
 
         AssetProfile first = ProfileResolution.resolveNow(resolver, asset);
         assertSame(first, ProfileResolution.resolveNow(resolver, asset));
@@ -130,8 +131,8 @@ class ScaphandreProfileResolverTest
         return client;
     }
 
-    private static ScaphandreAsset asset(ScaphandreServerProfile profile)
+    private static Asset asset(ScaphandreServerProfile profile)
     {
-        return new ScaphandreAsset(AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), "http://prometheus", null, null, null, null, null, null, Period.ZERO, profile);
+        return Asset.of(AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), ScaphandreModule.TYPE, profile, new ScaphandreSettings("http://prometheus", null, null, null, null, null, null, Period.ZERO));
     }
 }

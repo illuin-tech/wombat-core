@@ -1,7 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_static;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -34,9 +34,9 @@ public class KubernetesStaticModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends AssetProfile>> profileClass()
     {
-        return Optional.of(KubernetesStaticAsset.class);
+        return Optional.of(KubernetesStaticProfile.class);
     }
 
     @Override

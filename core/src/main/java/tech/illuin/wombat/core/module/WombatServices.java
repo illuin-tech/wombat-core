@@ -4,11 +4,9 @@ import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.term.TermResolver;
 
-import java.util.HashSet;
-import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * System components handed to every {@link ProcessorFactory}, whichever asset it builds a processor for.
@@ -18,9 +16,9 @@ import java.util.Set;
  * @param secrets  the credentials assets reference by key
  * @param metrics  the metrics sourced so far, for the components resolving activity out of them
  * @param terms    the translation of terms, for the components calling a system with a vocabulary of its own
- * @param settings the settings of the modules that have some, at most one per module; a module given none applies its
- *                 defaults
- * @param versions the type and the versions of the assets being resolved, their configuration in particular: the host
+ * @param settings the settings of the modules that have some, by the name of their module's type; a module given none
+ *                 applies its defaults
+ * @param versions the type and the versions of the assets being resolved, their settings in particular: the host
  *                 gives {@link AssetVersions#UNBOUND}, which each {@link tech.illuin.wombat.core.evaluation.AssetEvaluator}
  *                 replaces with its own
  */
@@ -28,7 +26,7 @@ public record WombatServices(
     SecretResolver secrets,
     MetricResolvers metrics,
     TermResolver terms,
-    List<ModuleSettings> settings,
+    Map<String, Settings> settings,
     AssetVersions versions
 ) {
     public WombatServices
@@ -36,19 +34,12 @@ public record WombatServices(
         Objects.requireNonNull(secrets, "secrets cannot be null");
         Objects.requireNonNull(metrics, "metrics cannot be null");
         Objects.requireNonNull(terms, "terms cannot be null");
-        settings = List.copyOf(Objects.requireNonNull(settings, "settings cannot be null"));
+        settings = Map.copyOf(Objects.requireNonNull(settings, "settings cannot be null"));
         versions = Objects.requireNonNullElse(versions, AssetVersions.UNBOUND);
-
-        Set<String> names = new HashSet<>();
-        for (ModuleSettings entry : settings)
-        {
-            if (!names.add(entry.type().name()))
-                throw new IllegalArgumentException("settings were given twice for module " + entry.type().name());
-        }
     }
 
     /** Services whose versions are {@link AssetVersions#UNBOUND}, until an evaluator binds them. */
-    public WombatServices(SecretResolver secrets, MetricResolvers metrics, TermResolver terms, List<ModuleSettings> settings)
+    public WombatServices(SecretResolver secrets, MetricResolvers metrics, TermResolver terms, Map<String, Settings> settings)
     {
         this(secrets, metrics, terms, settings, AssetVersions.UNBOUND);
     }
@@ -64,17 +55,15 @@ public record WombatServices(
     /**
      * @return the settings given for the module of type {@code type}, empty when it was given none
      */
-    public Optional<ModuleSettings> settings(ModuleType type)
+    public Optional<Settings> settings(ModuleType type)
     {
-        return this.settings.stream()
-            .filter(entry -> entry.type().name().equals(type.name()))
-            .findFirst();
+        return Optional.ofNullable(this.settings.get(type.name()));
     }
 
     /**
      * @return the settings given for the module of type {@code type}, cast to {@code expected}, empty when it was given none
      */
-    public <S extends ModuleSettings> Optional<S> settings(ModuleType type, Class<S> expected)
+    public <S extends Settings> Optional<S> settings(ModuleType type, Class<S> expected)
     {
         return this.settings(type).map(expected::cast);
     }

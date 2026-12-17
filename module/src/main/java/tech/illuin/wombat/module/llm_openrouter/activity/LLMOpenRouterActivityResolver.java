@@ -22,7 +22,7 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.TermResolver;
-import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterProfile;
 import tech.illuin.wombat.module.llm_openrouter.catalog.OpenRouterCatalog;
@@ -84,7 +84,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMOpenRouterAsset;
+        return asset.settings() instanceof LLMOpenRouterSettings;
     }
 
     @Override

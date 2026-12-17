@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kepler;
 
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -37,7 +38,8 @@ class KeplerModuleTest
     void declaresTheKeplerAssetType()
     {
         assertEquals(KeplerModule.TYPE, this.module.type());
-        assertEquals(Optional.of(KeplerAsset.class), this.module.assetClass());
+        assertEquals(Optional.of(KeplerServerProfile.class), this.module.profileClass());
+        assertEquals(Optional.of(KeplerSettings.class), this.module.settingsClass());
     }
 
     @Test
@@ -73,16 +75,12 @@ class KeplerModuleTest
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            List.of()
+            Map.of()
         );
     }
 
-    static KeplerAsset asset(String username, String passwordEnv)
+    static Asset asset(String username, String passwordEnv)
     {
-        return new KeplerAsset(
-            AssetIdentity.of("cluster", "env", KeplerModule.TYPE),
-            "http://prometheus", null, username, SecretKey.of(passwordEnv), null, null, null, null, Period.ZERO,
-            new KeplerBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null)
-        );
+        return Asset.of(AssetIdentity.of("cluster", "env", KeplerModule.TYPE), KeplerModule.TYPE, new KeplerBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null), new KeplerSettings("http://prometheus", null, username, SecretKey.of(passwordEnv), null, null, null, null, Period.ZERO));
     }
 }

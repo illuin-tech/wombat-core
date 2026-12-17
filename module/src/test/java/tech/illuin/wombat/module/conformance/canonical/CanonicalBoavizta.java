@@ -1,11 +1,12 @@
 package tech.illuin.wombat.module.conformance.canonical;
 
 import tech.illuin.wombat.module.TestVersions;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
@@ -56,7 +57,7 @@ public final class CanonicalBoavizta implements CanonicalEngine
         /* No h2c upgrade: the sidecars' servers drop the body of an upgraded POST */
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
         /* Decimals as sent, so that each figure's last digit tells how Boavizta rounded it */
-        this.mapper = new ObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        this.mapper = JsonMapper.builderWithJackson2Defaults().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
         this.resolver = new BoaviztaEvaluationResolver(BoaviztaClientConfig.create(uri.toString(), null), TermResolver.DIRECT, TestVersions.ANY);
     }
 

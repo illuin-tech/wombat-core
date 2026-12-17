@@ -134,9 +134,9 @@ A module can also provide a `WombatProfileResolver`, which resolves the profile 
 
 Resolvers are handed an asset's identity, never the asset: what they read of it may have changed since the range they resolve. An asset declares two things that may change over time and that resolvers read:
 * its `AssetProfile`: hardware and usage, e.g. the nodes its cluster runs on ; handed to the resolvers as an argument
-* its `AssetConfiguration` (`Asset#configuration()`, `AssetConfiguration.NONE` by default): the settings its resolvers read when resolving, e.g. the scope a usage API is queried over (`LLMVertexAIConfiguration`) or the namespaces a profile is inferred from (`NamespacesConfiguration`). An asset derives it from its own fields, so that its definition does not change. Settings only read when a factory builds a component (URLs, proxies, secret keys) are not part of it: they stay the asset's current ones. A configuration names its JSON properties after the asset fields it is derived from, with their values (e.g. `NamespacesConfiguration.namespaces` is the asset's `namespaces`): a host may rely on it to store the configuration apart from the rest of the asset, as the Wombat app does
+* its `Settings` (`Asset#settings()`, `Settings.NONE` when its module declares none): an instance of its module's `settingsClass()`, e.g. the scope a usage API is queried over or the namespaces a profile is inferred from. The module's own settings are of the same class. Those a factory reads when it builds a component (URLs, proxies, secret keys) are settings too: the factory reads the current ones
 
-An asset has a new `AssetVersion` (a `TimeRange`, a profile and a configuration) whenever either changes: the `AssetEvaluator` evaluates each part of a range with the version the asset had then. A host tells it which versions each asset had over time with a `VersionHistory` (`WombatCore.createEvaluator(VersionHistory)`; by default, `VersionHistory.CURRENT` evaluates every range with the asset as it is now). The evaluator splits the requested range into one segment per version, aligned on the range's buckets: a bucket a change falls into takes the version active at its middle, and consecutive buckets with the same profile and configuration are kept together. Each resolver call is thus over a range of a single version, whose configuration and asset type the resolver reads from `WombatServices#versions()` (`AssetVersions`): `type(identity)`, `at(identity, range)` and `configuration(identity, range, expected)`, asked for the range it was handed or a part of it. The host hands the services with `AssetVersions.UNBOUND`, which each evaluator replaces with its own. The evaluator resolves the activity of each version with its declared profile, then takes the profiles inferred over that version, and evaluates each bucket with the one active then. Inferred profiles come from `VersionHistory#inferred` when the host recorded some for that version, else from the `WombatProfileResolver`, if any: one keeping no history of what it inferred returns a single period, with the profile inferred now.
+An asset has a new `AssetVersion` (a `TimeRange`, a profile and settings) whenever either changes: the `AssetEvaluator` evaluates each part of a range with the version the asset had then. A host tells it which versions each asset had over time with a `VersionHistory` (`WombatCore.createEvaluator(VersionHistory)`; by default, `VersionHistory.CURRENT` evaluates every range with the asset as it is now). The evaluator splits the requested range into one segment per version, aligned on the range's buckets: a bucket a change falls into takes the version active at its middle, and consecutive buckets with the same profile and settings are kept together. Each resolver call is thus over a range of a single version, whose settings and asset type the resolver reads from `WombatServices#versions()` (`AssetVersions`): `type(identity)`, `at(identity, range)` and `settings(identity, range, expected)`, asked for the range it was handed or a part of it. The host hands the services with `AssetVersions.UNBOUND`, which each evaluator replaces with its own. The evaluator resolves the activity of each version with its declared profile, then takes the profiles inferred over that version, and evaluates each bucket with the one active then. Inferred profiles come from `VersionHistory#inferred` when the host recorded some for that version, else from the `WombatProfileResolver`, if any: one keeping no history of what it inferred returns a single period, with the profile inferred now.
 
 A host records the inferred profiles over time by calling `AssetEvaluator#recordProfile(asset)`, which tells the profile the asset's resolver infers now as a `RecordedProfile` (a `format` and a `payload`), and handing them back through `VersionHistory#inferred`: the host keeps them without reading them, the resolver reads them back (`WombatProfileResolver#restore`). By default, inferred server profiles are recorded in a neutral form owned by the core (`RecordedServerProfile`, format `wombat.server.v1`): the hardware, location, lifespan and node count, the origin and the warnings, read back as core records, so that a recorded profile stays readable whatever the module that inferred it becomes. A module recording more, or profiles that are not a server's (e.g. LLM ones), overrides `record` and `restore` in its own resolver with a format of its own, which its later releases keep reading: nothing in the core or the host changes. A recorded profile that cannot be read back is inferred as it is now. An evaluation resolver tells which profiles it can evaluate with `acceptProfile`: a bucket whose profile it rejects fails the asset's evaluation over that bucket.
 
@@ -253,7 +253,7 @@ LLMMetricResolver llmMetricResolver = new MicrometerLLMMetricResolver(meterRegis
 The `WombatCore` is handed `WombatServices`, the system components made available to modules:
 * the `SecretResolver` modules use to read the credentials their assets reference by key (an API key, a password, etc.). `SecretResolver.standard()` reads them from the process environment. It only reads variables prefixed with `WOMBAT_ASSET_SECRET_`: the key `PROM_PASSWORD` reads `WOMBAT_ASSET_SECRET_PROM_PASSWORD`, so an asset cannot reach the other variables of the process.
 * the `MetricResolvers`, the read side of the metric store the `WombatMetricPersister` writes to, from which the `kubernetes-metrics` and `llm-metrics` modules resolve the activity of sourced assets
-* the `ModuleSettings` of the modules that have some, e.g. the endpoint of a self-hosted BoaviztAPI ; a module given none applies its defaults
+* the `Settings` of the modules that have some, by the name of their module's type, e.g. the endpoint of a self-hosted BoaviztAPI ; a module given none applies its defaults
 * the `AssetVersions` of the assets being resolved, which the host leaves to the core: each evaluator binds its own, see [core components](#core-components)
 
 Every part of the pipeline comes from a module, the [family modules](#family-modules) included. Assets whose type has no module component, and no family module component, for a given part are not evaluated for that part, and an error is logged once, when the `WombatCore` is built.
@@ -284,9 +284,9 @@ Both the `AssetMonitor` and the `AssetEvaluator` read the context on every call:
 
 ### Custom Module
 
-Custom modules enable tracking domain-specific assets , integrating custom activity modeling or even custom impact/cost resolving. To create a custom module, define an `Asset` with its profile, implement `WombatModule`, and provide factories for the relevant components (such as a `WombatActivityResolver`).
+Custom modules enable tracking domain-specific assets , integrating custom activity modeling or even custom impact/cost resolving. To create a custom module, define the profile of your asset-type, and its settings if it has some, implement `WombatModule`, and provide factories for the relevant components (such as a `WombatActivityResolver`).
 
-A module bringing a methodology for a whole family rather than an asset-type, e.g. another impact estimation for LLMs, returns a `FamilyType` from `type()`, declares no asset class, and provides the same factories: see the [Ecologits module](module/src/main/java/tech/illuin/wombat/module/ecologits/EcologitsModule.java) for one with its own `ModuleSettings`.
+A module bringing a methodology for a whole family rather than an asset-type, e.g. another impact estimation for LLMs, returns a `FamilyType` from `type()`, declares no profile class, and provides the same factories: see the [Ecologits module](module/src/main/java/tech/illuin/wombat/module/ecologits/EcologitsModule.java) for one with its own `Settings`.
 
 A module can give a short Markdown `description` saying what it is for, with a link to its documentation.
 
@@ -313,7 +313,7 @@ public class MySimulationModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass() { return Optional.of(MySimulationAsset.class); }
+    public Optional<Class<? extends AssetProfile>> profileClass() { return Optional.of(MySimulationProfile.class); }
 
     @Override
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
@@ -322,27 +322,19 @@ public class MySimulationModule implements WombatModule
     }
 }
 
-public record MySimulationAsset(
-    AssetIdentity identity,
-    @Valid MySimulationProfile profile
-) implements Asset {
-    @Override
-    public AssetType type() { return MySimulationModule.TYPE; }
-
-    public record MySimulationProfile(
-        ModelProviderId provider,
-        ModelId model,
-        Country location,
-        long baseTokens
-    ) implements LLMProfile {}
-}
+public record MySimulationProfile(
+    ModelProviderId provider,
+    ModelId model,
+    Country location,
+    long baseTokens
+) implements LLMProfile {}
 
 public class MySimulationActivityResolver implements WombatActivityResolver
 {
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof MySimulationAsset;
+        return asset.profile() instanceof MySimulationProfile;
     }
 
     @Override
@@ -380,7 +372,7 @@ public class MySimulationActivityResolver implements WombatActivityResolver
         }
 
         return Optional.of(new AssetActivity(
-            asset.identity(),
+            identity,
             activities
         ));
     }
@@ -394,11 +386,11 @@ Once defined, you can register this module in your `WombatCore` as seen [above](
 A module never builds its components upfront: each method of `WombatModule` returns a `ProcessorFactory`, which the `AssetMonitor` and `AssetEvaluator` invoke the first time they need a component for it.
 
 * a component is built once per asset identity (`AssetIdentity`) and then kept
-* the factory is handed the asset as it is when the component is built, and the component is handed only its identity: what a resolver reads at resolution time belongs to the asset's `AssetConfiguration`, read from `WombatServices#versions()` for the range resolved ; anything built by the factory (clients, URLs) remains as it was built until the asset is refreshed with `refresh(asset.identity())`, or leaves the context
+* the factory is handed the asset as it is when the component is built, and the component is handed only its identity: what a resolver reads at resolution time belongs to the asset's settings, read from `WombatServices#versions()` for the range resolved ; anything built by the factory (clients, URLs) remains as it was built until the asset is refreshed with `refresh(asset.identity())`, or leaves the context
 * if the component implements `AutoCloseable`, it is closed when its asset is refreshed or leaves the context, and when the `AssetMonitor` or `AssetEvaluator` is closed
 * a family module's components follow the same rules: they are built once per asset identity they serve, and read the type of the asset they resolve (e.g. its regime) from `WombatServices#versions()`
 * when the first candidate built for an asset rejects it (`accept`), it is discarded at once, closed if it implements `AutoCloseable`, and the next candidate is built
-* which candidate serves an asset is decided once, like the rest of what the factories built: the chosen component is not asked again on each call, and an asset no candidate accepts stays unserved, until the asset is refreshed or leaves the context ; `accept` should therefore depend on the kind of asset (e.g. its class) rather than on settings an edit may change, and an evaluation resolver not on its profile, whose kind may change from one period to the next: it tells which profiles it evaluates with `acceptProfile`, asked for each profile. A profile-resolver serves the assets of its module whatever profile they declare now, since one of their versions may have left it to infer, and hands a declared profile back as is; the profiles it records (`record`) must stay readable (`restore`) by its later releases
+* which candidate serves an asset is decided once, like the rest of what the factories built: the chosen component is not asked again on each call, and an asset no candidate accepts stays unserved, until the asset is refreshed or leaves the context ; `accept` should therefore depend on the kind of asset (e.g. the class of its settings) rather than on settings an edit may change, and an evaluation resolver not on its profile, whose kind may change from one period to the next: it tells which profiles it evaluates with `acceptProfile`, asked for each profile. A profile-resolver serves the assets of its module whatever profile they declare now, since one of their versions may have left it to infer, and hands a declared profile back as is; the profiles it records (`record`) must stay readable (`restore`) by its later releases
 * a factory may return the same instance for every asset, such an instance must then not implement `AutoCloseable` since it would be closed along with the first asset to go ; release its resources from `WombatModule.close()` instead
 * a factory failing leaves nothing behind: its exception propagates to the call that needed the component, and building it is attempted again the next time it is needed
 * a credential should not be captured by the factory either, since a secret rotated in its resolver would then go unseen until the asset is refreshed: the factory takes a `Secret` from `SecretResolver.requireAsync(key)`, which checks the key is bound, and the component reads it with `fetch()` on each use, failing its call when the secret is no longer bound or no longer usable

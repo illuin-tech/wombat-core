@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kepler.source;
 
+import tech.illuin.wombat.core.asset.Asset;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
@@ -16,7 +17,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.module.kepler.KeplerModule;
 import tech.illuin.wombat.module.kepler.KeplerBareServerProfile;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
@@ -46,8 +47,8 @@ import static tech.illuin.wombat.core.activity.commons.PowerComponent.MEMORY;
 import static tech.illuin.wombat.core.activity.commons.PowerComponent.PLATFORM;
 import static tech.illuin.wombat.core.activity.commons.PowerState.ACTIVE_ONLY;
 import static tech.illuin.wombat.core.activity.commons.PowerState.IDLE_ONLY;
-import static tech.illuin.wombat.module.kepler.KeplerAsset.PowerMode.REPORTED;
-import static tech.illuin.wombat.module.kepler.KeplerAsset.PowerMode.WITH_IDLE_SHARE;
+import static tech.illuin.wombat.module.kepler.KeplerSettings.PowerMode.REPORTED;
+import static tech.illuin.wombat.module.kepler.KeplerSettings.PowerMode.WITH_IDLE_SHARE;
 
 class KeplerSourceTest
 {
@@ -161,7 +162,7 @@ class KeplerSourceTest
     void source_selectsTheDeclaredZonesAndLabelsInEveryQuery() throws WombatSourceException
     {
         PrometheusClient client = cluster();
-        KeplerAsset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("package"), "cluster=\"paris\"", Period.ZERO);
+        Asset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("package"), "cluster=\"paris\"", Period.ZERO);
 
         new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
 
@@ -180,7 +181,7 @@ class KeplerSourceTest
         Request request = Request.create(Request.HttpMethod.GET, "/", Map.of(), null, StandardCharsets.UTF_8, null);
         when(client.query(anyString())).thenThrow(new FeignException.ServiceUnavailable("down", request, null, Map.of()));
         KeplerSource source = new KeplerSource(client);
-        KeplerAsset asset = asset(Set.of(), WITH_IDLE_SHARE);
+        Asset asset = asset(Set.of(), WITH_IDLE_SHARE);
 
         assertThrows(WombatSourceException.class, () -> source.source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
     }
@@ -245,23 +246,19 @@ class KeplerSourceTest
         return new PrometheusQueryResponse.Result(metric, List.of(new TextNode("1764331200"), new TextNode(Double.toString(value))));
     }
 
-    private static KeplerAsset asset(Set<String> namespaces, KeplerAsset.PowerMode powerMode)
+    private static Asset asset(Set<String> namespaces, KeplerSettings.PowerMode powerMode)
     {
         return asset(namespaces, powerMode, Set.of(), null, Period.ZERO);
     }
 
-    private static KeplerAsset asset(Set<String> namespaces, KeplerAsset.PowerMode powerMode, Set<String> zones, String selector, Period period)
+    private static Asset asset(Set<String> namespaces, KeplerSettings.PowerMode powerMode, Set<String> zones, String selector, Period period)
     {
-        return new KeplerAsset(
-            AssetIdentity.of("cluster", "prod", KeplerModule.TYPE),
-            "http://prometheus", null, null, null, namespaces, selector, zones, powerMode, period,
-            new KeplerBareServerProfile(
+        return Asset.of(AssetIdentity.of("cluster", "prod", KeplerModule.TYPE), KeplerModule.TYPE, new KeplerBareServerProfile(
                 Country.FRANCE,
                 Lifetime.ofYears(5),
                 new BareServerProfile.CPU(2, 24, 2, null),
                 new BareServerProfile.RAM(8, 32),
                 null, null, null
-            )
-        );
+            ), new KeplerSettings("http://prometheus", null, null, null, namespaces, selector, zones, powerMode, period));
     }
 }

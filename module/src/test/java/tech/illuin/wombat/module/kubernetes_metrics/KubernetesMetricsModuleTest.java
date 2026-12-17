@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.term.TermResolver;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,7 +34,7 @@ class KubernetesMetricsModuleTest
     void servesTheKubernetesFamilyWithoutAnAssetType()
     {
         assertEquals(ServiceFamily.KUBERNETES_CONTAINER, this.module.type().family());
-        assertTrue(this.module.assetClass().isEmpty());
+        assertTrue(this.module.profileClass().isEmpty());
         assertTrue(this.module.source().isEmpty());
     }
 
@@ -41,7 +42,7 @@ class KubernetesMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         KubernetesMetricResolver metrics = mock(KubernetesMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(metrics, mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of())
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(metrics, mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of())
             .withVersions(TestVersions.ANY);
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("k8s", "env", "tech.illuin.wombat-module.kubernetes-api"));

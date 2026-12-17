@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.llm_openrouter.connector;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import feign.FeignException;
 import feign.Request;
 import feign.Response;
@@ -66,13 +67,13 @@ class OpenRouterClientTest
         Request request = this.requests.getFirst();
         assertEquals("https://openrouter.ai/api/v1/analytics/query", request.url());
         assertEquals(List.of("Bearer or-management-key"), List.copyOf(request.headers().get("Authorization")));
-        JsonNode body = new ObjectMapper().readTree(request.body());
+        JsonNode body = JsonMapper.builderWithJackson2Defaults().build().readTree(request.body());
         assertEquals("2026-12-01T00:00:00Z", body.at("/time_range/start").asText());
         assertEquals("hour", body.get("granularity").asText());
         assertEquals(10_000, body.get("limit").asInt());
         assertFalse(body.has("filters"), body::toString);
-        JsonNode filtered = new ObjectMapper().readTree(this.requests.get(1).body());
-        assertEquals(new ObjectMapper().readTree("[{\"field\": \"workspace\", \"operator\": \"in\", \"value\": [\"prod\"]}]"), filtered.get("filters"));
+        JsonNode filtered = JsonMapper.builderWithJackson2Defaults().build().readTree(this.requests.get(1).body());
+        assertEquals(JsonMapper.builderWithJackson2Defaults().build().readTree("[{\"field\": \"workspace\", \"operator\": \"in\", \"value\": [\"prod\"]}]"), filtered.get("filters"));
     }
 
     @Test

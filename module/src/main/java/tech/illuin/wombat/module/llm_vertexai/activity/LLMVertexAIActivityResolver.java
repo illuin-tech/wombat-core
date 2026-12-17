@@ -12,12 +12,11 @@ import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIConfiguration;
 import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
+import tech.illuin.wombat.module.llm_vertexai.LLMVertexAISettings;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleClient;
@@ -39,7 +38,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
     private static final Logger logger = LoggerFactory.getLogger(LLMVertexAIActivityResolver.class);
 
     /**
-     * @param versions tells the scope each range is queried over: the {@link LLMVertexAIConfiguration} the asset had then
+     * @param versions tells the scope each range is queried over: the settings the asset had then
      */
     public LLMVertexAIActivityResolver(GoogleClient client, AssetVersions versions)
     {
@@ -50,7 +49,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMVertexAIAsset;
+        return asset.settings() instanceof LLMVertexAISettings;
     }
 
     @Override
@@ -71,7 +70,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         }
 
         requireBounded(identity, range);
-        String resourceName = this.versions.configuration(identity, range, LLMVertexAIConfiguration.class).resourceName();
+        String resourceName = this.versions.settings(identity, range, LLMVertexAISettings.class).resourceName();
 
         List<TimeRange> slots = range.split();
         if (slots.isEmpty())

@@ -26,11 +26,12 @@ For cross-cutting data formats such as `Period`, `Country`, `ModelProviderId` an
 ```yaml
 id: "vllm-mistral-7b" # required - Unique identifier for the asset.
 environment-id: "production" # required - Identifier of the environment (e.g. `production`, `staging`).
-prometheus-url: "http://prometheus.internal:9090" # required - Base HTTP/HTTPS URL of the Prometheus server.
-proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
-username: "wombat-agent" # optional (default: null) - Basic authentication username.
-password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
-period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
+settings:
+  prometheus-url: "http://prometheus.internal:9090" # required - Base HTTP/HTTPS URL of the Prometheus server.
+  proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
+  username: "wombat-agent" # optional (default: null) - Basic authentication username.
+  password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
+  period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
 profile: # required - LLM profile and PromQL query configuration.
   provider: "mistralai" # required - Foundation model provider, a `ModelProviderId` term (Ecologits knows `anthropic`, `mistralai`, `openai`, `huggingface_hub`, `cohere`, `google_genai`).
   model: "mistralai/Mistral-7B-Instruct-v0.2" # required - Model identifier, a `ModelId` term.
@@ -46,8 +47,9 @@ A minimal configuration scraping output token generation from a local vLLM insta
 ```yaml
 id: "vllm-mistral-7b"
 environment-id: "production"
-prometheus-url: "http://prometheus.internal:9090"
-period: "5m"
+settings:
+  prometheus-url: "http://prometheus.internal:9090"
+  period: "5m"
 profile:
   provider: "mistralai"
   model: "mistralai/Mistral-7B-Instruct-v0.2"

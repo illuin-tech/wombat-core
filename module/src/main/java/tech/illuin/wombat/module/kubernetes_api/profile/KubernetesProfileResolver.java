@@ -1,9 +1,8 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.core.module.AssetVersions;
-import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
@@ -33,7 +32,7 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
     private Inferred inferred;
 
     /**
-     * @param versions tells the namespaces an asset polled over the range inferred, its {@link NamespacesConfiguration}
+     * @param versions tells the namespaces an asset polled over the range inferred, its settings
      */
     public KubernetesProfileResolver(ClusterInventory inventory, AssetVersions versions)
     {
@@ -56,7 +55,7 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KubernetesAPIAsset;
+        return asset.settings() instanceof KubernetesAPISettings;
     }
 
     /**
@@ -82,7 +81,7 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
         if (!(declared instanceof InferableServerProfile hints))
             return declared;
 
-        Set<String> polled = this.versions.configuration(identity, period.range(), NamespacesConfiguration.class).namespaces();
+        Set<String> polled = this.versions.settings(identity, period.range(), KubernetesAPISettings.class).namespaces();
         Instant now = this.clock.instant();
 
         if (this.inferred != null && this.inferred.matches(hints, polled) && now.isBefore(this.inferred.expiry()))

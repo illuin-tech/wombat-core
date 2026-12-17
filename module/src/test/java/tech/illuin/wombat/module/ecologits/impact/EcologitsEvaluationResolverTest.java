@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.ecologits.impact;
 
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.module.TestVersions;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
@@ -87,7 +88,7 @@ class EcologitsEvaluationResolverTest
     void resolve_multiServiceActivity_calculatesSharesAndAggregatesFootprint() throws Exception
     {
         TestLLMProfile profile = new TestLLMProfile(ModelProviderId.of("mistralai"), "group-profile", FRANCE);
-        TestAsset asset = new TestAsset(LLM_TYPE, profile);
+        Asset asset = testAsset(LLM_TYPE, profile);
 
         LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         LLMServiceActivity s2 = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0, Money.NONE);
@@ -140,7 +141,7 @@ class EcologitsEvaluationResolverTest
     @Test
     void resolve_skipsAServiceWithoutOutputTokens() throws Exception
     {
-        TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("mistralai"), "mistral-large", FRANCE));
+        Asset asset = testAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("mistralai"), "mistral-large", FRANCE));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 1000L), 10.0, Money.NONE);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
 
@@ -277,7 +278,7 @@ class EcologitsEvaluationResolverTest
             return dummyResponse(req.outputTokenCount());
         }), LISTING, TestVersions.ANY);
 
-        TestAsset asset = new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
+        Asset asset = testAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
         capturing.resolve(TestVersions.identity(asset), asset.profile(), new LLMActivityData(ActivityRegime.MEASURED, range, Map.of("gemini-2.5-pro", service)));
@@ -341,9 +342,9 @@ class EcologitsEvaluationResolverTest
         return new TermEntry(ModelId.of(EcologitsModule.VOCABULARY, key), null, Map.of(EcologitsReferential.PROVIDER_KEY, term(ModelProviderId.of("ecologits:" + provider))));
     }
 
-    private static TestAsset asset()
+    private static Asset asset()
     {
-        return new TestAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("openai"), "group-profile", FRANCE));
+        return testAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("openai"), "group-profile", FRANCE));
     }
 
     private static LLMActivityData activity(Map<String, LLMServiceActivity> services)
@@ -355,12 +356,8 @@ class EcologitsEvaluationResolverTest
     {
     }
 
-    private record TestAsset(AssetType type, AssetProfile profile) implements Asset
+    private static Asset testAsset(AssetType type, AssetProfile profile)
     {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of("asset", "env", this.type());
-        }
+        return Asset.of(AssetIdentity.of("asset", "env", type), type, profile, Settings.NONE);
     }
 }

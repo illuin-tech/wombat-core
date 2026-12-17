@@ -1,9 +1,8 @@
 package tech.illuin.wombat.module.scaphandre.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.module.scaphandre.ScaphandreAsset;
+import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
 import tech.illuin.wombat.core.module.AssetVersions;
-import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
@@ -47,7 +46,7 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
     }
 
     /**
-     * @param versions tells the namespaces an asset polled over the range inferred, its {@link NamespacesConfiguration}
+     * @param versions tells the namespaces an asset polled over the range inferred, its settings
      */
     public ScaphandreProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference, Duration ttl, Clock clock, AssetVersions versions)
     {
@@ -65,7 +64,7 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof ScaphandreAsset;
+        return asset.settings() instanceof ScaphandreSettings;
     }
 
     /**
@@ -91,7 +90,7 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
         if (!(declared instanceof ScaphandreInferredProfile hints))
             return declared;
 
-        Set<String> namespaces = this.versions.configuration(identity, period.range(), NamespacesConfiguration.class).namespaces();
+        Set<String> namespaces = this.versions.settings(identity, period.range(), ScaphandreSettings.class).namespaces();
         Instant now = this.clock.instant();
         if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
             return this.inferred.profile();

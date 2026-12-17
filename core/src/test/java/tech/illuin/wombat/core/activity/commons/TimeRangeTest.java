@@ -1,8 +1,8 @@
 package tech.illuin.wombat.core.activity.commons;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -19,10 +19,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TimeRangeTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper()
-        .findAndRegisterModules()
-        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
-        .disable(SerializationFeature.WRITE_DURATIONS_AS_TIMESTAMPS);
+    /* Jackson 3 writes dates and durations as ISO-8601 strings by default */
+    private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private static final Instant START = ZonedDateTime.of(2026, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).toInstant();
     private static final Instant END = ZonedDateTime.of(2026, 1, 2, 0, 0, 0, 0, ZoneOffset.UTC).toInstant(); // 24 hours
@@ -34,7 +32,7 @@ class TimeRangeTest
     class JacksonSerializationTests
     {
         @Test
-        void shouldDeserializeWithExplicitResolution() throws JsonProcessingException
+        void shouldDeserializeWithExplicitResolution() throws JacksonException
         {
             String json = """
                 {
@@ -53,7 +51,7 @@ class TimeRangeTest
         }
 
         @Test
-        void shouldDeserializeWithoutResolutionDefaultingToFullDuration() throws JsonProcessingException
+        void shouldDeserializeWithoutResolutionDefaultingToFullDuration() throws JacksonException
         {
             String json = """
                 {
@@ -71,7 +69,7 @@ class TimeRangeTest
         }
 
         @Test
-        void shouldDeserializeWithNullResolutionDefaultingToFullDuration() throws JsonProcessingException
+        void shouldDeserializeWithNullResolutionDefaultingToFullDuration() throws JacksonException
         {
             String json = """
                 {
@@ -88,7 +86,7 @@ class TimeRangeTest
         }
 
         @Test
-        void shouldSerializeToJsonString() throws JsonProcessingException
+        void shouldSerializeToJsonString() throws JacksonException
         {
             TimeRange range = new TimeRange(
                 Instant.parse("2026-01-01T00:00:00Z"),
@@ -104,7 +102,7 @@ class TimeRangeTest
         }
 
         @Test
-        void shouldRoundTripSerializationAndDeserialization() throws JsonProcessingException
+        void shouldRoundTripSerializationAndDeserialization() throws JacksonException
         {
             TimeRange original = new TimeRange(START, END, DURATION_ONE_HOUR);
 
@@ -125,14 +123,14 @@ class TimeRangeTest
                 }
                 """;
 
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue(json, TimeRange.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue(json, TimeRange.class));
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"{}", "{\"start\": \"invalid\"}", "\"not-an-object\""})
         void shouldFailDeserializationOnInvalidJson(String json)
         {
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue(json, TimeRange.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue(json, TimeRange.class));
         }
     }
 

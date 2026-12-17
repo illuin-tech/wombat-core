@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kepler.profile;
 
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.TestVersions;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.ProfileResolution;
@@ -10,7 +11,7 @@ import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.source.Period;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.module.kepler.KeplerBareServerProfile;
 import tech.illuin.wombat.module.kepler.KeplerInferredProfile;
 import tech.illuin.wombat.module.kepler.KeplerModule;
@@ -97,7 +98,7 @@ class KeplerProfileResolverTest
     void resolve_failsWhenNeitherKubeStateMetricsNorKeplerTellTheNodes()
     {
         KeplerProfileResolver resolver = this.resolver(prometheus(vector(), vector()));
-        KeplerAsset asset = asset(KeplerInferredProfile.DEFAULT);
+        Asset asset = asset(KeplerInferredProfile.DEFAULT);
 
         ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(resolver, asset));
         assertTrue(e.getMessage().contains("no CPU reported by Kepler"), e.getMessage());
@@ -108,7 +109,7 @@ class KeplerProfileResolverTest
     {
         PrometheusClient client = prometheus(capacity(), cpuInfo("n1", 2, 24, 2, "Intel Xeon Gold 6342"));
         KeplerProfileResolver resolver = this.resolver(client);
-        KeplerAsset asset = asset(KeplerInferredProfile.DEFAULT);
+        Asset asset = asset(KeplerInferredProfile.DEFAULT);
 
         AssetProfile first = ProfileResolution.resolveNow(resolver, asset);
         assertSame(first, ProfileResolution.resolveNow(resolver, asset));
@@ -172,11 +173,8 @@ class KeplerProfileResolverTest
         );
     }
 
-    private static KeplerAsset asset(KeplerServerProfile profile)
+    private static Asset asset(KeplerServerProfile profile)
     {
-        return new KeplerAsset(
-            AssetIdentity.of("cluster", "prod", KeplerModule.TYPE),
-            "http://prometheus", null, null, null, null, null, null, null, Period.ZERO, profile
-        );
+        return Asset.of(AssetIdentity.of("cluster", "prod", KeplerModule.TYPE), KeplerModule.TYPE, profile, new KeplerSettings("http://prometheus", null, null, null, null, null, null, null, Period.ZERO));
     }
 }

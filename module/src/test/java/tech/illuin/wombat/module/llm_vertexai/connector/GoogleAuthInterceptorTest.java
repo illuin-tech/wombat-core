@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.llm_vertexai.connector;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.GoogleCredentials;
 import com.google.auth.oauth2.ServiceAccountCredentials;
@@ -129,7 +130,7 @@ class GoogleAuthInterceptorTest
         String body = Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
         String pem = "-----BEGIN PRIVATE KEY-----\n" + body + "\n-----END PRIVATE KEY-----\n";
 
-        return new ObjectMapper().writeValueAsString(Map.of(
+        return JsonMapper.builderWithJackson2Defaults().build().writeValueAsString(Map.of(
             "type", "service_account",
             "project_id", "my-project",
             "private_key_id", "key-id",

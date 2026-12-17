@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api.source;
 
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
 import io.fabric8.kubernetes.api.model.ObjectMetaBuilder;
 import io.fabric8.kubernetes.api.model.Quantity;
 import io.fabric8.kubernetes.api.model.metrics.v1beta1.ContainerMetrics;
@@ -17,7 +19,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.connector.KubernetesClientSupplier;
 
@@ -173,11 +175,8 @@ public class KubernetesAPISourceTest
         return pod;
     }
 
-    private static KubernetesAPIAsset asset(Set<String> namespaces)
+    private static Asset asset(Set<String> namespaces)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            SecretKey.of("KUBECONFIG_TEST"), namespaces, Optional.empty(), Optional.empty(), Period.ZERO, null
-        );
+        return Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, KubernetesAPIInferredProfile.DEFAULT, new KubernetesAPISettings(SecretKey.of("KUBECONFIG_TEST"), namespaces, Optional.empty(), Optional.empty(), Period.ZERO));
     }
 }

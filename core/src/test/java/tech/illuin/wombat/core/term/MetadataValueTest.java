@@ -1,8 +1,9 @@
 package tech.illuin.wombat.core.term;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
@@ -29,12 +30,12 @@ import static tech.illuin.wombat.core.term.MetadataValue.timestamp;
 class MetadataValueTest
 {
     /* Dates and durations as timestamps, the mapper's default: the values are written as strings regardless */
-    private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
+    private static final ObjectMapper MAPPER = JsonMapper.builder().findAndAddModules().build();
     /* As a record's field declares it: a map written by its runtime type would lose the type of its values */
     private static final TypeReference<Map<String, MetadataValue>> METADATA = new TypeReference<>() {};
 
     @Test
-    void eachType_isWrittenWithItsName_andReadBackAsItWas() throws JsonProcessingException
+    void eachType_isWrittenWithItsName_andReadBackAsItWas() throws JacksonException
     {
         Map<String, MetadataValue> metadata = new LinkedHashMap<>();
         metadata.put("architecture", text("moe"));

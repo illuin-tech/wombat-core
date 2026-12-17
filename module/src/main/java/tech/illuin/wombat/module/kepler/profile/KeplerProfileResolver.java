@@ -5,9 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.core.module.AssetVersions;
-import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.profile.ProfilePeriod;
@@ -93,7 +92,7 @@ public final class KeplerProfileResolver implements WombatProfileResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KeplerAsset;
+        return asset.settings() instanceof KeplerSettings;
     }
 
     /**
@@ -119,7 +118,7 @@ public final class KeplerProfileResolver implements WombatProfileResolver
         if (!(declared instanceof KeplerInferredProfile hints))
             return declared;
 
-        Set<String> namespaces = this.versions.configuration(identity, period.range(), NamespacesConfiguration.class).namespaces();
+        Set<String> namespaces = this.versions.settings(identity, period.range(), KeplerSettings.class).namespaces();
         Instant now = this.clock.instant();
         if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
             return this.inferred.profile();

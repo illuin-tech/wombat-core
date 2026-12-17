@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolver;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -38,16 +39,22 @@ public class KubernetesAPIModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends AssetProfile>> profileClass()
     {
-        return Optional.of(KubernetesAPIAsset.class);
+        return Optional.of(KubernetesAPIServerProfile.class);
+    }
+
+    @Override
+    public Optional<Class<? extends Settings>> settingsClass()
+    {
+        return Optional.of(KubernetesAPISettings.class);
     }
 
     @Override
     public Optional<ProcessorFactory<WombatSource>> source()
     {
         return Optional.of((services, asset) -> new KubernetesAPISource(
-            KubernetesClientConfig.create((KubernetesAPIAsset) asset, services.secrets())
+            KubernetesClientConfig.create(asset, services.secrets())
         ));
     }
 
@@ -58,7 +65,7 @@ public class KubernetesAPIModule implements WombatModule
     public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
     {
         return Optional.of((services, asset) -> new KubernetesProfileResolver(
-            new KubernetesClusterInventory(() -> KubernetesClientConfig.create((KubernetesAPIAsset) asset, services.secrets())),
+            new KubernetesClusterInventory(() -> KubernetesClientConfig.create(asset, services.secrets())),
             services.versions()
         ));
     }

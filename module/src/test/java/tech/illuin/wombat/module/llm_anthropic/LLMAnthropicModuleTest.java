@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_anthropic;
 
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -31,7 +32,8 @@ public class LLMAnthropicModuleTest
     void declaresTheAnthropicLLMAssetType()
     {
         assertEquals(LLMAnthropicModule.TYPE, this.module.type());
-        assertEquals(Optional.of(LLMAnthropicAsset.class), this.module.assetClass());
+        assertEquals(Optional.of(LLMAnthropicProfile.class), this.module.profileClass());
+        assertEquals(Optional.of(LLMAnthropicSettings.class), this.module.settingsClass());
     }
 
     @Test
@@ -56,13 +58,13 @@ public class LLMAnthropicModuleTest
     @Test
     void requiresTheAdminKeySecret()
     {
-        assertEquals(Set.of("ANTHROPIC_ADMIN_KEY"), asset().requiredSecretKeys());
+        assertEquals(Set.of("ANTHROPIC_ADMIN_KEY"), ((LLMAnthropicSettings) asset().settings()).requiredSecretKeys());
     }
 
     @Test
     void defaultsToThePublicApiUrl()
     {
-        assertEquals(LLMAnthropicAsset.DEFAULT_API_URL, asset().resolvedApiUrl());
+        assertEquals(LLMAnthropicSettings.DEFAULT_API_URL, ((LLMAnthropicSettings) asset().settings()).resolvedApiUrl());
     }
 
     private static WombatServices services(Map<String, String> environment)
@@ -71,15 +73,12 @@ public class LLMAnthropicModuleTest
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            List.of()
+            Map.of()
         );
     }
 
-    private static LLMAnthropicAsset asset()
+    private static Asset asset()
     {
-        return new LLMAnthropicAsset(
-            AssetIdentity.of("a", "env", LLMAnthropicModule.TYPE), null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"),
-            new LLMAnthropicProfile(FRANCE, 500, null, null, null)
-        );
+        return Asset.of(AssetIdentity.of("a", "env", LLMAnthropicModule.TYPE), LLMAnthropicModule.TYPE, new LLMAnthropicProfile(FRANCE, 500, null, null, null), new LLMAnthropicSettings(null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY")));
     }
 }

@@ -19,7 +19,7 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
 import tech.illuin.wombat.module.llm_anthropic.connector.AnthropicAdminClient;
@@ -48,7 +48,7 @@ public class LLMAnthropicActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMAnthropicAsset;
+        return asset.settings() instanceof LLMAnthropicSettings;
     }
 
     @Override

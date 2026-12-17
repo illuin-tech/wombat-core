@@ -14,6 +14,7 @@ import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.term.TermResolver;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -34,7 +35,7 @@ class ProcessorPoolTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        List.of()
+        Map.of()
     );
 
     @Test
@@ -87,8 +88,8 @@ class ProcessorPoolTest
         {
             assertTrue(pool.registered(TYPE));
             assertFalse(pool.registered(TYPE_UNSUPPORTED));
-            assertFalse(pool.supports(new TestAsset("a1", TYPE_UNSUPPORTED, "v1")));
-            assertTrue(pool.get(new TestAsset("a1", TYPE_UNSUPPORTED, "v1")).isEmpty());
+            assertFalse(pool.supports(asset("a1", TYPE_UNSUPPORTED, "v1")));
+            assertTrue(pool.get(asset("a1", TYPE_UNSUPPORTED, "v1")).isEmpty());
         }
     }
 
@@ -102,7 +103,7 @@ class ProcessorPoolTest
         {
             assertEquals("own", ((LabeledProcessor) pool.get(asset("a1", "v1")).orElseThrow()).label);
             // An asset-type without a module of its own is served by its family, the first registered winning.
-            assertEquals("first", ((LabeledProcessor) pool.get(new TestAsset("a2", TYPE_UNSUPPORTED, "v1")).orElseThrow()).label);
+            assertEquals("first", ((LabeledProcessor) pool.get(asset("a2", TYPE_UNSUPPORTED, "v1")).orElseThrow()).label);
         }
     }
 
@@ -340,24 +341,16 @@ class ProcessorPoolTest
 
     private static Asset asset(String id, String setting)
     {
-        return new TestAsset(id, TYPE, setting);
+        return asset(id, TYPE, setting);
     }
 
-    /** {@code setting} stands for any property of the asset that is not part of its identity. */
-    private record TestAsset(String assetId, AssetType type, String setting) implements Asset
+    /** {@code setting} stands for any setting of the asset, which is not part of its identity. */
+    private static Asset asset(String id, AssetType type, String setting)
     {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of(this.assetId, "env", this.type);
-        }
-
-        @Override
-        public AssetProfile profile()
-        {
-            return PROFILE;
-        }
+        return Asset.of(AssetIdentity.of(id, "env", type), type, PROFILE, new TestSettings(setting));
     }
+
+    private record TestSettings(String setting) implements Settings {}
 
     private static final AssetProfile PROFILE = new AssetProfile() {};
 
@@ -429,7 +422,7 @@ class ProcessorPoolTest
         @Override
         public boolean accept(Asset asset)
         {
-            return ((TestAsset) asset).setting().equals(this.setting);
+            return ((TestSettings) asset.settings()).setting().equals(this.setting);
         }
     }
 

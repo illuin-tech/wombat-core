@@ -52,9 +52,10 @@ For cross-cutting data formats such as `Country`, refer to the [Generic Type Glo
 ```yaml
 id: "openrouter-org" # required - Unique identifier for the asset.
 environment-id: "production" # required - Identifier of the environment (e.g. `production`, `staging`).
-management-key: "secrets.openrouter.management-key" # required - Secret resolver key for an OpenRouter management key; an inference key is rejected by the analytics endpoint. A read-only key is enough.
-api-url: "https://openrouter.ai/api" # optional (default: the module's settings) - Base URL of the OpenRouter API.
-proxy-url: "http://proxy.corp.internal:8080" # optional (default: the module's settings) - HTTP corporate proxy URL; must include a host and a port.
+settings:
+  management-key: "secrets.openrouter.management-key" # required - Secret resolver key for an OpenRouter management key; an inference key is rejected by the analytics endpoint. A read-only key is enough.
+  api-url: "https://openrouter.ai/api" # optional (default: the module's settings) - Base URL of the OpenRouter API.
+  proxy-url: "http://proxy.corp.internal:8080" # optional (default: the module's settings) - HTTP corporate proxy URL; must include a host and a port.
 profile: # required - Analytics scope.
   location: "USA" # optional (default: USA) - ISO 3166-1 alpha-3 (or alpha-2) country code where inference is assumed to occur.
   models: # optional (default: all models) - Restricts the analytics to these models, as terms resolved into OpenRouter's permaslugs.
@@ -80,7 +81,8 @@ A minimal configuration accounting for the whole OpenRouter organization, with t
 ```yaml
 id: "openrouter-org"
 environment-id: "production"
-management-key: "secrets.openrouter.management-key"
+settings:
+  management-key: "secrets.openrouter.management-key"
 profile:
   location: "USA"
 ```

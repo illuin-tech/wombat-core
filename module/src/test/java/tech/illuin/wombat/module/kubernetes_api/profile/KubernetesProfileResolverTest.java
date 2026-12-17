@@ -1,7 +1,9 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import tech.illuin.wombat.core.activity.commons.TimeRange;
-import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.core.asset.AssetVersion;
 import tech.illuin.wombat.core.module.AssetVersions;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
@@ -28,6 +30,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -63,7 +66,7 @@ class KubernetesProfileResolverTest
             @Override
             public AssetVersion at(AssetIdentity identity, TimeRange range)
             {
-                return AssetVersion.of(range, null, new NamespacesConfiguration(Set.of("payments")));
+                return AssetVersion.of(range, null, new KubernetesAPISettings(new KubernetesAPIServiceAccountAuth(), Set.of("payments"), Optional.empty(), null));
             }
         },
         this.inference,
@@ -167,25 +170,7 @@ class KubernetesProfileResolverTest
 
     private static Asset asset(AssetProfile profile)
     {
-        return new Asset() {
-            @Override
-            public AssetIdentity identity()
-            {
-                return AssetIdentity.of("cluster", "env", TYPE);
-            }
-
-            @Override
-            public AssetType type()
-            {
-                return TYPE;
-            }
-
-            @Override
-            public AssetProfile profile()
-            {
-                return profile;
-            }
-        };
+        return Asset.of(AssetIdentity.of("cluster", "env", TYPE), TYPE, profile, Settings.NONE);
     }
 
     private record Hints(Country location, Lifetime lifespan) implements InferableServerProfile {}

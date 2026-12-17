@@ -3,15 +3,9 @@ package tech.illuin.wombat.module.kepler;
 import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.configuration.NamespacesConfiguration;
-import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.secret.SecretAware;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Monitorable;
@@ -21,8 +15,7 @@ import tech.illuin.wombat.module.service.prometheus.PrometheusEndpoint;
 import java.util.Set;
 
 @JsonClassDescription("Kubernetes cluster whose container CPU usage and electric power are polled from the Kepler metrics in Prometheus")
-public record KeplerAsset(
-    @JsonUnwrapped AssetIdentity identity,
+public record KeplerSettings(
     @NotBlank @JsonPropertyDescription("Base URL of the Prometheus server scraping Kepler") String prometheusUrl,
     @JsonPropertyDescription("HTTP proxy URL, with a host and a port") String proxyUrl,
     @JsonPropertyDescription("Basic authentication username") String username,
@@ -33,14 +26,13 @@ public record KeplerAsset(
     Set<@Pattern(regexp = "package|core|uncore|dram|psys") String> zones,
     @JsonProperty(defaultValue = "reported") @JsonPropertyDescription("Power recorded for each container: as Kepler reports it, or with a share of its node's idle power")
     PowerMode powerMode,
-    @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period,
-    @NotNull @Valid @JsonPropertyDescription("Server hardware profile of the nodes, inferred when omitted") KeplerServerProfile profile
-) implements Asset, SecretAware, Monitorable, PrometheusEndpoint
+    @JsonPropertyDescription("Polling interval, the monitor's default when omitted") Period period
+) implements Settings, SecretAware, Monitorable, PrometheusEndpoint
 {
     public static final Set<String> DEFAULT_ZONES = Set.of("package", "dram");
     public static final PowerMode DEFAULT_POWER_MODE = PowerMode.REPORTED;
 
-    public KeplerAsset
+    public KeplerSettings
     {
         namespaces = namespaces != null ? Set.copyOf(namespaces) : Set.of();
         zones = zones != null && !zones.isEmpty() ? Set.copyOf(zones) : DEFAULT_ZONES;
@@ -50,23 +42,6 @@ public record KeplerAsset(
         if (zones.contains("package") && (zones.contains("core") || zones.contains("uncore")))
             throw new IllegalArgumentException("zones cannot list package with core or uncore, which are parts of it: " + zones);
         powerMode = powerMode != null ? powerMode : DEFAULT_POWER_MODE;
-        profile = profile != null ? profile : KeplerInferredProfile.DEFAULT;
-    }
-
-    @Override
-    public AssetType type()
-    {
-        return KeplerModule.TYPE;
-    }
-
-    /**
-     * The namespaces its profile is inferred from, which change the inferred hardware: a change of them gives the asset
-     * a new version.
-     */
-    @Override
-    public NamespacesConfiguration configuration()
-    {
-        return new NamespacesConfiguration(this.namespaces);
     }
 
     @Override
@@ -75,7 +50,7 @@ public record KeplerAsset(
         if (!this.usesBasicAuth())
             return Set.of();
         if (this.passwordKey == null)
-            throw new IllegalStateException("Asset " + this.identity.id() + " declares a Prometheus username but no password-key");
+            throw new IllegalStateException("A Prometheus username is set but no password-key");
 
         return Set.of(this.passwordKey.value());
     }

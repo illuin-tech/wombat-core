@@ -1,6 +1,8 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -24,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 class KubernetesAPIServerProfileTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private static final ValidatorFactory factory = Validation.byDefaultProvider()
         .configure()

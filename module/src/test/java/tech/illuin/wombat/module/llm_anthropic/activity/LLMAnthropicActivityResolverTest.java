@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_anthropic.activity;
 
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.TestVersions;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
@@ -15,7 +16,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
 import tech.illuin.wombat.module.llm_anthropic.connector.AnthropicAdminClient;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport;
@@ -49,10 +50,7 @@ class LLMAnthropicActivityResolverTest
     private static final TimeRange THREE_HOURS = new TimeRange(START, START.plusSeconds(3 * 3600));
 
     private final AnthropicAdminClient client = mock(AnthropicAdminClient.class);
-    private final LLMAnthropicAsset asset = new LLMAnthropicAsset(
-        AssetIdentity.of("claude", "prod", LLMAnthropicModule.TYPE), null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"),
-        new LLMAnthropicProfile(FRANCE, 500, List.of("claude-opus-5-5"), null, null)
-    );
+    private final Asset asset = Asset.of(AssetIdentity.of("claude", "prod", LLMAnthropicModule.TYPE), LLMAnthropicModule.TYPE, new LLMAnthropicProfile(FRANCE, 500, List.of("claude-opus-5-5"), null, null), new LLMAnthropicSettings(null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY")));
     private final LLMAnthropicActivityResolver resolver = new LLMAnthropicActivityResolver(this.client);
 
     @Test

@@ -4,7 +4,8 @@ import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
@@ -36,16 +37,17 @@ public class LLMPrometheusSource implements WombatSource
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMPrometheusAsset;
+        return asset.settings() instanceof LLMPrometheusSettings;
     }
 
     @Override
     public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
     {
-        LLMPrometheusAsset prometheusAsset = (LLMPrometheusAsset) asset;
+        LLMPrometheusSettings settings = (LLMPrometheusSettings) asset.settings();
+        LLMPrometheusProfile profile = (LLMPrometheusProfile) asset.profile();
 
         String assetId = asset.identity().id();
-        String query = prometheusAsset.profile().dynamicProfile().query();
+        String query = profile.dynamicProfile().query();
         logger.debug("Sampling output tokens for LLM asset {} with query '{}'", assetId, query);
 
         PrometheusQueryResponse response;
@@ -60,10 +62,10 @@ public class LLMPrometheusSource implements WombatSource
             .map(res -> res.firstValue().orElse(0.0d))
             .map(value -> Math.max(0L, Math.round(value)))
             .map(outputTokens -> new LLMData(
-                prometheusAsset.profile().model().value(),
-                prometheusAsset.profile().provider(),
-                prometheusAsset.profile().model(),
-                prometheusAsset.profile().location(),
+                profile.model().value(),
+                profile.provider(),
+                profile.model(),
+                profile.location(),
                 TokenUsage.of(OUTPUT, outputTokens),
                 1, //TODO: this should be modeled, at least as an optional metric ; we could use different strategies such "as-reported" or "inferred based on typical output-token sizes"
                 Money.NONE

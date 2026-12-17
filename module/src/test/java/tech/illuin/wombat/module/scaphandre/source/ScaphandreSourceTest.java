@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.scaphandre.source;
 
+import tech.illuin.wombat.core.asset.Asset;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
@@ -17,7 +18,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.scaphandre.ScaphandreAsset;
+import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
 import tech.illuin.wombat.module.scaphandre.ScaphandreBareServerProfile;
 import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
@@ -43,8 +44,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static tech.illuin.wombat.core.activity.commons.PowerState.ACTIVE_ONLY;
 import static tech.illuin.wombat.core.activity.commons.PowerState.IDLE_ONLY;
-import static tech.illuin.wombat.module.scaphandre.ScaphandreAsset.PowerMode.REPORTED;
-import static tech.illuin.wombat.module.scaphandre.ScaphandreAsset.PowerMode.WITH_HOST_SHARE;
+import static tech.illuin.wombat.module.scaphandre.ScaphandreSettings.PowerMode.REPORTED;
+import static tech.illuin.wombat.module.scaphandre.ScaphandreSettings.PowerMode.WITH_HOST_SHARE;
 
 class ScaphandreSourceTest
 {
@@ -202,9 +203,7 @@ class ScaphandreSourceTest
     void source_queriesOverTheTimeSinceTheLastPollWithTheSelector() throws WombatSourceException
     {
         PrometheusClient client = cluster();
-        ScaphandreAsset asset = new ScaphandreAsset(
-            AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), "http://prometheus", null, null, null, null, "cluster=\"paris\"", WITH_HOST_SHARE, Period.ZERO, profile()
-        );
+        Asset asset = Asset.of(AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), ScaphandreModule.TYPE, profile(), new ScaphandreSettings("http://prometheus", null, null, null, null, "cluster=\"paris\"", WITH_HOST_SHARE, Period.ZERO));
 
         new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
 
@@ -223,7 +222,7 @@ class ScaphandreSourceTest
         Request request = Request.create(Request.HttpMethod.GET, "/", Map.of(), null, StandardCharsets.UTF_8, null);
         when(client.query(anyString())).thenThrow(new FeignException.ServiceUnavailable("down", request, null, Map.of()));
         ScaphandreSource source = new ScaphandreSource(client);
-        ScaphandreAsset asset = asset(Set.of(), REPORTED);
+        Asset asset = asset(Set.of(), REPORTED);
 
         assertThrows(WombatSourceException.class, () -> source.source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
     }
@@ -276,9 +275,9 @@ class ScaphandreSourceTest
         return new PrometheusQueryResponse.Result(metric, List.of(new TextNode("1764331200"), new TextNode(Double.toString(value))));
     }
 
-    private static ScaphandreAsset asset(Set<String> namespaces, ScaphandreAsset.PowerMode powerMode)
+    private static Asset asset(Set<String> namespaces, ScaphandreSettings.PowerMode powerMode)
     {
-        return new ScaphandreAsset(AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), "http://prometheus", null, null, null, namespaces, null, powerMode, Period.ZERO, profile());
+        return Asset.of(AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), ScaphandreModule.TYPE, profile(), new ScaphandreSettings("http://prometheus", null, null, null, namespaces, null, powerMode, Period.ZERO));
     }
 
     private static ScaphandreBareServerProfile profile()

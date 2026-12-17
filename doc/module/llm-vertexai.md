@@ -45,10 +45,11 @@ For cross-cutting data formats such as `Country`, `ModelProviderId` and `ModelId
 ```yaml
 id: "vertex-gemini-flash" # required - Unique identifier for the asset.
 environment-id: "production" # required - Identifier of the environment (e.g. `production`, `staging`).
-google-url: "https://monitoring.googleapis.com" # `String`, Required - Base URL of the Cloud Monitoring API.
-resource-name: "projects/my-gcp-project" # `String`, Required - projects/<id>, folders/<id>, or organizations/<id>.
-credentials-key: "secrets.google.service-account" # `SecretKey`, Optional(default: null) - Secret resolver key for a service-account JSON key. Falls back to Application Default Credentials when omitted.
-proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP corporate proxy URL; must include a host and a port.
+settings:
+  google-url: "https://monitoring.googleapis.com" # `String`, Required - Base URL of the Cloud Monitoring API.
+  resource-name: "projects/my-gcp-project" # `String`, Required - projects/<id>, folders/<id>, or organizations/<id>.
+  credentials-key: "secrets.google.service-account" # `SecretKey`, Optional(default: null) - Secret resolver key for a service-account JSON key. Falls back to Application Default Credentials when omitted.
+  proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP corporate proxy URL; must include a host and a port.
 profile: # `LLMVertexAIProfile`, Required - LLM profile and Cloud Monitoring query configuration.
   models: # optional (default: all models) - Restricts the usage report to these model identifiers.
     - "gemini-2.0-flash"
@@ -62,8 +63,9 @@ A minimal configuration resolving Gemini output tokens using Application Default
 ```yaml
 id: "vertex-gemini-flash"
 environment-id: "production"
-google-url: "https://monitoring.googleapis.com"
-resource-name: "projects/my-gcp-project"
+settings:
+  google-url: "https://monitoring.googleapis.com"
+  resource-name: "projects/my-gcp-project"
 profile:
   models: ["gemini-2.0-flash"]
   output-tokens-per-request: 500
@@ -80,9 +82,10 @@ The example below tracks two models as separate services under one asset. Both u
 ```yaml
 id: "vertex-gemini"
 environment-id: "production"
-google-url: "https://monitoring.googleapis.com"
-resource-name: "projects/corp-ai-platform"
-credentials-key: "secrets.google.wombat-reader"
+settings:
+  google-url: "https://monitoring.googleapis.com"
+  resource-name: "projects/corp-ai-platform"
+  credentials-key: "secrets.google.wombat-reader"
 profile:
   models: ["gemini-2.5-pro", "gemini-2.0-flash"]
   output-tokens-per-request: 500

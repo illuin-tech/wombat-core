@@ -1,9 +1,10 @@
 package tech.illuin.wombat.module.llm_static.scenario;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.module.llm_static.scenario.tools.ApplicabilityFilter;
 
@@ -17,12 +18,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class ScenarioSerializationTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().findAndAddModules().build();
     /** Reads configuration files as the app does: kebab-case, from the naming strategy alone. */
-    private final ObjectMapper yamlMapper = YAMLMapper.builder().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build();
+    private final ObjectMapper yamlMapper = YAMLMapper.builder().configureForJackson2().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build();
 
     @Test
-    void deserializesConstantScenario() throws JsonProcessingException
+    void deserializesConstantScenario() throws JacksonException
     {
         String json = """
             {
@@ -42,7 +43,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void deserializesUserActivityScenarioFromKebabCaseYaml() throws JsonProcessingException
+    void deserializesUserActivityScenarioFromKebabCaseYaml() throws JacksonException
     {
         String yaml = """
             type: user_activity
@@ -65,7 +66,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void deserializesBatchActivityScenarioFromKebabCaseYaml() throws JsonProcessingException
+    void deserializesBatchActivityScenarioFromKebabCaseYaml() throws JacksonException
     {
         String yaml = """
             type: batch_activity
@@ -83,7 +84,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void roundTripSerializationForScenarios() throws JsonProcessingException
+    void roundTripSerializationForScenarios() throws JacksonException
     {
         ConstantScenario constant = new ConstantScenario(0.1, new ApplicabilityFilter(Set.of(DayOfWeek.WEDNESDAY), null));
         assertEquals(constant, this.objectMapper.readValue(this.objectMapper.writeValueAsString(constant), Scenario.class));
@@ -96,7 +97,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void defaultValuesAreAssignedWhenPropertiesAreOmitted() throws JsonProcessingException
+    void defaultValuesAreAssignedWhenPropertiesAreOmitted() throws JacksonException
     {
         UserActivityScenario userActivity = (UserActivityScenario) this.objectMapper.readValue("""
             {"type": "user_activity", "openingTime": "09:00:00", "closingTime": "17:00:00"}

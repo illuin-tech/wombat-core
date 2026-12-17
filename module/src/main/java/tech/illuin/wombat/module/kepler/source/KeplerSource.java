@@ -14,7 +14,7 @@ import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 
@@ -80,16 +80,16 @@ public class KeplerSource implements WombatSource
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KeplerAsset;
+        return asset.settings() instanceof KeplerSettings;
     }
 
     @Override
     public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
     {
-        KeplerAsset keplerAsset = (KeplerAsset) asset;
-        String window = window(heartbeat, lastActivation, keplerAsset.period()).toSeconds() + "s";
-        String zones = String.join("|", keplerAsset.zones().stream().sorted().toList());
-        String selector = keplerAsset.selector() == null || keplerAsset.selector().isBlank() ? "" : ", " + keplerAsset.selector();
+        KeplerSettings settings = (KeplerSettings) asset.settings();
+        String window = window(heartbeat, lastActivation, settings.period()).toSeconds() + "s";
+        String zones = String.join("|", settings.zones().stream().sorted().toList());
+        String selector = settings.selector() == null || settings.selector().isBlank() ? "" : ", " + settings.selector();
 
         logger.trace("Sampling Kepler metrics over {} for asset {}", window, asset.identity().id());
 
@@ -103,10 +103,10 @@ public class KeplerSource implements WombatSource
             cpu = byContainer(this.query(CPU.formatted(selector, window), asset));
             active = byContainerComponent(this.query(POWER.formatted(zones, selector, window), asset), result -> ZONE_COMPONENTS.get(label(result, "zone")));
             /* The platform's power holds the GPUs' */
-            if (!keplerAsset.zones().contains("psys"))
+            if (!settings.zones().contains("psys"))
                 byContainerComponent(this.query(GPU.formatted(selector, window), asset), result -> PowerComponent.GPU)
                     .forEach((container, watts) -> active.computeIfAbsent(container, key -> new EnumMap<>(PowerComponent.class)).putAll(watts));
-            idle = keplerAsset.powerMode() == KeplerAsset.PowerMode.WITH_IDLE_SHARE
+            idle = settings.powerMode() == KeplerSettings.PowerMode.WITH_IDLE_SHARE
                 ? byNodeComponent(this.query(IDLE.formatted(zones, selector, window), asset))
                 : Map.of();
         }
@@ -114,7 +114,7 @@ public class KeplerSource implements WombatSource
             throw new WombatSourceException("Prometheus query failed for asset " + asset.identity().id() + ": " + e.getMessage(), e);
         }
 
-        return this.outputToTarget(keplerAsset, pods, cpu, active, idle);
+        return this.outputToTarget(asset, settings, pods, cpu, active, idle);
     }
 
     private PrometheusQueryResponse query(String query, Asset asset)
@@ -124,7 +124,8 @@ public class KeplerSource implements WombatSource
     }
 
     private List<MetricData> outputToTarget(
-        KeplerAsset asset,
+        Asset asset,
+        KeplerSettings settings,
         Map<String, Pod> pods,
         Map<ContainerKey, Double> cpu,
         Map<ContainerKey, Map<PowerComponent, Double>> active,
@@ -140,7 +141,7 @@ public class KeplerSource implements WombatSource
         for (ContainerKey container : containers)
         {
             Pod pod = pods.get(container.podId());
-            if (pod == null || (!asset.namespaces().isEmpty() && !asset.namespaces().contains(pod.namespace())))
+            if (pod == null || (!settings.namespaces().isEmpty() && !settings.namespaces().contains(pod.namespace())))
                 continue;
 
             double cores = cpu.getOrDefault(container, 0.0);

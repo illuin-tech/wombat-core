@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.TestVersions;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
@@ -125,20 +126,17 @@ public class KubernetesAPIModuleTest
             new EnvironmentSecretResolver(secrets::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            List.of()
+            Map.of()
         ).withVersions(TestVersions.ANY);
     }
 
-    private static KubernetesAPIAsset asset()
+    private static Asset asset()
     {
-        return asset(null);
+        return asset(KubernetesAPIInferredProfile.DEFAULT);
     }
 
-    private static KubernetesAPIAsset asset(KubernetesAPIServerProfile profile)
+    private static Asset asset(KubernetesAPIServerProfile profile)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            SecretKey.of("KUBECONFIG_TEST"), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO, profile
-        );
+        return Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, profile, new KubernetesAPISettings(SecretKey.of("KUBECONFIG_TEST"), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO));
     }
 }

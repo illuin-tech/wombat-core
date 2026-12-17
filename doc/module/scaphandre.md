@@ -44,17 +44,18 @@ For cross-cutting data formats such as `Period`, `Lifetime`, `Country` and `Secr
 ```yaml
 id: "k8s-onprem-cluster" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment (e.g. `production`, `staging`).
-prometheus-url: "http://prometheus.monitoring:9090" # required - Base HTTP/HTTPS URL of the Prometheus server scraping Scaphandre and kube-state-metrics.
-proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
-username: "wombat-agent" # optional (default: null) - Basic authentication username.
-password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
-namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
-  - "payments-api"
-  - "payments-worker"
-selector: "cluster=\"onprem-paris\"" # optional (default: null) - Label matchers added to every series selector, to pick one cluster out of a shared Prometheus.
-power-mode: "with_host_share" # optional (default: `with_host_share`) - Power recorded per container: `reported` as Scaphandre attributes it, `with_host_share` with a share of the power it attributes to no container.
-period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
-profile: # optional (default: inferred from Prometheus) - Hardware of the cluster's nodes, a bare server specification or an inferred one (see Profile Types).
+settings:
+  prometheus-url: "http://prometheus.monitoring:9090" # required - Base HTTP/HTTPS URL of the Prometheus server scraping Scaphandre and kube-state-metrics.
+  proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
+  username: "wombat-agent" # optional (default: null) - Basic authentication username.
+  password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
+  namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
+    - "payments-api"
+    - "payments-worker"
+  selector: "cluster=\"onprem-paris\"" # optional (default: null) - Label matchers added to every series selector, to pick one cluster out of a shared Prometheus.
+  power-mode: "with_host_share" # optional (default: `with_host_share`) - Power recorded per container: `reported` as Scaphandre attributes it, `with_host_share` with a share of the power it attributes to no container.
+  period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
+profile: # required (`type: inferred` to infer it from Prometheus) - Hardware of the cluster's nodes, a bare server specification or an inferred one (see Profile Types).
   type: "server" # required - Profile type: `server` for a bare server specification, `inferred` to read it from Prometheus.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # required - Expected operational lifespan of server hardware.
@@ -79,7 +80,7 @@ profile: # optional (default: inferred from Prometheus) - Hardware of the cluste
 
 ## Profile Types
 
-The `profile.type` property selects how the nodes' hardware is described, and is required. An omitted `profile` is an `inferred` one. Scaphandre reads no power on virtual machines outside its QEMU exporter, so its nodes are bare servers: there is no cloud instance type.
+The `profile.type` property selects how the nodes' hardware is described, and is required. Scaphandre reads no power on virtual machines outside its QEMU exporter, so its nodes are bare servers: there is no cloud instance type.
 
 ### `server`
 
@@ -92,8 +93,9 @@ The nodes are sized after their capacity (logical CPUs, memory), which kube-stat
 ```yaml
 id: "k8s-onprem-inferred" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-prometheus-url: "http://prometheus.monitoring:9090" # required - Base HTTP/HTTPS URL of the Prometheus server scraping Scaphandre and kube-state-metrics.
-profile: # optional (default: inferred) - Server hardware profile configuration.
+settings:
+  prometheus-url: "http://prometheus.monitoring:9090" # required - Base HTTP/HTTPS URL of the Prometheus server scraping Scaphandre and kube-state-metrics.
+profile: # required (`type: inferred` to infer it) - Server hardware profile configuration.
   type: "inferred" # required - Selects the inference from Prometheus.
   location: "FRA" # optional (default: the world) - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # optional (default: `5y`) - Expected operational lifespan of server hardware.
@@ -106,8 +108,9 @@ A cluster of Intel servers scraped by an in-cluster Prometheus, each container a
 ```yaml
 id: "k8s-onprem-intel"
 environment-id: "production"
-prometheus-url: "http://prometheus.monitoring:9090"
-power-mode: "with_host_share"
+settings:
+  prometheus-url: "http://prometheus.monitoring:9090"
+  power-mode: "with_host_share"
 profile:
   type: "server"
   location: "FRA"

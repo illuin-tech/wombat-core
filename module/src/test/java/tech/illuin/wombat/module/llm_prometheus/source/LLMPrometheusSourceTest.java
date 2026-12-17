@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_prometheus.source;
 
+import tech.illuin.wombat.core.asset.Asset;
 import com.fasterxml.jackson.databind.node.TextNode;
 import feign.FeignException;
 import feign.Request;
@@ -15,7 +16,7 @@ import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.LLMData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
@@ -46,10 +47,7 @@ class LLMPrometheusSourceTest
             FRANCE,
             new LLMPrometheusProfile.DynamicProfile("sum(vllm:num_tokens_total)")
         );
-        LLMPrometheusAsset asset = new LLMPrometheusAsset(
-            AssetIdentity.of("llm-prom", "prod", LLMPrometheusModule.TYPE),
-            "http://localhost:9090", null, null, null, Period.ZERO, profile
-        );
+        Asset asset = Asset.of(AssetIdentity.of("llm-prom", "prod", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, profile, new LLMPrometheusSettings("http://localhost:9090", null, null, null, Period.ZERO));
 
         PrometheusQueryResponse.Result res = new PrometheusQueryResponse.Result(
             null,
@@ -97,12 +95,8 @@ class LLMPrometheusSourceTest
         assertInstanceOf(MissingSecretException.class, e.getCause());
     }
 
-    private static LLMPrometheusAsset asset()
+    private static Asset asset()
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of("llm-prom", "prod", LLMPrometheusModule.TYPE),
-            "http://localhost:9090", null, "user", SecretKey.of("PROM_PASSWORD"), Period.ZERO,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of("llm-prom", "prod", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://localhost:9090", null, "user", SecretKey.of("PROM_PASSWORD"), Period.ZERO));
     }
 }

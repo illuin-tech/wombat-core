@@ -1,9 +1,10 @@
 package tech.illuin.wombat.module.llm_static;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.term.ModelId;
@@ -23,12 +24,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LLMStaticProfileTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().findAndAddModules().build();
     /** Reads configuration files as the app does: kebab-case, from the naming strategy alone. */
-    private final ObjectMapper yamlMapper = YAMLMapper.builder().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build();
+    private final ObjectMapper yamlMapper = YAMLMapper.builder().configureForJackson2().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build();
 
     @Test
-    void deserializesFromJsonWithCamelCaseProperties() throws JsonProcessingException
+    void deserializesFromJsonWithCamelCaseProperties() throws JacksonException
     {
         String json = """
             {
@@ -70,7 +71,7 @@ class LLMStaticProfileTest
     }
 
     @Test
-    void deserializesFromKebabCaseYaml() throws JsonProcessingException
+    void deserializesFromKebabCaseYaml() throws JacksonException
     {
         String json = """
             {
@@ -107,7 +108,7 @@ class LLMStaticProfileTest
     }
 
     @Test
-    void deserializesMultipleModelsAndScenarios() throws JsonProcessingException
+    void deserializesMultipleModelsAndScenarios() throws JacksonException
     {
         String json = """
             {
@@ -172,7 +173,7 @@ class LLMStaticProfileTest
     }
 
     @Test
-    void serializesToJsonAndBack() throws JsonProcessingException
+    void serializesToJsonAndBack() throws JacksonException
     {
         ConstantScenario constant = new ConstantScenario(0.1);
         UserActivityScenario userActivity = new UserActivityScenario(1.0, LocalTime.of(8, 0), LocalTime.of(18, 0), UserActivityScenario.CurveShape.BELL);
@@ -197,7 +198,7 @@ class LLMStaticProfileTest
     }
 
     @Test
-    void defaultsZoneIdToUtcWhenOmitted() throws JsonProcessingException
+    void defaultsZoneIdToUtcWhenOmitted() throws JacksonException
     {
         String json = """
             {
@@ -223,7 +224,7 @@ class LLMStaticProfileTest
     }
 
     @Test
-    void ignoresUnrecognizedPropertiesForBackwardCompatibility() throws JsonProcessingException
+    void ignoresUnrecognizedPropertiesForBackwardCompatibility() throws JacksonException
     {
         String json = """
             {

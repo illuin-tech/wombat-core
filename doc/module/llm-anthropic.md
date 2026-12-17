@@ -28,9 +28,10 @@ For cross-cutting data formats such as `Country`, refer to the [Generic Type Glo
 ```yaml
 id: "anthropic-org" # required - Unique identifier for the asset.
 environment-id: "production" # required - Identifier of the environment (e.g. `production`, `staging`).
-admin-key: "secrets.anthropic.admin-key" # required - Secret resolver key for the Anthropic Admin API key (`sk-ant-admin...`); a standard API key is rejected by the usage report endpoint.
-api-url: "https://api.anthropic.com" # optional (default: https://api.anthropic.com) - Base URL of the Anthropic API.
-proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP corporate proxy URL; must include a host and a port.
+settings:
+  admin-key: "secrets.anthropic.admin-key" # required - Secret resolver key for the Anthropic Admin API key (`sk-ant-admin...`); a standard API key is rejected by the usage report endpoint.
+  api-url: "https://api.anthropic.com" # optional (default: https://api.anthropic.com) - Base URL of the Anthropic API.
+  proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP corporate proxy URL; must include a host and a port.
 profile: # required - Usage scope and request estimation.
   location: "USA" # optional (default: USA) - ISO 3166-1 alpha-3 (or alpha-2) country code where inference is assumed to occur.
   output-tokens-per-request: 500 # optional (default: 500) - Average output tokens per request, used to derive the request count (must be strictly positive).
@@ -56,7 +57,8 @@ A minimal configuration accounting for the whole Anthropic organization, with th
 ```yaml
 id: "anthropic-org"
 environment-id: "production"
-admin-key: "secrets.anthropic.admin-key"
+settings:
+  admin-key: "secrets.anthropic.admin-key"
 profile:
   location: "USA"
   output-tokens-per-request: 500

@@ -14,7 +14,7 @@ import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.scaphandre.ScaphandreAsset;
+import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 
@@ -42,7 +42,7 @@ import static tech.illuin.wombat.module.service.prometheus.PrometheusVectors.sam
  * Scaphandre gives a process its host's power times the process' share of the host's CPU capacity: the host's power over
  * the process' CPU time, which is what {@link PowerState#ACTIVE_ONLY} holds. Each container's power is one such part,
  * covering the platform when the host reads RAPL's psys, otherwise the CPU and, when the host has a {@code dram} domain,
- * the memory. With {@link ScaphandreAsset.PowerMode#WITH_HOST_SHARE}, a {@link PowerState#IDLE_ONLY} part adds the
+ * the memory. With {@link ScaphandreSettings.PowerMode#WITH_HOST_SHARE}, a {@link PowerState#IDLE_ONLY} part adds the
  * container's share of the power Scaphandre attributes to no container.
  * <p>
  * Its metrics are gauges computed at each scrape, and processes come and go: a container's average is the sum of its
@@ -78,15 +78,15 @@ public class ScaphandreSource implements WombatSource
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof ScaphandreAsset;
+        return asset.settings() instanceof ScaphandreSettings;
     }
 
     @Override
     public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
     {
-        ScaphandreAsset scaphandreAsset = (ScaphandreAsset) asset;
-        String window = window(heartbeat, lastActivation, scaphandreAsset.period()).toSeconds() + "s";
-        String selector = scaphandreAsset.selector();
+        ScaphandreSettings settings = (ScaphandreSettings) asset.settings();
+        String window = window(heartbeat, lastActivation, settings.period()).toSeconds() + "s";
+        String selector = settings.selector();
         String processes = matchers("container_scheduler=\"kubernetes\"", "container_id!=\"\"", selector);
 
         logger.trace("Sampling Scaphandre metrics over {} for asset {}", window, asset.identity().id());
@@ -106,7 +106,7 @@ public class ScaphandreSource implements WombatSource
             cpuPercent = byProcess(this.query(PER_CONTAINER.formatted("scaph_process_cpu_usage_percentage", processes, window, scrapes, window), asset));
             microwatts = byProcess(this.query(PER_CONTAINER.formatted("scaph_process_power_consumption_microwatts", processes, window, scrapes, window), asset));
             coverage = coverage(this.query(COVERAGE.formatted(selector == null || selector.isBlank() ? "" : ", " + selector, window), asset));
-            hostMicrowatts = scaphandreAsset.powerMode() == ScaphandreAsset.PowerMode.WITH_HOST_SHARE
+            hostMicrowatts = settings.powerMode() == ScaphandreSettings.PowerMode.WITH_HOST_SHARE
                 ? byInstance(this.query(HOST_POWER.formatted(scrapes, window), asset))
                 : Map.of();
         }
@@ -114,7 +114,7 @@ public class ScaphandreSource implements WombatSource
             throw new WombatSourceException("Prometheus query failed for asset " + asset.identity().id() + ": " + e.getMessage(), e);
         }
 
-        return this.outputToTarget(scaphandreAsset, containers, capacities, cpuPercent, microwatts, coverage, hostMicrowatts);
+        return this.outputToTarget(asset, settings, containers, capacities, cpuPercent, microwatts, coverage, hostMicrowatts);
     }
 
     private PrometheusQueryResponse query(String query, Asset asset)
@@ -124,7 +124,8 @@ public class ScaphandreSource implements WombatSource
     }
 
     private List<MetricData> outputToTarget(
-        ScaphandreAsset asset,
+        Asset asset,
+        ScaphandreSettings settings,
         Map<String, Container> containers,
         Map<String, Double> capacities,
         Map<ProcessKey, Double> cpuPercent,
@@ -163,7 +164,7 @@ public class ScaphandreSource implements WombatSource
                 unnamed++;
                 continue;
             }
-            if (!asset.namespaces().isEmpty() && !asset.namespaces().contains(container.namespace()))
+            if (!settings.namespaces().isEmpty() && !settings.namespaces().contains(container.namespace()))
                 continue;
 
             double containerCores = cores.get(key);

@@ -57,10 +57,10 @@ public final class WombatCore implements AutoCloseable
 
         switch (module.type())
         {
-            case AssetType type when module.assetClass().isEmpty() ->
-                throw new IllegalArgumentException("Module " + type.name() + " defines an asset-type but no asset class");
-            case FamilyType type when module.assetClass().isPresent() ->
-                throw new IllegalArgumentException("Module " + type.name() + " serves family " + type.family() + " but declares an asset class");
+            case AssetType type when module.profileClass().isEmpty() ->
+                throw new IllegalArgumentException("Module " + type.name() + " defines an asset-type but no profile class");
+            case FamilyType type when module.profileClass().isPresent() ->
+                throw new IllegalArgumentException("Module " + type.name() + " serves family " + type.family() + " but declares a profile class");
             default -> {}
         }
 

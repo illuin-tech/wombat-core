@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.llm_vertexai;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
@@ -43,9 +44,15 @@ public class LLMVertexAIModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends AssetProfile>> profileClass()
     {
-        return Optional.of(LLMVertexAIAsset.class);
+        return Optional.of(LLMVertexAIProfile.class);
+    }
+
+    @Override
+    public Optional<Class<? extends Settings>> settingsClass()
+    {
+        return Optional.of(LLMVertexAISettings.class);
     }
 
     @Override
@@ -58,7 +65,7 @@ public class LLMVertexAIModule implements WombatModule
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
         return Optional.of((services, asset) -> new LLMVertexAIActivityResolver(
-            GoogleClientConfig.create((LLMVertexAIAsset) asset, services.secrets()),
+            GoogleClientConfig.create((LLMVertexAISettings) asset.settings(), services.secrets()),
             services.versions()
         ));
     }

@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.llm_openrouter.cost;
 
+import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.TestVersions;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
@@ -23,7 +25,7 @@ import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.llm_metrics.cost.LLMSpendServiceCost;
-import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterProfile;
 
@@ -58,7 +60,7 @@ class LLMOpenRouterCostResolverTest
     void accept_assetsWithAnLLMProfile()
     {
         assertTrue(this.resolver.accept(asset()));
-        assertFalse(this.resolver.accept(new LLMOpenRouterAsset(AssetIdentity.of("a", "env", LLMOpenRouterModule.TYPE), null, null, SecretKey.of("K"), null)));
+        assertFalse(this.resolver.accept(Asset.of(AssetIdentity.of("a", "env", LLMOpenRouterModule.TYPE), LLMOpenRouterModule.TYPE, new NotAnLLMProfile(), new LLMOpenRouterSettings(null, null, SecretKey.of("K")))));
     }
 
     @Test
@@ -191,11 +193,9 @@ class LLMOpenRouterCostResolverTest
         return new LLMActivityData(ActivityRegime.MEASURED, RANGE, services);
     }
 
-    private static LLMOpenRouterAsset asset()
+    private static Asset asset()
     {
-        return new LLMOpenRouterAsset(
-            AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), null, null, SecretKey.of("K"), new LLMOpenRouterProfile(FRANCE, null, null, null)
-        );
+        return Asset.of(AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), LLMOpenRouterModule.TYPE, new LLMOpenRouterProfile(FRANCE, null, null, null), new LLMOpenRouterSettings(null, null, SecretKey.of("K")));
     }
 
     /* What OpenRouter billed is what the service cost: the list price only stands in for a spend not reported */
@@ -271,4 +271,7 @@ class LLMOpenRouterCostResolverTest
             return price(Money.of(perMillion, "USD"));
         }
     }
+
+    /** A profile the resolver cannot price: not an LLM one. */
+    private record NotAnLLMProfile() implements AssetProfile {}
 }

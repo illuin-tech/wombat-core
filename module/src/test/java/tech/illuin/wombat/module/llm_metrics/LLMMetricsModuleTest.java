@@ -17,6 +17,7 @@ import tech.illuin.wombat.core.term.TermResolver;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +35,7 @@ class LLMMetricsModuleTest
     void servesTheLLMFamilyWithoutAnAssetType()
     {
         assertEquals(ServiceFamily.LLM, this.module.type().family());
-        assertTrue(this.module.assetClass().isEmpty());
+        assertTrue(this.module.profileClass().isEmpty());
         assertTrue(this.module.source().isEmpty());
     }
 
@@ -42,7 +43,7 @@ class LLMMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         LLMMetricResolver metrics = mock(LLMMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, List.of())
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, Map.of())
             .withVersions(TestVersions.ANY);
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("llm", "env", "tech.illuin.wombat-module.llm-prometheus"));

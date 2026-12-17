@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.boavizta.connector;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import feign.Request;
 import feign.Response;
 import org.junit.jupiter.api.Test;
@@ -67,7 +68,7 @@ class BoaviztaClientConfigTest
         assertTrue(url.startsWith("https://api.boavizta.org/v1/cloud/instance?"), url);
         assertTrue(url.contains("duration=24"), url);
         assertTrue(url.contains("criteria=gwp"), url);
-        JsonNode body = new ObjectMapper().readTree(request.body());
+        JsonNode body = JsonMapper.builderWithJackson2Defaults().build().readTree(request.body());
         assertEquals("c5.2xlarge", body.path("instance_type").asText());
         assertEquals(30.0, body.path("usage").path("time_workload").path(0).path("load_percentage").asDouble());
         /* Left out when unset, for Boavizta to apply its default */

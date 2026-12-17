@@ -13,7 +13,7 @@ import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.connector.KubernetesClientSupplier;
 
 import java.math.BigDecimal;
@@ -39,13 +39,13 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KubernetesAPIAsset;
+        return asset.settings() instanceof KubernetesAPISettings;
     }
 
     @Override
     public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
     {
-        KubernetesAPIAsset kubernetesAsset = (KubernetesAPIAsset) asset;
+        KubernetesAPISettings settings = (KubernetesAPISettings) asset.settings();
 
         logger.trace("Persisting pods usages for kubernetes config {}", asset.identity().id());
 
@@ -59,7 +59,7 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
         }
 
         try {
-            return this.outputToTarget(this.fetchPodMetrics(client, kubernetesAsset), kubernetesAsset);
+            return this.outputToTarget(this.fetchPodMetrics(client, asset, settings), asset, settings);
         }
         catch (KubernetesClientException e) {
             if (e.getCode() == HttpURLConnection.HTTP_FORBIDDEN)
@@ -74,13 +74,13 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
         this.clients.close();
     }
 
-    private List<PodMetrics> fetchPodMetrics(KubernetesClient client, KubernetesAPIAsset asset)
+    private List<PodMetrics> fetchPodMetrics(KubernetesClient client, Asset asset, KubernetesAPISettings settings)
     {
-        if (asset.namespaces().isEmpty())
+        if (settings.namespaces().isEmpty())
             return client.top().pods().metrics().getItems();
 
         List<PodMetrics> podMetricsList = new ArrayList<>();
-        for (String namespace : asset.namespaces())
+        for (String namespace : settings.namespaces())
         {
             try {
                 podMetricsList.addAll(client.top().pods().metrics(namespace).getItems());
@@ -92,11 +92,11 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
         return podMetricsList;
     }
 
-    private List<MetricData> outputToTarget(List<PodMetrics> podMetricsList, KubernetesAPIAsset properties)
+    private List<MetricData> outputToTarget(List<PodMetrics> podMetricsList, Asset asset, KubernetesAPISettings settings)
     {
-        String clusterId = properties.identity().id();
+        String clusterId = asset.identity().id();
 
-        logger.trace("Recording metrics for {} pods in {} {}", podMetricsList.size(), clusterId, properties.namespaces());
+        logger.trace("Recording metrics for {} pods in {} {}", podMetricsList.size(), clusterId, settings.namespaces());
         List<MetricData> metricData = new ArrayList<>();
         for (PodMetrics podMetrics : podMetricsList)
         {

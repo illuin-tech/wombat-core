@@ -3,12 +3,11 @@ package tech.illuin.wombat.core.module;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.AssetVersion;
-import tech.illuin.wombat.core.asset.configuration.AssetConfiguration;
 import tech.illuin.wombat.core.asset.type.AssetType;
 
 /**
  * What the resolvers know of the assets they resolve, which they are handed by identity: their type, and the version
- * they had over a range, its configuration in particular.
+ * they had over a range, its settings in particular.
  * <p>
  * Read through {@link WombatServices#versions()}, from a resolver called by an
  * {@link tech.illuin.wombat.core.evaluation.AssetEvaluator}: the evaluator resolves a range with a single version, so
@@ -47,18 +46,18 @@ public interface AssetVersions
     AssetVersion at(AssetIdentity identity, TimeRange range);
 
     /**
-     * @return the configuration the asset identified by {@code identity} had over {@code range}, as {@code expected}
-     * @throws IllegalStateException as {@link #at(AssetIdentity, TimeRange)}, or when it is not an {@code expected}
+     * @return the settings the asset identified by {@code identity} had over {@code range}, as {@code expected}
+     * @throws IllegalStateException as {@link #at(AssetIdentity, TimeRange)}, or when they are not an {@code expected}
      */
-    default <C extends AssetConfiguration> C configuration(AssetIdentity identity, TimeRange range, Class<C> expected)
+    default <S extends Settings> S settings(AssetIdentity identity, TimeRange range, Class<S> expected)
     {
-        AssetConfiguration configuration = this.at(identity, range).configuration();
-        if (!expected.isInstance(configuration))
+        Settings settings = this.at(identity, range).settings();
+        if (!expected.isInstance(settings))
         {
             throw new IllegalStateException(
-                "Asset " + identity.id() + " has configuration " + configuration.getClass().getSimpleName() + ", not " + expected.getSimpleName()
+                "Asset " + identity.id() + " has settings " + settings.getClass().getSimpleName() + ", not " + expected.getSimpleName()
             );
         }
-        return expected.cast(configuration);
+        return expected.cast(settings);
     }
 }

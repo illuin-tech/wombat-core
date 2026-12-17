@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.asset.profile;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class LifetimeTest
             "\"43800\", 43800, HOURS",
             "\" 24 \", 24, HOURS"
         })
-        void shouldDeserializeFromJsonString(String json, long expectedValue, Lifetime.Unit expectedUnit) throws JsonProcessingException
+        void shouldDeserializeFromJsonString(String json, long expectedValue, Lifetime.Unit expectedUnit) throws JacksonException
         {
             Lifetime lifetime = objectMapper.readValue(json, Lifetime.class);
 
@@ -52,7 +52,7 @@ class LifetimeTest
 
         @ParameterizedTest(name = "Deserialize JSON number {0} -> Lifetime({0}, HOURS)")
         @ValueSource(longs = {0L, 1L, 24L, 730L, 8760L, 43800L})
-        void shouldDeserializeFromJsonNumber(long hours) throws JsonProcessingException
+        void shouldDeserializeFromJsonNumber(long hours) throws JacksonException
         {
             Lifetime lifetime = objectMapper.readValue(String.valueOf(hours), Lifetime.class);
 
@@ -69,7 +69,7 @@ class LifetimeTest
             "60, MONTHS, \"60m\"",
             "5, YEARS, \"5y\""
         })
-        void shouldSerializeToJsonString(long value, Lifetime.Unit unit, String expectedJson) throws JsonProcessingException
+        void shouldSerializeToJsonString(long value, Lifetime.Unit unit, String expectedJson) throws JacksonException
         {
             Lifetime lifetime = new Lifetime(value, unit);
             String json = objectMapper.writeValueAsString(lifetime);
@@ -79,9 +79,9 @@ class LifetimeTest
         @Test
         void shouldFailDeserializationOnInvalidJsonString()
         {
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue("\"invalid\"", Lifetime.class));
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue("\"30s\"", Lifetime.class));
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue("\"10ms\"", Lifetime.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue("\"invalid\"", Lifetime.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue("\"30s\"", Lifetime.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue("\"10ms\"", Lifetime.class));
         }
     }
 

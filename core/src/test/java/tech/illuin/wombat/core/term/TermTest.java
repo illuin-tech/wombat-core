@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.term;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -96,7 +96,7 @@ class TermTest
     }
 
     @Test
-    void json_writesAndReadsTheTermAsWritten() throws JsonProcessingException
+    void json_writesAndReadsTheTermAsWritten() throws JacksonException
     {
         ModelId model = ModelId.of("hf:Qwen/Qwen3-32B");
         ModelProviderId provider = ModelProviderId.of("anthropic");

@@ -62,10 +62,10 @@ public class AssetEvaluator implements AutoCloseable
 
     /**
      * The resolvers are given {@code services} bound to this evaluator's {@link tech.illuin.wombat.core.module.AssetVersions}:
-     * they read the type and the configuration of the assets they resolve there.
+     * they read the type and the settings of the assets they resolve there.
      *
      * @param versionHistory the versions assets had over time, so that each part of a range is resolved and evaluated
-     *                       with the profile and the configuration its asset had then
+     *                       with the profile and the settings its asset had then
      */
     public AssetEvaluator(WombatContextProvider contextProvider, WombatServices services, VersionHistory versionHistory, ExecutorService executorService)
     {
@@ -291,14 +291,14 @@ public class AssetEvaluator implements AutoCloseable
     }
 
     /**
-     * Resolves the activity of {@code asset} as given, with {@code profile} and its current configuration: meant for a
+     * Resolves the activity of {@code asset} as given, with {@code profile} and its current settings: meant for a
      * host evaluating an asset outside of its context, e.g. a simulated one.
      *
      * @param profile the profile {@code asset} declared over {@code range}
      */
     public Optional<AssetActivity> computeActivity(Asset asset, AssetProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        try (EvaluatorVersions.Binding ignored = this.versions.bind(asset, List.of(AssetVersion.of(range, profile, asset.configuration())))) {
+        try (EvaluatorVersions.Binding ignored = this.versions.bind(asset, List.of(AssetVersion.of(range, profile, asset.settings())))) {
             return this.resolveActivity(asset, profile, range, filter);
         }
     }
@@ -316,7 +316,7 @@ public class AssetEvaluator implements AutoCloseable
     }
 
     /**
-     * Evaluates the impact of {@code activity} with the profile {@code asset}, as given with its current configuration,
+     * Evaluates the impact of {@code activity} with the profile {@code asset}, as given with its current settings,
      * is evaluated with over its range: the one {@code declared}, or the one inferred from it active at the middle of
      * the range.
      *
@@ -324,14 +324,14 @@ public class AssetEvaluator implements AutoCloseable
      */
     public Optional<AssetEvaluation> computeImpact(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
     {
-        AssetVersion version = AssetVersion.of(activity.range(), declared, asset.configuration());
+        AssetVersion version = AssetVersion.of(activity.range(), declared, asset.settings());
         try (EvaluatorVersions.Binding ignored = this.versions.bind(asset, List.of(version))) {
             return this.impact(asset, this.effectiveProfile(asset, version), activity);
         }
     }
 
     /**
-     * Evaluates the cost of {@code activity} with the profile {@code asset}, as given with its current configuration,
+     * Evaluates the cost of {@code activity} with the profile {@code asset}, as given with its current settings,
      * is evaluated with over its range: the one {@code declared}, or the one inferred from it active at the middle of
      * the range.
      *
@@ -339,7 +339,7 @@ public class AssetEvaluator implements AutoCloseable
      */
     public Optional<AssetEvaluation> computeCost(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
     {
-        AssetVersion version = AssetVersion.of(activity.range(), declared, asset.configuration());
+        AssetVersion version = AssetVersion.of(activity.range(), declared, asset.settings());
         try (EvaluatorVersions.Binding ignored = this.versions.bind(asset, List.of(version))) {
             return this.cost(asset, this.effectiveProfile(asset, version), activity);
         }
@@ -400,7 +400,7 @@ public class AssetEvaluator implements AutoCloseable
     }
 
     /**
-     * Consecutive buckets with the same profile and configuration are kept together, so that the resolvers are called
+     * Consecutive buckets with the same profile and settings are kept together, so that the resolvers are called
      * once per version that matters rather than once per change of history (e.g. an edit of the asset's name).
      */
     private static List<AssetVersion> align(List<AssetVersion> versions, TimeRange range)
