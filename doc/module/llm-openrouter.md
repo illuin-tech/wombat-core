@@ -45,7 +45,7 @@ proxy-url: "http://proxy.example.com:3128" # optional - HTTP proxy URL, with a h
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.llm-openrouter` (`LLMOpenRouterAsset`) with a profile configuration (`LLMOpenRouterProfile`).
+The module registers the asset type `tech.illuin.wombat-module.llm-openrouter` with a profile configuration (`LLMOpenRouterProfile`). Its settings are `LLMOpenRouterSettings`.
 
 For cross-cutting data formats such as `Country`, refer to the [Generic Type Glossary](../type-glossary.md).
 

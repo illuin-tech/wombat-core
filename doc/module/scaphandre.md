@@ -37,7 +37,7 @@ Each poll averages the power and the CPU over the time since the previous poll, 
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.scaphandre` (`ScaphandreAsset`) with a server profile (`ScaphandreServerProfile`), declared by the user or [inferred from Prometheus](#inferred).
+The module registers the asset type `tech.illuin.wombat-module.scaphandre` with a server profile (`ScaphandreServerProfile`), declared by the user or [inferred from Prometheus](#inferred). Its settings are `ScaphandreSettings`.
 
 For cross-cutting data formats such as `Period`, `Lifetime`, `Country` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 

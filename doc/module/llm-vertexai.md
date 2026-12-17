@@ -38,7 +38,7 @@ Requests are authenticated with an OAuth2 bearer token scoped to `https://www.go
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.llm-vertexai` (`LLMVertexAIAsset`) with a profile configuration (`LLMVertexAIProfile`).
+The module registers the asset type `tech.illuin.wombat-module.llm-vertexai` with a profile configuration (`LLMVertexAIProfile`). Its settings are `LLMVertexAISettings`.
 
 For cross-cutting data formats such as `Country`, `ModelProviderId` and `ModelId`, refer to the [Generic Type Glossary](../type-glossary.md).
 

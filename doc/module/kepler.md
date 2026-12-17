@@ -41,7 +41,7 @@ Each poll averages the power and the CPU over the time since the previous poll, 
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.kepler` (`KeplerAsset`) with a server profile (`KeplerServerProfile`), declared by the user or [inferred from Prometheus](#inferred).
+The module registers the asset type `tech.illuin.wombat-module.kepler` with a server profile (`KeplerServerProfile`), declared by the user or [inferred from Prometheus](#inferred). Its settings are `KeplerSettings`.
 
 For cross-cutting data formats such as `Period`, `Lifetime`, `Country` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 

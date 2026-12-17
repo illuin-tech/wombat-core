@@ -19,7 +19,7 @@ Use this module when:
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.llm-prometheus` (`LLMPrometheusAsset`) with a profile configuration (`LLMPrometheusProfile`).
+The module registers the asset type `tech.illuin.wombat-module.llm-prometheus` with a profile configuration (`LLMPrometheusProfile`). Its settings are `LLMPrometheusSettings`.
 
 For cross-cutting data formats such as `Period`, `Country`, `ModelProviderId` and `ModelId`, refer to the [Generic Type Glossary](../type-glossary.md).
 

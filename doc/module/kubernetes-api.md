@@ -19,7 +19,7 @@ Use this module when:
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` (`KubernetesAPIAsset`) with an associated server profile (`KubernetesAPIServerProfile`), declared by the user or [inferred from the cluster](#inferred).
+The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` with an associated server profile (`KubernetesAPIServerProfile`), declared by the user or [inferred from the cluster](#inferred). Its settings are `KubernetesAPISettings`.
 
 For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProviderId`, `CloudInstanceId` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 

@@ -21,7 +21,7 @@ Use this module when:
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.llm-anthropic` (`LLMAnthropicAsset`) with a profile configuration (`LLMAnthropicProfile`).
+The module registers the asset type `tech.illuin.wombat-module.llm-anthropic` with a profile configuration (`LLMAnthropicProfile`). Its settings are `LLMAnthropicSettings`.
 
 For cross-cutting data formats such as `Country`, refer to the [Generic Type Glossary](../type-glossary.md).
 
