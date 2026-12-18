@@ -258,7 +258,8 @@ class KeplerSourceTest
                 Lifetime.ofYears(5),
                 new BareServerProfile.CPU(2, 24, 2, null),
                 new BareServerProfile.RAM(8, 32),
-                null, null, null
+                null, null, null,
+                1
             ), new KeplerSettings("http://prometheus", null, null, null, namespaces, selector, zones, powerMode, period));
     }
 
