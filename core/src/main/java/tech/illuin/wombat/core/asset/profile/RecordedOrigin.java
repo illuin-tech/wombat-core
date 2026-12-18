@@ -1,6 +1,4 @@
-package tech.illuin.wombat.core.asset.profile.recorded;
-
-import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
+package tech.illuin.wombat.core.asset.profile;
 
 /**
  * The origin of a recorded profile, as told when it was inferred: read back as is, whatever module told it.

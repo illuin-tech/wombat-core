@@ -8,11 +8,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * What an asset declared over time, e.g. its profile or its settings: the versions it had over a range, which an
- * evaluator resolves before it calls a resolver, and the one it has now.
+ * What an asset had over time, e.g. its profile: the versions it had over a range, which an evaluator resolves before
+ * it calls a resolver, and the one it has now.
  * <p>
  * A part of the range no version covers takes the version before it, or the first one.
  *
@@ -22,7 +23,7 @@ import java.util.stream.Stream;
  */
 public record Versioned<T>(T current, List<Version<T>> versions)
 {
-    private static final TimeRange ALL_TIME = TimeRange.between(Instant.MIN, Instant.MAX);
+    static final TimeRange ALL_TIME = TimeRange.between(Instant.MIN, Instant.MAX);
 
     public Versioned
     {
@@ -45,15 +46,20 @@ public record Versioned<T>(T current, List<Version<T>> versions)
      */
     public T at(TimeRange bucket)
     {
-        Instant middle = bucket.start().plus(Duration.between(bucket.start(), bucket.end()).dividedBy(2));
-        Version<T> active = this.versions.getFirst();
-        for (Version<T> version : this.versions)
-        {
-            if (version.range().start().isAfter(middle))
-                break;
-            active = version;
-        }
-        return active.value();
+        return this.at(middle(bucket));
+    }
+
+    /**
+     * @return these versions with each value mapped by {@code mapper}, over the same spans
+     */
+    public <R> Versioned<R> map(Function<? super T, ? extends R> mapper)
+    {
+        return new Versioned<>(
+            this.current == null ? null : mapper.apply(this.current),
+            this.versions.stream()
+                .map(version -> new Version<R>(version.range(), mapper.apply(version.value())))
+                .toList()
+        );
     }
 
     /**
@@ -88,7 +94,7 @@ public record Versioned<T>(T current, List<Version<T>> versions)
     }
 
     /**
-     * @return these versions as {@code type}, e.g. a module's own settings class
+     * @return these versions as {@code type}, e.g. a module's own profile class
      * @throws ClassCastException when one of them is not a {@code type}
      */
     public <R extends T> Versioned<R> as(Class<R> type)
@@ -99,6 +105,26 @@ public record Versioned<T>(T current, List<Version<T>> versions)
                 .map(version -> new Version<>(version.range(), type.cast(version.value())))
                 .toList()
         );
+    }
+
+    /**
+     * @return the version active at {@code instant}: the last one started by then, or the first one
+     */
+    T at(Instant instant)
+    {
+        Version<T> active = this.versions.getFirst();
+        for (Version<T> version : this.versions)
+        {
+            if (version.range().start().isAfter(instant))
+                break;
+            active = version;
+        }
+        return active.value();
+    }
+
+    static Instant middle(TimeRange bucket)
+    {
+        return bucket.start().plus(Duration.between(bucket.start(), bucket.end()).dividedBy(2));
     }
 
     /**

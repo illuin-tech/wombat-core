@@ -65,6 +65,16 @@ class VersionedTest
         assertThrows(ClassCastException.class, () -> sequences.as(StringBuilder.class));
     }
 
+    @Test
+    void map_mapsEveryVersion_overTheSameSpans()
+    {
+        Versioned<String> mapped = VERSIONED.map(String::toUpperCase);
+
+        assertEquals("C", mapped.current());
+        assertEquals(List.of("A", "B", "C"), mapped.versions().stream().map(Versioned.Version::value).toList());
+        assertEquals(VERSIONED.versions().stream().map(Versioned.Version::range).toList(), mapped.versions().stream().map(Versioned.Version::range).toList());
+    }
+
     private static TimeRange bucket(long hour)
     {
         return new TimeRange(hours(hour), hours(hour + 1), Duration.ofHours(1));
