@@ -3,6 +3,7 @@ package tech.illuin.wombat.core;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -21,6 +22,7 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
+import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
@@ -247,6 +249,14 @@ class WombatCoreTest
     }
 
     @Test
+    void register_rejectsAProfileResolver_unlessTheModulesSettingsAreMonitorable()
+    {
+        assertThrows(IllegalArgumentException.class, () -> core(context(), new InferringModule(TestSettings.class)));
+        assertThrows(IllegalArgumentException.class, () -> core(context(), new InferringModule(null)));
+        assertDoesNotThrow(() -> core(context(), new InferringModule(PolledSettings.class)).close());
+    }
+
+    @Test
     void referentials_listTheVocabulariesTheModulesDeclare()
     {
         WombatCore core = core(context(), new ResolvingModule(), speaking(TYPE_FAMILY, "anthropic"), speaking(TYPE_FAMILY_SECOND, "ecologits"));
@@ -314,7 +324,8 @@ class WombatCoreTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        Map.of()
+        Map.of(),
+        null
     );
 
     private static WombatCore core(WombatContextProvider context, WombatModule... modules)
@@ -402,7 +413,38 @@ class WombatCoreTest
 
     private record PolledSettings(Period period) implements Settings, Monitorable {}
 
+    /** Settings of an asset the monitor does not poll. */
+    private record TestSettings() implements Settings {}
+
     private record TestProfile() implements Profile {}
+
+    /** Infers the profiles of its assets, whose settings are of class {@code settings}. */
+    private record InferringModule(Class<? extends Settings> settings) implements WombatModule
+    {
+        @Override
+        public AssetType type()
+        {
+            return TYPE_PROMETHEUS;
+        }
+
+        @Override
+        public Optional<Class<? extends Profile>> profileClass()
+        {
+            return Optional.of(TestProfile.class);
+        }
+
+        @Override
+        public Optional<Class<? extends Settings>> settingsClass()
+        {
+            return Optional.ofNullable(this.settings);
+        }
+
+        @Override
+        public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
+        {
+            return Optional.of((services, asset) -> (identity, declared, settings) -> new ResolvedProfile(declared, null, List.of()));
+        }
+    }
 
     private static final Profile PROFILE = new Profile() {};
 

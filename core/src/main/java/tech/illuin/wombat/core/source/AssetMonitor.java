@@ -5,9 +5,15 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
+import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
+import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.ProcessorPool;
 import tech.illuin.wombat.core.module.WombatServices;
@@ -27,6 +33,8 @@ public class AssetMonitor implements AutoCloseable
 {
     private final WombatContextProvider contextProvider;
     private final ProcessorPool<WombatSource> sources;
+    private final ProcessorPool<WombatProfileResolver> profileResolvers;
+    private final VersionHistory versionHistory;
     private final WombatMetricPersister persister;
     private final ExecutorService executorService;
     private final Map<AssetIdentity, Semaphore> semaphores;
@@ -42,6 +50,8 @@ public class AssetMonitor implements AutoCloseable
     public AssetMonitor(WombatContextProvider contextProvider, WombatServices services, WombatMetricPersister persister, ExecutorService executorService)
     {
         this.sources = new ProcessorPool<>("source", services);
+        this.profileResolvers = new ProcessorPool<>("profile-resolver", services);
+        this.versionHistory = services.versionHistory();
         this.contextProvider = contextProvider;
         this.persister = persister;
         this.executorService = executorService;
@@ -57,6 +67,12 @@ public class AssetMonitor implements AutoCloseable
             return this;
         }
         this.sources.register(type, factory);
+        return this;
+    }
+
+    public AssetMonitor registerProfileResolver(ModuleType type, ProcessorFactory<WombatProfileResolver> factory)
+    {
+        this.profileResolvers.register(type, factory);
         return this;
     }
 
@@ -106,10 +122,11 @@ public class AssetMonitor implements AutoCloseable
     }
 
     /**
-     * Discards the source of the asset identified by {@code identity}, so it is built again on the next trigger.
+     * Discards the source and the profile-resolver of the asset identified by {@code identity}, so they are built again
+     * on the next trigger.
      * <p>
-     * Meant to be called when an asset's settings changed: its source is otherwise kept for as long as the asset is in
-     * the context. Waits for an ongoing run of that asset to complete before discarding its source.
+     * Meant to be called when an asset's settings changed: they are otherwise kept for as long as the asset is in the
+     * context. Waits for an ongoing run of that asset to complete before discarding them.
      */
     public void refresh(AssetIdentity identity)
     {
@@ -117,12 +134,17 @@ public class AssetMonitor implements AutoCloseable
         semaphore.acquireUninterruptibly();
         try {
             this.sources.invalidate(identity);
+            this.profileResolvers.invalidate(identity);
         }
         finally {
             semaphore.release();
         }
     }
 
+    /**
+     * Resolves the profile of an asset leaving it to infer before polling its source, so that every sample is covered by
+     * a profile resolved before it; the source is handed the resolved profile, the declared one when it cannot be.
+     */
     private void runSource(Instant heartbeat, Instant lastActivation, Asset asset)
     {
         Optional<WombatSource> source = this.sources.get(asset);
@@ -132,13 +154,42 @@ public class AssetMonitor implements AutoCloseable
             return;
         }
 
+        Profile profile = asset.profile() instanceof InferableProfile
+            ? this.resolveProfile(asset, heartbeat).orElse(asset.profile())
+            : asset.profile();
         try {
             logger.debug("Monitor triggered for asset {}", asset.identity().id());
-            List<MetricData> data = source.get().source(asset.identity(), asset.profile(), asset.settings(), heartbeat, lastActivation);
+            List<MetricData> data = source.get().source(asset.identity(), profile, asset.settings(), heartbeat, lastActivation);
             this.persister.persist(asset.identity(), asset.type(), data);
         }
         catch (WombatSourceException | WombatPersistenceException e) {
             logger.error("Monitoring failed for asset {}: {}", asset.identity().id(), e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Unchecked exceptions are caught too: a failing factory, resolver or history would otherwise end the run before the
+     * source is polled.
+     *
+     * @return the profile resolved now, submitted to the history; empty when no profile-resolver accepts the asset or it fails
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private Optional<Profile> resolveProfile(Asset asset, Instant heartbeat)
+    {
+        try {
+            Optional<WombatProfileResolver> resolver = this.profileResolvers.get(asset);
+            if (resolver.isEmpty())
+            {
+                logger.warn("Asset {} leaves its profile to infer, but no profile-resolver accepts asset-type {}", asset.identity().id(), asset.type().name());
+                return Optional.empty();
+            }
+            ResolvedProfile resolved = resolver.get().resolve(asset.identity(), asset.profile(), asset.settings());
+            this.versionHistory.submit(asset, resolved, heartbeat);
+            return Optional.of(resolved.profile());
+        }
+        catch (WombatEvaluationException | RuntimeException e) {
+            logger.error("Cannot resolve the profile of asset {}: {}", asset.identity().id(), e.getMessage(), e);
+            return Optional.empty();
         }
     }
 
@@ -173,5 +224,6 @@ public class AssetMonitor implements AutoCloseable
     {
         this.executorService.close();
         this.sources.close();
+        this.profileResolvers.close();
     }
 }
