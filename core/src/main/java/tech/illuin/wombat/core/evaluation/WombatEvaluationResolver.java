@@ -26,7 +26,7 @@ public interface WombatEvaluationResolver extends AssetProcessor
      *
      * @param profile  the profile, declared or inferred, the asset is evaluated with over the activity's range, which this
      *                 resolver {@link #acceptProfile accepts}
-     * @param settings the settings the asset had over the activity's range
+     * @param settings the settings the asset has now
      */
     AssetEvaluation resolve(
         AssetIdentity identity,

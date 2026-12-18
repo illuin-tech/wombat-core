@@ -20,7 +20,8 @@ public interface WombatActivityResolver extends AssetProcessor
      * then, {@link Versioned#at(TimeRange) at} each slot, or {@link Versioned#over(TimeRange) over} each version for a
      * query spanning several slots. {@link Versioned#current()} is what the asset has now, which a figure never depends on.
      *
-     * @param profile  the profiles the asset declared over {@code range}
+     * @param profile  the profiles the asset had over {@code range}: the ones resolved where it left its profile to infer,
+     *                 the ones it declared elsewhere
      * @param settings the settings the asset has now, e.g. the scope its usage is queried over
      * @param filter   the services to keep, when non-empty: the returned activity should hold those alone,
      *                 evaluation and cost resolvers should process the activity as is
