@@ -43,7 +43,7 @@ public class AssetEvaluator implements AutoCloseable
     private final ProcessorPool<WombatActivityResolver> activityResolvers;
     private final ProcessorPool<WombatEvaluationResolver> impactResolvers;
     private final ProcessorPool<WombatEvaluationResolver> costResolvers;
-    private final VersionHistory versionHistory;
+    private final WombatServices services;
     private final ExecutorService executorService;
 
     private static final Logger logger = LoggerFactory.getLogger(AssetEvaluator.class);
@@ -63,7 +63,7 @@ public class AssetEvaluator implements AutoCloseable
         this.activityResolvers = new ProcessorPool<>("activity-resolver", services);
         this.impactResolvers = new ProcessorPool<>("impact-resolver", services);
         this.costResolvers = new ProcessorPool<>("cost-resolver", services);
-        this.versionHistory = services.versionHistory();
+        this.services = services;
         this.executorService = executorService;
     }
 
@@ -224,8 +224,8 @@ public class AssetEvaluator implements AutoCloseable
     private Versioned<ResolvedProfile> profiles(Asset asset, TimeRange range) throws WombatEvaluationException
     {
         try {
-            return this.versionHistory.inferred(asset, range)
-                .orElse(this.versionHistory.profiles(asset, range).map(ResolvedProfile::declared));
+            VersionHistory history = this.services.versionHistory();
+            return history.inferred(asset, range).orElse(history.profiles(asset, range).map(ResolvedProfile::declared));
         }
         catch (RuntimeException e) {
             throw new WombatEvaluationException("Cannot read the history of asset " + asset.identity().id() + ": " + e.getMessage(), e);

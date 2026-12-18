@@ -9,7 +9,6 @@ import tech.illuin.wombat.core.asset.profile.InferableProfile;
 import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
-import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
@@ -34,7 +33,7 @@ public class AssetMonitor implements AutoCloseable
     private final WombatContextProvider contextProvider;
     private final ProcessorPool<WombatSource> sources;
     private final ProcessorPool<WombatProfileResolver> profileResolvers;
-    private final VersionHistory versionHistory;
+    private final WombatServices services;
     private final WombatMetricPersister persister;
     private final ExecutorService executorService;
     private final Map<AssetIdentity, Semaphore> semaphores;
@@ -51,7 +50,7 @@ public class AssetMonitor implements AutoCloseable
     {
         this.sources = new ProcessorPool<>("source", services);
         this.profileResolvers = new ProcessorPool<>("profile-resolver", services);
-        this.versionHistory = services.versionHistory();
+        this.services = services;
         this.contextProvider = contextProvider;
         this.persister = persister;
         this.executorService = executorService;
@@ -184,7 +183,7 @@ public class AssetMonitor implements AutoCloseable
                 return Optional.empty();
             }
             ResolvedProfile resolved = resolver.get().resolve(asset.identity(), asset.profile(), asset.settings());
-            this.versionHistory.submit(asset, resolved, heartbeat);
+            this.services.versionHistory().submit(asset, resolved, heartbeat);
             return Optional.of(resolved.profile());
         }
         catch (WombatEvaluationException | RuntimeException e) {
