@@ -50,7 +50,8 @@ public class WombatModuleSPITest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        Map.of()
+        Map.of(),
+        null
     );
 
     @Test

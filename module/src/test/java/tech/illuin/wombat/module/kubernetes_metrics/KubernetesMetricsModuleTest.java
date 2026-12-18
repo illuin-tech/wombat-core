@@ -41,7 +41,7 @@ class KubernetesMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         KubernetesMetricResolver metrics = mock(KubernetesMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(metrics, mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of())
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(metrics, mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of(), null)
             ;
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("k8s", "env", "tech.illuin.wombat-module.kubernetes-api"));

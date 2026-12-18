@@ -74,7 +74,8 @@ class EcologitsModuleTest
             SecretResolver.standard(),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            settings
+            settings,
+            null
         );
     }
 }
