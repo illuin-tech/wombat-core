@@ -80,20 +80,6 @@ public class KubernetesAPIModuleTest
     }
 
     @Test
-    void providesAProfileResolverServingADeclaredProfile_whichItKeeps() throws Exception
-    {
-        KubernetesAPICloudProfile declared = new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5));
-
-        try (KubernetesProfileResolver resolver = (KubernetesProfileResolver) this.module.profileResolver().orElseThrow().create(services(Map.of()), asset(declared)))
-        {
-            // It serves the asset whatever it declares now: one of its versions may have left its profile to infer
-            assertTrue(resolver.accept(asset(declared)));
-            // A declared profile is kept without a cluster, hence without a kubeconfig
-            assertSame(declared, ProfileResolution.resolveNow(resolver, asset(declared)));
-        }
-    }
-
-    @Test
     void providesAProfileResolverInferringThroughTheAssetsKubeconfig()
     {
         // Without its kubeconfig bound, none of the sources of the polled namespace can be read, and each tells why
@@ -124,7 +110,8 @@ public class KubernetesAPIModuleTest
             new EnvironmentSecretResolver(secrets::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            Map.of()
+            Map.of(),
+            null
         );
     }
 

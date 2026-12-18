@@ -113,7 +113,7 @@ class KubernetesAPIServerProfileTest
     @Test
     void aServerProfileRequiresItsCpuAndRam()
     {
-        KubernetesAPIBareServerProfile profile = new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), null, null, null, null, null);
+        KubernetesAPIBareServerProfile profile = new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), null, null, null, null, null, 1);
 
         assertEquals(Set.of("cpu", "ram"), violations(profile));
     }
@@ -134,11 +134,11 @@ class KubernetesAPIServerProfileTest
 
     private static KubernetesAPICloudProfile cloud()
     {
-        return new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), Country.FRANCE, Lifetime.ofYears(5));
+        return new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), Country.FRANCE, Lifetime.ofYears(5), 1);
     }
 
     private static KubernetesAPIBareServerProfile server(BareServerProfile.CPU cpu)
     {
-        return new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(4, 16), null, null, null);
+        return new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(4, 16), null, null, null, 1);
     }
 }

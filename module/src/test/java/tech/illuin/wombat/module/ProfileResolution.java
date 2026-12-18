@@ -1,7 +1,7 @@
 package tech.illuin.wombat.module;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 
@@ -13,9 +13,9 @@ public final class ProfileResolution
     private ProfileResolution() {}
 
     /**
-     * @return the profile {@code resolver} evaluates {@code asset}'s current declared profile with
+     * @return the profile {@code resolver} resolves from {@code asset}'s current declared profile, with where it comes from
      */
-    public static Profile resolveNow(WombatProfileResolver resolver, Asset asset) throws WombatEvaluationException
+    public static ResolvedProfile resolveNow(WombatProfileResolver resolver, Asset asset) throws WombatEvaluationException
     {
         return resolver.resolve(asset.identity(), asset.profile(), asset.settings());
     }
