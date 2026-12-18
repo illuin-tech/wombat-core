@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.asset.profile.recorded;
 
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 
 import java.util.List;
@@ -9,6 +9,7 @@ import java.util.List;
 /**
  * An inferred bare server profile, read back from its {@link RecordedServerProfile neutral form}.
  */
+//FIXME: this should probably be dropped in favour of module-specific implementations of BareServerProfile x InferredProfile
 public record RecordedBareServerProfile(
     Country location,
     Lifetime lifespan,

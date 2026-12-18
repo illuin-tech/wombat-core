@@ -88,7 +88,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), Versioned.of(this.asset.settings()), range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -99,7 +99,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, END, RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), Versioned.of(this.asset.settings()), range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), range, this.filter);
         assertTrue(result.isEmpty());
     }
 
@@ -115,7 +115,7 @@ class KubernetesActivityResolverMicrometerTest
         TimeRange range = new TimeRange(START, END, RESOLUTION); // 2 slots of 1 hour
         Instant mid = START.plus(RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), Versioned.of(this.asset.settings()), range, this.filter);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), range, this.filter);
 
         assertTrue(result.isPresent());
         AssetActivity activity = result.get();
@@ -155,7 +155,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), Versioned.of(this.asset.settings()), range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();
@@ -174,7 +174,7 @@ class KubernetesActivityResolverMicrometerTest
         when(this.asset.identity()).thenReturn(IDENTITY);
         TimeRange range = new TimeRange(START, START.plus(RESOLUTION), RESOLUTION);
 
-        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), Versioned.of(this.asset.settings()), range, null);
+        Optional<AssetActivity> result = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), range, null);
 
         assertTrue(result.isPresent());
         KubernetesActivityData data = (KubernetesActivityData) result.get().activity().getFirst();

@@ -13,7 +13,7 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.kubernetes.RelativeCPUUsage;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.boavizta.impact.BoaviztaEvaluationResolver;

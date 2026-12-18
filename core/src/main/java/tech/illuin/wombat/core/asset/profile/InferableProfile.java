@@ -6,6 +6,6 @@ package tech.illuin.wombat.core.asset.profile;
  * <p>
  * It is what an asset declares, before any evaluation; the profile resolved from it is an {@link InferredProfile}.
  */
-public interface InferableProfile extends AssetProfile
+public interface InferableProfile extends Profile
 {
 }

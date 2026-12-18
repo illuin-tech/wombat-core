@@ -12,7 +12,7 @@ import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAISettings;
@@ -52,19 +52,17 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
     }
 
     /**
-     * Queries the usage once per scope and models the asset had over {@code range}, over the slots they applied to.
+     * Queries the usage in the scope of {@code settings} once per models the asset had over {@code range}, over the slots
+     * they applied to.
      */
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<Profile> profile, Settings settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         requireBounded(identity, range);
-        Versioned<LLMVertexAIProfile> profiles = profile.as(LLMVertexAIProfile.class);
+        String resourceName = ((LLMVertexAISettings) settings).resourceName();
         List<ActivityData> activities = new ArrayList<>();
-        for (Versioned.Version<LLMVertexAISettings> scope : settings.as(LLMVertexAISettings.class).over(range).toList())
-        {
-            for (Versioned.Version<LLMVertexAIProfile> version : profiles.over(scope.range()).toList())
-                this.resolve(identity, version.value(), scope.value().resourceName(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
-        }
+        for (Versioned.Version<LLMVertexAIProfile> version : profile.as(LLMVertexAIProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), resourceName, version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
         return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
     }
 

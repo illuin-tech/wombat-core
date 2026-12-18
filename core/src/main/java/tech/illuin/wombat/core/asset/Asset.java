@@ -2,7 +2,7 @@ package tech.illuin.wombat.core.asset;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.module.Settings;
 
@@ -21,7 +21,7 @@ import java.util.Objects;
 public record Asset(
     @NotNull @Valid AssetIdentity identity,
     @NotNull AssetType type,
-    @NotNull @Valid AssetProfile profile,
+    @NotNull @Valid Profile profile,
     @NotNull @Valid Settings settings
 ) {
     public Asset
@@ -34,7 +34,7 @@ public record Asset(
             throw new IllegalArgumentException("asset " + identity.id() + " is of type " + identity.assetType() + ", not " + type.name());
     }
 
-    public static Asset of(AssetIdentity identity, AssetType type, AssetProfile profile, Settings settings)
+    public static Asset of(AssetIdentity identity, AssetType type, Profile profile, Settings settings)
     {
         return new Asset(identity, type, profile, settings);
     }

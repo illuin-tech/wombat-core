@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.constraints.NotNull;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;

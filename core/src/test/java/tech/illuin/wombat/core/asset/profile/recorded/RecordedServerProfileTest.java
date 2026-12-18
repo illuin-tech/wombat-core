@@ -4,11 +4,11 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProfile;
+import tech.illuin.wombat.core.asset.profile.llm.LLMProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
@@ -115,7 +115,7 @@ class RecordedServerProfileTest
     record Declared(ServerProviderId provider, CloudInstanceId instanceType, Country location, Lifetime lifespan) implements CloudServerProfile {}
 
     /** An inferred profile that is not a server's: it has no neutral form. */
-    record InferredModels() implements LLMProfile, InferredProfile, AssetProfile
+    record InferredModels() implements LLMProfile, InferredProfile, Profile
     {
         @Override
         public ProfileOrigin origin()

@@ -140,7 +140,8 @@ public class KubernetesAPISourceTest
 
     private List<MetricData> source(Set<String> namespaces) throws WombatSourceException
     {
-        return new KubernetesAPISource(this.clients).source(Instant.EPOCH, Instant.EPOCH, asset(namespaces));
+        Asset asset = asset(namespaces);
+        return new KubernetesAPISource(this.clients).source(asset.identity(), asset.profile(), asset.settings(), Instant.EPOCH, Instant.EPOCH);
     }
 
     private static Set<String> locations(List<MetricData> data)

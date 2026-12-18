@@ -2,6 +2,7 @@ package tech.illuin.wombat.core;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -10,7 +11,6 @@ import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.ResolvedContext;
@@ -237,7 +237,7 @@ class WombatCoreTest
         FamilyModule family = new FamilyModule(TYPE_FAMILY, ACTIVITY, SERVES_NOTHING)
         {
             @Override
-            public Optional<Class<? extends AssetProfile>> profileClass()
+            public Optional<Class<? extends Profile>> profileClass()
             {
                 return Optional.of(TestProfile.class);
             }
@@ -366,7 +366,7 @@ class WombatCoreTest
         }
 
         @Override
-        public AssetEvaluation resolve(AssetIdentity asset, AssetProfile profile, Settings settings, ActivityData activity)
+        public AssetEvaluation resolve(AssetIdentity asset, Profile profile, Settings settings, ActivityData activity)
         {
             throw new IllegalStateException("A resolver accepting no asset should never be asked to resolve one");
         }
@@ -402,9 +402,9 @@ class WombatCoreTest
 
     private record PolledSettings(Period period) implements Settings, Monitorable {}
 
-    private record TestProfile() implements AssetProfile {}
+    private record TestProfile() implements Profile {}
 
-    private static final AssetProfile PROFILE = new AssetProfile() {};
+    private static final Profile PROFILE = new Profile() {};
 
     private static final class SourcingModule implements WombatModule
     {
@@ -418,7 +418,7 @@ class WombatCoreTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.of(TestProfile.class);
         }
@@ -439,7 +439,7 @@ class WombatCoreTest
     private static final class ResolvingModule implements WombatModule
     {
         private final AssetType type;
-        private final Class<? extends AssetProfile> profileClass;
+        private final Class<? extends Profile> profileClass;
         private boolean closed;
 
         ResolvingModule()
@@ -447,7 +447,7 @@ class WombatCoreTest
             this(TYPE_STATIC, TestProfile.class);
         }
 
-        ResolvingModule(AssetType type, Class<? extends AssetProfile> profileClass)
+        ResolvingModule(AssetType type, Class<? extends Profile> profileClass)
         {
             this.type = type;
             this.profileClass = profileClass;
@@ -460,7 +460,7 @@ class WombatCoreTest
         }
 
         @Override
-        public Optional<Class<? extends AssetProfile>> profileClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
             return Optional.ofNullable(this.profileClass);
         }
@@ -538,9 +538,9 @@ class WombatCoreTest
         private final List<String> sampled = Collections.synchronizedList(new ArrayList<>());
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivation)
         {
-            this.sampled.add(asset.identity().id());
+            this.sampled.add(identity.id());
             return emptyList();
         }
     }

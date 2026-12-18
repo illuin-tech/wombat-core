@@ -134,7 +134,7 @@ public class AssetMonitor implements AutoCloseable
 
         try {
             logger.debug("Monitor triggered for asset {}", asset.identity().id());
-            List<MetricData> data = source.get().source(heartbeat, lastActivation, asset);
+            List<MetricData> data = source.get().source(asset.identity(), asset.profile(), asset.settings(), heartbeat, lastActivation);
             this.persister.persist(asset.identity(), asset.type(), data);
         }
         catch (WombatSourceException | WombatPersistenceException e) {

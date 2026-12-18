@@ -5,7 +5,7 @@ import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
@@ -39,7 +39,7 @@ public class KubernetesSpendCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData activity)
+    public AssetEvaluation resolve(AssetIdentity identity, Profile profile, Settings settings, ActivityData activity)
     {
                 KubernetesActivityData kubernetesActivity = (KubernetesActivityData) activity;
 

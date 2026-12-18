@@ -1,5 +1,8 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
+import tech.illuin.wombat.core.asset.profile.*;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
@@ -8,13 +11,8 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
-import tech.illuin.wombat.core.asset.profile.InferredProfile;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
-import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
@@ -102,7 +100,7 @@ class KubernetesProfileResolverTest
     {
         when(this.inference.infer(any(), any(), any())).thenReturn(profile("m5.large"), profile("m5.xlarge"));
 
-        AssetProfile first = ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS));
+        Profile first = ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS));
         this.now.set(this.now.get().plus(Duration.ofMinutes(59)));
         assertSame(first, ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
 
@@ -116,7 +114,7 @@ class KubernetesProfileResolverTest
     {
         when(this.inference.infer(any(), any(), any())).thenReturn(profile("m5.large"), profile("m5.xlarge"));
 
-        AssetProfile first = ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS));
+        Profile first = ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS));
 
         assertNotSame(first, ProfileResolution.resolveNow(this.resolver, asset(new Hints(Country.FRANCE, Lifetime.ofYears(5)))));
     }
@@ -146,7 +144,7 @@ class KubernetesProfileResolverTest
         return new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of(instanceType), Country.FRANCE, Lifetime.ofYears(4), 1, KubernetesProfileOrigin.NODES, List.of());
     }
 
-    private static Asset asset(AssetProfile profile)
+    private static Asset asset(Profile profile)
     {
         return Asset.of(AssetIdentity.of("cluster", "env", TYPE), TYPE, profile, new KubernetesAPISettings(new KubernetesAPIServiceAccountAuth(), Set.of("payments"), Optional.empty(), null));
     }

@@ -12,7 +12,7 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
@@ -54,7 +54,7 @@ class ScaphandreSourceTest
     @Test
     void source_namesTheContainersAfterKubeStateMetricsAndSamplesTheirCpuAndPower() throws WombatSourceException
     {
-        Map<String, KubernetesData> data = byContainer(new ScaphandreSource(cluster()).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
+        Map<String, KubernetesData> data = byContainer(sample(new ScaphandreSource(cluster()), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
 
         KubernetesData worker = data.get("worker");
         assertEquals("shop", worker.namespace());
@@ -74,7 +74,7 @@ class ScaphandreSourceTest
             series(1, "instance", "n1", "domain_name", "dram")
         ));
 
-        KubernetesData worker = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+        KubernetesData worker = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         assertEquals(Set.of(PowerComponent.PLATFORM), worker.power().parts().getFirst().covers());
     }
@@ -85,7 +85,7 @@ class ScaphandreSourceTest
         PrometheusClient client = cluster();
         when(client.query(contains("scaph_host_energy_microjoules"))).thenReturn(vector(series(1, "instance", "n1")));
 
-        KubernetesData worker = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+        KubernetesData worker = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         assertEquals(Set.of(PowerComponent.CPU), worker.power().parts().getFirst().covers());
     }
@@ -96,7 +96,7 @@ class ScaphandreSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_HOST_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_HOST_SHARE)));
 
         Set<PowerComponent> covers = Set.of(PowerComponent.CPU, PowerComponent.MEMORY);
         assertEquals(PowerDraw.of(new PowerDraw.Part(covers, ACTIVE_ONLY, 3.0), new PowerDraw.Part(covers, IDLE_ONLY, 44.0 * 0.5 / 0.625)), data.get("worker").power());
@@ -108,7 +108,7 @@ class ScaphandreSourceTest
     {
         PrometheusClient client = cluster();
 
-        byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
+        byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
 
         verify(client, never()).query(contains("avg_over_time(scaph_host_power_microwatts"));
     }
@@ -121,7 +121,7 @@ class ScaphandreSourceTest
             series(1, "namespace", "shop", "pod", "busy-1", "container", "worker", "container_id", "containerd://aaa")
         ));
 
-        Map<String, KubernetesData> data = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
+        Map<String, KubernetesData> data = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
 
         assertEquals(Set.of("worker"), data.keySet());
     }
@@ -129,7 +129,7 @@ class ScaphandreSourceTest
     @Test
     void source_keepsTheWhitelistedNamespaces() throws WombatSourceException
     {
-        Map<String, KubernetesData> data = byContainer(new ScaphandreSource(cluster()).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of("kube-system"), REPORTED)));
+        Map<String, KubernetesData> data = byContainer(sample(new ScaphandreSource(cluster()), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of("kube-system"), REPORTED)));
 
         assertEquals(Set.of("coredns"), data.keySet());
     }
@@ -148,7 +148,7 @@ class ScaphandreSourceTest
             series(2e6, "instance", "n1", "kubernetes_node_name", "n1", "container_id", "ccc")
         ));
 
-        KubernetesData worker = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+        KubernetesData worker = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         assertEquals(5.0, worker.power().totalWatts(), 1e-9);
     }
@@ -177,7 +177,7 @@ class ScaphandreSourceTest
             series(1, "instance", "n2")
         ));
 
-        KubernetesData db = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("db");
+        KubernetesData db = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("db");
 
         assertEquals(1e9, db.cpuNanocores(), 1);
         assertEquals(Set.copyOf(List.of(
@@ -193,7 +193,7 @@ class ScaphandreSourceTest
         PrometheusClient client = cluster();
         when(client.query(contains("kube_node_status_capacity"))).thenReturn(vector());
 
-        KubernetesData worker = byContainer(new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+        KubernetesData worker = byContainer(sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         assertEquals(0.0, worker.cpuNanocores());
         assertEquals(3.0, worker.power().totalWatts(), 1e-9);
@@ -205,7 +205,7 @@ class ScaphandreSourceTest
         PrometheusClient client = cluster();
         Asset asset = Asset.of(AssetIdentity.of("cluster", "prod", ScaphandreModule.TYPE), ScaphandreModule.TYPE, profile(), new ScaphandreSettings("http://prometheus", null, null, null, null, "cluster=\"paris\"", WITH_HOST_SHARE, Period.ZERO));
 
-        new ScaphandreSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
+        sample(new ScaphandreSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, atLeastOnce()).query(queries.capture());
@@ -224,7 +224,7 @@ class ScaphandreSourceTest
         ScaphandreSource source = new ScaphandreSource(client);
         Asset asset = asset(Set.of(), REPORTED);
 
-        assertThrows(WombatSourceException.class, () -> source.source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
+        assertThrows(WombatSourceException.class, () -> sample(source, HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
     }
 
     private static Map<String, KubernetesData> byContainer(List<MetricData> data)
@@ -283,5 +283,10 @@ class ScaphandreSourceTest
     private static ScaphandreBareServerProfile profile()
     {
         return new ScaphandreBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null);
+    }
+
+    private static List<MetricData> sample(ScaphandreSource source, Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    {
+        return source.source(asset.identity(), asset.profile(), asset.settings(), heartbeat, lastActivation);
     }
 }

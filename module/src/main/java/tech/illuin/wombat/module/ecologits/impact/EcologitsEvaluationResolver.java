@@ -6,10 +6,10 @@ import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProfile;
+import tech.illuin.wombat.core.asset.profile.llm.LLMProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
@@ -56,13 +56,13 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public boolean acceptProfile(AssetProfile profile)
+    public boolean acceptProfile(Profile profile)
     {
         return profile instanceof LLMProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, Profile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
                 LLMProfile profile = (LLMProfile) evaluated;
         LLMActivityData llmActivityData = (LLMActivityData) activity;

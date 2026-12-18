@@ -2,10 +2,9 @@ package tech.illuin.wombat.core.asset.profile.recorded;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
-import tech.illuin.wombat.core.asset.profile.InferredProfile;
+import tech.illuin.wombat.core.asset.profile.*;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
 
 import java.util.Optional;
 
@@ -20,7 +19,7 @@ import java.util.Optional;
     @JsonSubTypes.Type(value = RecordedCloudServerProfile.class, name = "cloud"),
     @JsonSubTypes.Type(value = RecordedBareServerProfile.class, name = "bare")
 })
-public sealed interface RecordedServerProfile extends InferredProfile, AssetProfile permits RecordedCloudServerProfile, RecordedBareServerProfile
+public sealed interface RecordedServerProfile extends InferredProfile, Profile permits RecordedCloudServerProfile, RecordedBareServerProfile
 {
     @Override
     RecordedOrigin origin();
@@ -28,7 +27,7 @@ public sealed interface RecordedServerProfile extends InferredProfile, AssetProf
     /**
      * @return {@code profile} in the neutral form; empty when it is not an inferred server profile
      */
-    static Optional<RecordedServerProfile> of(AssetProfile profile)
+    static Optional<RecordedServerProfile> of(Profile profile)
     {
         if (!(profile instanceof InferredProfile inferred))
             return Optional.empty();

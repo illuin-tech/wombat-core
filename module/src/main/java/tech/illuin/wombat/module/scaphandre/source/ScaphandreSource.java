@@ -7,6 +7,9 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.Period;
@@ -82,14 +85,20 @@ public class ScaphandreSource implements WombatSource
     }
 
     @Override
-    public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    public List<MetricData> source(
+        AssetIdentity identity,
+        Profile profile,
+        Settings declared,
+        Instant heartbeat,
+        Instant lastActivation
+    ) throws WombatSourceException
     {
-        ScaphandreSettings settings = (ScaphandreSettings) asset.settings();
+        ScaphandreSettings settings = (ScaphandreSettings) declared;
         String window = window(heartbeat, lastActivation, settings.period()).toSeconds() + "s";
         String selector = settings.selector();
         String processes = matchers("container_scheduler=\"kubernetes\"", "container_id!=\"\"", selector);
 
-        logger.trace("Sampling Scaphandre metrics over {} for asset {}", window, asset.identity().id());
+        logger.trace("Sampling Scaphandre metrics over {} for asset {}", window, identity.id());
 
         Map<String, Container> containers = new HashMap<>();
         Map<String, Double> capacities = new HashMap<>();
@@ -98,33 +107,33 @@ public class ScaphandreSource implements WombatSource
         Map<String, Set<PowerComponent>> coverage;
         Map<String, Double> hostMicrowatts;
         try {
-            for (PrometheusQueryResponse.Result result : results(this.query(CONTAINERS.formatted(matchers("container_id!=\"\"", selector), window), asset)))
+            for (PrometheusQueryResponse.Result result : results(this.query(CONTAINERS.formatted(matchers("container_id!=\"\"", selector), window), identity)))
                 containers.put(withoutRuntime(label(result, "container_id")), new Container(label(result, "namespace"), label(result, "pod"), label(result, "container")));
-            for (PrometheusQueryResponse.Result result : results(this.query(CAPACITY.formatted(matchers("resource=\"cpu\"", selector)), asset)))
+            for (PrometheusQueryResponse.Result result : results(this.query(CAPACITY.formatted(matchers("resource=\"cpu\"", selector)), identity)))
                 sample(result).ifPresent(cores -> capacities.put(label(result, "node"), cores));
             String scrapes = matchers(selector);
-            cpuPercent = byProcess(this.query(PER_CONTAINER.formatted("scaph_process_cpu_usage_percentage", processes, window, scrapes, window), asset));
-            microwatts = byProcess(this.query(PER_CONTAINER.formatted("scaph_process_power_consumption_microwatts", processes, window, scrapes, window), asset));
-            coverage = coverage(this.query(COVERAGE.formatted(selector == null || selector.isBlank() ? "" : ", " + selector, window), asset));
+            cpuPercent = byProcess(this.query(PER_CONTAINER.formatted("scaph_process_cpu_usage_percentage", processes, window, scrapes, window), identity));
+            microwatts = byProcess(this.query(PER_CONTAINER.formatted("scaph_process_power_consumption_microwatts", processes, window, scrapes, window), identity));
+            coverage = coverage(this.query(COVERAGE.formatted(selector == null || selector.isBlank() ? "" : ", " + selector, window), identity));
             hostMicrowatts = settings.powerMode() == ScaphandreSettings.PowerMode.WITH_HOST_SHARE
-                ? byInstance(this.query(HOST_POWER.formatted(scrapes, window), asset))
+                ? byInstance(this.query(HOST_POWER.formatted(scrapes, window), identity))
                 : Map.of();
         }
         catch (FeignException | MissingSecretException e) {
-            throw new WombatSourceException("Prometheus query failed for asset " + asset.identity().id() + ": " + e.getMessage(), e);
+            throw new WombatSourceException("Prometheus query failed for asset " + identity.id() + ": " + e.getMessage(), e);
         }
 
-        return this.outputToTarget(asset, settings, containers, capacities, cpuPercent, microwatts, coverage, hostMicrowatts);
+        return this.outputToTarget(identity, settings, containers, capacities, cpuPercent, microwatts, coverage, hostMicrowatts);
     }
 
-    private PrometheusQueryResponse query(String query, Asset asset)
+    private PrometheusQueryResponse query(String query, AssetIdentity identity)
     {
-        logger.trace("Querying Prometheus for asset {}: {}", asset.identity().id(), query);
+        logger.trace("Querying Prometheus for asset {}: {}", identity.id(), query);
         return this.client.query(query);
     }
 
     private List<MetricData> outputToTarget(
-        Asset asset,
+        AssetIdentity identity,
         ScaphandreSettings settings,
         Map<String, Container> containers,
         Map<String, Double> capacities,
@@ -152,7 +161,7 @@ public class ScaphandreSource implements WombatSource
         }
         /* Their containers then get no CPU share, hence no service impact nor share of the host's power */
         if (!unsized.isEmpty())
-            logger.warn("Node(s) {} of asset {} have no CPU capacity in kube-state-metrics, recording no CPU usage for their containers", unsized, asset.identity().id());
+            logger.warn("Node(s) {} of asset {} have no CPU capacity in kube-state-metrics, recording no CPU usage for their containers", unsized, identity.id());
 
         Map<Container, Sample> samples = new LinkedHashMap<>();
         int unnamed = 0;
@@ -171,12 +180,12 @@ public class ScaphandreSource implements WombatSource
             samples.merge(container, new Sample(containerCores, power(key, containerCores, microwatts, coverage, hostMicrowatts, coresPerInstance, microwattsPerInstance)), Sample::plus);
         }
         if (unnamed > 0)
-            logger.debug("{} container(s) seen by Scaphandre for asset {} match no container of kube-state-metrics, leaving them out", unnamed, asset.identity().id());
+            logger.debug("{} container(s) seen by Scaphandre for asset {} match no container of kube-state-metrics, leaving them out", unnamed, identity.id());
 
         List<MetricData> metricData = new ArrayList<>();
         samples.forEach((container, sample) -> metricData.add(new KubernetesData(
             container.name(),
-            asset.identity().id(),
+            identity.id(),
             container.namespace(),
             container.pod(),
             sample.cores() * NANOCORES_PER_CORE,
@@ -185,7 +194,7 @@ public class ScaphandreSource implements WombatSource
             Money.NONE
         )));
 
-        logger.trace("Recording metrics for {} containers of asset {}", metricData.size(), asset.identity().id());
+        logger.trace("Recording metrics for {} containers of asset {}", metricData.size(), identity.id());
         return metricData;
     }
 

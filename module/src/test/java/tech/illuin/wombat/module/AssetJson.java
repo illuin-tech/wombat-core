@@ -2,7 +2,6 @@ package tech.illuin.wombat.module;
 
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatModule;

@@ -2,12 +2,11 @@ package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
-import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Container;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Node;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Pod;

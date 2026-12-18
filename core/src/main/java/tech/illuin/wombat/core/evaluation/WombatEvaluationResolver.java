@@ -2,7 +2,7 @@ package tech.illuin.wombat.core.evaluation;
 
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.module.AssetProcessor;
 import tech.illuin.wombat.core.module.Settings;
 
@@ -15,7 +15,7 @@ public interface WombatEvaluationResolver extends AssetProcessor
      * the next (e.g. declared, then inferred): {@link #accept(tech.illuin.wombat.core.asset.Asset)} only tells whether
      * this resolver serves the asset at all. A profile it rejects fails the asset's evaluation over that period.
      */
-    default boolean acceptProfile(AssetProfile profile)
+    default boolean acceptProfile(Profile profile)
     {
         return true;
     }
@@ -28,5 +28,10 @@ public interface WombatEvaluationResolver extends AssetProcessor
      *                 resolver {@link #acceptProfile accepts}
      * @param settings the settings the asset had over the activity's range
      */
-    AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData activity) throws WombatEvaluationException;
+    AssetEvaluation resolve(
+        AssetIdentity identity,
+        Profile profile,
+        Settings settings,
+        ActivityData activity
+    ) throws WombatEvaluationException;
 }

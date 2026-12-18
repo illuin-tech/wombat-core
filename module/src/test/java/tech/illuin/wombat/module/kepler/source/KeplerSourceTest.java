@@ -11,7 +11,7 @@ import org.mockito.ArgumentCaptor;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
@@ -59,7 +59,7 @@ class KeplerSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
 
         KubernetesData worker = data.get("worker");
         assertEquals("shop", worker.namespace());
@@ -77,7 +77,7 @@ class KeplerSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
 
         assertEquals(PowerDraw.of(PowerDraw.Part.of(CPU, ACTIVE_ONLY, 6.0)), data.get("worker").power());
         verify(client, never()).query(contains("kepler_node_cpu_idle_joules_total"));
@@ -96,7 +96,7 @@ class KeplerSourceTest
             series(150.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker")
         ));
 
-        KubernetesData worker = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+        KubernetesData worker = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         // core and uncore both belong to the CPU package
         assertEquals(PowerDraw.of(
@@ -118,7 +118,7 @@ class KeplerSourceTest
             series(150.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker", "gpu", "0")
         ));
 
-        KubernetesData worker = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED, Set.of("psys"), null, Period.ZERO))).get("worker");
+        KubernetesData worker = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED, Set.of("psys"), null, Period.ZERO))).get("worker");
 
         assertEquals(PowerDraw.of(PowerDraw.Part.of(PLATFORM, ACTIVE_ONLY, 9.0)), worker.power());
         verify(client, never()).query(contains("kepler_container_gpu_joules_total"));
@@ -129,7 +129,7 @@ class KeplerSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of("shop"), WITH_IDLE_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of("shop"), WITH_IDLE_SHARE)));
 
         assertEquals(Set.of("worker", "sidecar"), data.keySet());
         assertEquals(6.0 + 12.0, data.get("worker").power().totalWatts(), 1e-9);
@@ -143,7 +143,7 @@ class KeplerSourceTest
             series(1, "pod_id", "p1", "pod_name", "busy-1", "pod_namespace", "shop")
         ));
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
 
         assertEquals(Set.of("worker", "sidecar"), data.keySet());
     }
@@ -164,7 +164,7 @@ class KeplerSourceTest
         PrometheusClient client = cluster();
         Asset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("package"), "cluster=\"paris\"", Period.ZERO);
 
-        new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
+        sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, atLeastOnce()).query(queries.capture());
@@ -183,13 +183,13 @@ class KeplerSourceTest
         KeplerSource source = new KeplerSource(client);
         Asset asset = asset(Set.of(), WITH_IDLE_SHARE);
 
-        assertThrows(WombatSourceException.class, () -> source.source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
+        assertThrows(WombatSourceException.class, () -> sample(source, HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
     }
 
     private static String powerQuery(Instant lastActivation, Period period) throws WombatSourceException
     {
         PrometheusClient client = cluster();
-        new KeplerSource(client).source(HEARTBEAT, lastActivation, asset(Set.of(), WITH_IDLE_SHARE, Set.of(), null, period));
+        sample(new KeplerSource(client), HEARTBEAT, lastActivation, asset(Set.of(), WITH_IDLE_SHARE, Set.of(), null, period));
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, atLeastOnce()).query(queries.capture());
@@ -260,5 +260,10 @@ class KeplerSourceTest
                 new BareServerProfile.RAM(8, 32),
                 null, null, null
             ), new KeplerSettings("http://prometheus", null, null, null, namespaces, selector, zones, powerMode, period));
+    }
+
+    private static List<MetricData> sample(KeplerSource source, Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    {
+        return source.source(asset.identity(), asset.profile(), asset.settings(), heartbeat, lastActivation);
     }
 }

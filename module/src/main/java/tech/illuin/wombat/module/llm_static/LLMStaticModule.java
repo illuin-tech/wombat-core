@@ -2,7 +2,7 @@ package tech.illuin.wombat.module.llm_static;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.module.ProcessorFactory;
@@ -34,7 +34,7 @@ public class LLMStaticModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends AssetProfile>> profileClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
         return Optional.of(LLMStaticProfile.class);
     }

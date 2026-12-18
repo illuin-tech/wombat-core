@@ -1,4 +1,4 @@
-package tech.illuin.wombat.core.asset.profile;
+package tech.illuin.wombat.core.asset.profile.kubernetes;
 
 import jakarta.validation.constraints.NotNull;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;

@@ -1,6 +1,7 @@
 package tech.illuin.wombat.core.source;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -8,7 +9,6 @@ import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
@@ -91,7 +91,7 @@ class AssetMonitorTest
         AtomicInteger activeConcurrentSources = new AtomicInteger(0);
         AtomicInteger maxConcurrentSources = new AtomicInteger(0);
 
-        WombatSource sourceA = (heartbeat, lastActivation, asset) -> {
+        WombatSource sourceA = (identity, profile, settings, heartbeat, lastActivation) -> {
             int current = activeConcurrentSources.incrementAndGet();
             maxConcurrentSources.accumulateAndGet(current, Math::max);
             latchAStarted.countDown();
@@ -107,7 +107,7 @@ class AssetMonitorTest
             return Collections.emptyList();
         };
 
-        WombatSource sourceB = (heartbeat, lastActivation, asset) -> {
+        WombatSource sourceB = (identity, profile, settings, heartbeat, lastActivation) -> {
             int current = activeConcurrentSources.incrementAndGet();
             maxConcurrentSources.accumulateAndGet(current, Math::max);
             latchBStarted.countDown();
@@ -142,13 +142,13 @@ class AssetMonitorTest
         List<String> processed = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean threw = new AtomicBoolean(false);
 
-        WombatSource source = (heartbeat, lastActivation, asset) -> {
-            if ("error-asset".equals(asset.identity().id()))
+        WombatSource source = (identity, profile, settings, heartbeat, lastActivation) -> {
+            if ("error-asset".equals(identity.id()))
             {
                 threw.set(true);
                 throw new WombatSourceException("Simulated failure");
             }
-            processed.add(asset.identity().id());
+            processed.add(identity.id());
             return Collections.emptyList();
         };
 
@@ -203,8 +203,8 @@ class AssetMonitorTest
             assets.set(0, changed);
             monitor.trigger();
 
-            // The source is kept, but it is handed the asset as it currently is.
-            assertSame(changed, source.sampled.poll(2, TimeUnit.SECONDS));
+            // The source is kept, but it is handed the settings the asset currently has.
+            assertSame(changed.settings(), source.sampled.poll(2, TimeUnit.SECONDS));
             assertEquals(1, created.get());
         }
     }
@@ -265,13 +265,13 @@ class AssetMonitorTest
         }
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivation)
         {
             int current = this.currentConcurrent.incrementAndGet();
             this.maxConcurrent.accumulateAndGet(current, Math::max);
             try {
                 Thread.sleep(this.sleepMs);
-                this.processed.add(asset.identity().id());
+                this.processed.add(identity.id());
             }
             catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -285,13 +285,13 @@ class AssetMonitorTest
 
     private static final class RecordingSource implements WombatSource, AutoCloseable
     {
-        private final BlockingQueue<Asset> sampled = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Settings> sampled = new LinkedBlockingQueue<>();
         private final CountDownLatch closed = new CountDownLatch(1);
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivation)
         {
-            this.sampled.add(asset);
+            this.sampled.add(settings);
             return Collections.emptyList();
         }
 
@@ -316,5 +316,5 @@ class AssetMonitorTest
 
     private record TestSettings(String setting, Period period) implements Settings, Monitorable {}
 
-    private static final AssetProfile PROFILE = new AssetProfile() {};
+    private static final Profile PROFILE = new Profile() {};
 }

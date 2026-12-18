@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 
 @JsonClassDescription("Hardware of the cluster's nodes, a cloud instance type, a bare server specification, or inferred from the cluster")
@@ -15,7 +15,7 @@ import tech.illuin.wombat.core.asset.profile.Lifetime;
     @JsonSubTypes.Type(value = KubernetesAPIBareServerProfile.class, name = "server"),
     @JsonSubTypes.Type(value = KubernetesAPIInferredProfile.class, name = "inferred")
 })
-public sealed interface KubernetesAPIServerProfile extends AssetProfile permits KubernetesAPICloudProfile, KubernetesAPIBareServerProfile, KubernetesAPIInferredProfile
+public sealed interface KubernetesAPIServerProfile extends Profile permits KubernetesAPICloudProfile, KubernetesAPIBareServerProfile, KubernetesAPIInferredProfile
 {
     /**
      * @return the country hosting the nodes, null when left to infer

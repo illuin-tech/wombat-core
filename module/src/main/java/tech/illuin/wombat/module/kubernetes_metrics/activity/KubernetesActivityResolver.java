@@ -13,7 +13,7 @@ import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
@@ -52,7 +52,7 @@ public class KubernetesActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<Profile> profile, Settings settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
         List<String> assetIds = List.of(identity.id());
         Set<String> serviceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);

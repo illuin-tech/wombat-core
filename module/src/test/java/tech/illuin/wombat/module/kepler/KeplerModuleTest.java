@@ -4,7 +4,7 @@ import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
@@ -20,7 +20,6 @@ import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.kepler.profile.KeplerProfileResolver;
 import tech.illuin.wombat.module.kepler.source.KeplerSource;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 

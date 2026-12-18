@@ -50,7 +50,7 @@ class LLMMetricsModuleTest
 
         WombatActivityResolver resolver = this.module.activityResolver().orElseThrow().create(services, asset);
 
-        assertTrue(resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(3_600)), null).isEmpty());
+        assertTrue(resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(3_600)), null).isEmpty());
         verify(metrics).serviceActivitiesPerBucket(any(), eq("llm"));
     }
 }

@@ -12,7 +12,7 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.Versioned;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
@@ -149,6 +149,7 @@ public class AssetEvaluator implements AutoCloseable
      * @return empty when no profile-resolver accepts the asset, or its profile is declared rather than inferred
      */
     @SuppressWarnings("checkstyle:IllegalCatch")
+    //FIXME: move profile resolving to a separate WombatCore component class dedicated to periodic resolving
     public Optional<RecordedServerProfile> recordProfile(Asset asset) throws WombatEvaluationException
     {
         try {
@@ -182,9 +183,9 @@ public class AssetEvaluator implements AutoCloseable
      *
      * @param profile the profile {@code asset} declared over {@code range}
      */
-    public Optional<AssetActivity> computeActivity(Asset asset, AssetProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> computeActivity(Asset asset, Profile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        return this.resolveActivity(asset, Versioned.of(profile), Versioned.of(asset.settings()), range, filter);
+        return this.resolveActivity(asset, Versioned.of(profile), range, filter);
     }
 
     /**
@@ -193,7 +194,7 @@ public class AssetEvaluator implements AutoCloseable
      *
      * @param declared the profile {@code asset} declared over the activity's range
      */
-    public Optional<AssetEvaluation> computeImpact(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
+    public Optional<AssetEvaluation> computeImpact(Asset asset, Profile declared, ActivityData activity) throws WombatEvaluationException
     {
         return this.impact(asset, this.inferNow(asset, declared, asset.settings()), asset.settings(), activity);
     }
@@ -204,7 +205,7 @@ public class AssetEvaluator implements AutoCloseable
      *
      * @param declared the profile {@code asset} declared over the activity's range
      */
-    public Optional<AssetEvaluation> computeCost(Asset asset, AssetProfile declared, ActivityData activity) throws WombatEvaluationException
+    public Optional<AssetEvaluation> computeCost(Asset asset, Profile declared, ActivityData activity) throws WombatEvaluationException
     {
         return this.cost(asset, this.inferNow(asset, declared, asset.settings()), asset.settings(), activity);
     }
@@ -241,7 +242,7 @@ public class AssetEvaluator implements AutoCloseable
     ) {
         try {
             Timelines timelines = this.timelines(asset, range);
-            Optional<AssetActivity> activity = this.resolveActivity(asset, timelines.profile(), timelines.settings(), range, filter);
+            Optional<AssetActivity> activity = this.resolveActivity(asset, timelines.profile(), range, filter);
             if (activity.isEmpty())
                 return;
             activities.add(activity.get());
@@ -250,7 +251,7 @@ public class AssetEvaluator implements AutoCloseable
             List<CompletableFuture<Void>> futures = new ArrayList<>();
             for (ActivityData data : activity.get().activity())
             {
-                Optional<AssetProfile> profile = effective.at(data.range());
+                Optional<Profile> profile = effective.at(data.range());
                 if (profile.isEmpty())
                     continue;
                 Settings settings = timelines.settings().at(data.range());
@@ -294,8 +295,7 @@ public class AssetEvaluator implements AutoCloseable
 
     private Optional<AssetActivity> resolveActivity(
         Asset asset,
-        Versioned<AssetProfile> profile,
-        Versioned<Settings> settings,
+        Versioned<Profile> profile,
         TimeRange range,
         AssetFilter filter
     ) throws WombatActivityException {
@@ -306,7 +306,7 @@ public class AssetEvaluator implements AutoCloseable
             logger.debug("Skipping asset {}: no activity resolver accepts asset-type {}", asset.identity(), asset.type());
             return Optional.empty();
         }
-        return resolver.get().resolve(asset.identity(), profile, settings, range, filter);
+        return resolver.get().resolve(asset.identity(), profile, asset.settings(), range, filter);
     }
 
     /**
@@ -333,13 +333,14 @@ public class AssetEvaluator implements AutoCloseable
      *         when there is no such resolver, or it tells none
      */
     @SuppressWarnings("checkstyle:IllegalCatch")
-    private AssetProfile inferNow(Asset asset, AssetProfile declared, Settings settings) throws WombatEvaluationException
+    //FIXME: challenge this
+    private Profile inferNow(Asset asset, Profile declared, Settings settings) throws WombatEvaluationException
     {
         try {
             Optional<WombatProfileResolver> resolver = this.profileResolvers.get(asset);
             if (resolver.isEmpty())
                 return declared;
-            AssetProfile inferred = resolver.get().resolve(asset.identity(), declared, settings);
+            Profile inferred = resolver.get().resolve(asset.identity(), declared, settings);
             return inferred == null ? declared : inferred;
         }
         catch (RuntimeException e) {
@@ -350,7 +351,7 @@ public class AssetEvaluator implements AutoCloseable
     /**
      * @param profile the profile, declared or inferred, {@code asset} is evaluated with over the activity's range
      */
-    private Optional<AssetEvaluation> impact(Asset asset, AssetProfile profile, Settings settings, ActivityData activity) throws WombatEvaluationException
+    private Optional<AssetEvaluation> impact(Asset asset, Profile profile, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
         Optional<AssetEvaluation> evaluation = this.computeEvaluation("impact", this.impactResolvers, asset, profile, settings, activity);
         if (evaluation.orElse(null) instanceof AssetImpact impact && profile instanceof InferredProfile inferred)
@@ -361,7 +362,7 @@ public class AssetEvaluator implements AutoCloseable
     /**
      * @param profile the profile, declared or inferred, {@code asset} is evaluated with over the activity's range
      */
-    private Optional<AssetEvaluation> cost(Asset asset, AssetProfile profile, Settings settings, ActivityData activity) throws WombatEvaluationException
+    private Optional<AssetEvaluation> cost(Asset asset, Profile profile, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
         return this.computeEvaluation("cost", this.costResolvers, asset, profile, settings, activity);
     }
@@ -370,7 +371,7 @@ public class AssetEvaluator implements AutoCloseable
         String kind,
         ProcessorPool<WombatEvaluationResolver> resolvers,
         Asset asset,
-        AssetProfile profile,
+        Profile profile,
         Settings settings,
         ActivityData activity
     ) throws WombatEvaluationException
@@ -408,9 +409,9 @@ public class AssetEvaluator implements AutoCloseable
      * accepts it.
      */
     private record Timelines(
-        Versioned<AssetProfile> profile,
+        Versioned<Profile> profile,
         Versioned<Settings> settings,
-        Versioned<Optional<AssetProfile>> inferred,
+        Versioned<Optional<Profile>> inferred,
         boolean inferable
     ) {}
 
@@ -424,7 +425,7 @@ public class AssetEvaluator implements AutoCloseable
         private final Asset asset;
         private final Timelines timelines;
         private final Set<AssetEvaluationFailure> failures;
-        private final Map<Declaration, Optional<AssetProfile>> inferredNow = new HashMap<>();
+        private final Map<Declaration, Optional<Profile>> inferredNow = new HashMap<>();
 
         EffectiveProfiles(Asset asset, Timelines timelines, Set<AssetEvaluationFailure> failures)
         {
@@ -433,19 +434,19 @@ public class AssetEvaluator implements AutoCloseable
             this.failures = failures;
         }
 
-        Optional<AssetProfile> at(TimeRange bucket)
+        Optional<Profile> at(TimeRange bucket)
         {
-            AssetProfile declared = this.timelines.profile().at(bucket);
+            Profile declared = this.timelines.profile().at(bucket);
             if (!this.timelines.inferable())
                 return Optional.of(declared);
-            Optional<AssetProfile> recorded = this.timelines.inferred().at(bucket);
+            Optional<Profile> recorded = this.timelines.inferred().at(bucket);
             if (recorded.isPresent())
                 return recorded;
             Settings settings = this.timelines.settings().at(bucket);
             return this.inferredNow.computeIfAbsent(new Declaration(declared, settings), this::infer);
         }
 
-        private Optional<AssetProfile> infer(Declaration declaration)
+        private Optional<Profile> infer(Declaration declaration)
         {
             try {
                 return Optional.of(AssetEvaluator.this.inferNow(this.asset, declaration.profile(), declaration.settings()));
@@ -458,7 +459,7 @@ public class AssetEvaluator implements AutoCloseable
         }
     }
 
-    private record Declaration(AssetProfile profile, Settings settings) {}
+    private record Declaration(Profile profile, Settings settings) {}
 
     @FunctionalInterface
     private interface EvaluationCall

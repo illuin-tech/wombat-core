@@ -5,10 +5,10 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProfile;
+import tech.illuin.wombat.core.asset.profile.llm.LLMProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.AssetEvaluation;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
@@ -55,7 +55,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
 
     /**
      * Serves the assets declaring an LLM profile, so that the other cost modules serve the others: an LLM asset declares
-     * one whatever the period, which {@link #acceptProfile(AssetProfile)} still checks.
+     * one whatever the period, which {@link #acceptProfile(Profile)} still checks.
      */
     @Override
     public boolean accept(Asset asset)
@@ -64,13 +64,13 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public boolean acceptProfile(AssetProfile profile)
+    public boolean acceptProfile(Profile profile)
     {
         return profile instanceof LLMProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile profile, Settings settings, ActivityData activity)
+    public AssetEvaluation resolve(AssetIdentity identity, Profile profile, Settings settings, ActivityData activity)
     {
                 LLMActivityData llmActivityData = (LLMActivityData) activity;
 
@@ -121,7 +121,7 @@ public class LLMOpenRouterCostResolver implements WombatEvaluationResolver
     /* The cached part of the input is counted in the input; prices are per million tokens, each in its own currency */
     private static LLMOpenRouterServiceCost cost(
         AssetType type,
-        AssetProfile profile,
+        Profile profile,
         String serviceId,
         ModelId pricedAs,
         Money inputPrice,

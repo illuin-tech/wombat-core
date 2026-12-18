@@ -1,7 +1,7 @@
 package tech.illuin.wombat.module.llm_prometheus;
 
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -36,7 +36,7 @@ public class LLMPrometheusModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends AssetProfile>> profileClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
         return Optional.of(LLMPrometheusProfile.class);
     }

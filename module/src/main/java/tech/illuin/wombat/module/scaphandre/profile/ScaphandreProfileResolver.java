@@ -1,11 +1,11 @@
 package tech.illuin.wombat.module.scaphandre.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.module.Settings;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileInference;
@@ -65,7 +65,7 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public AssetProfile resolve(AssetIdentity identity, AssetProfile declared, Settings settings) throws ProfileInferenceException
+    public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws ProfileInferenceException
     {
         return this.infer(declared, (ScaphandreSettings) settings);
     }
@@ -74,7 +74,7 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
      * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
      * host's history.
      */
-    private synchronized AssetProfile infer(AssetProfile declared, ScaphandreSettings settings) throws ProfileInferenceException
+    private synchronized Profile infer(Profile declared, ScaphandreSettings settings) throws ProfileInferenceException
     {
         if (!(declared instanceof ScaphandreInferredProfile hints))
             return declared;

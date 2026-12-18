@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.evaluation;
 
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.module.AssetProcessor;
 import tech.illuin.wombat.core.module.Settings;
 
@@ -20,5 +20,5 @@ public interface WombatProfileResolver extends AssetProcessor
      * @param settings the settings the asset declared along, e.g. the namespaces to infer the hardware from
      * @return the profile inferred now; {@code declared} as is when there is nothing to infer from it
      */
-    AssetProfile resolve(AssetIdentity identity, AssetProfile declared, Settings settings) throws WombatEvaluationException;
+    Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws WombatEvaluationException;
 }

@@ -7,10 +7,10 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.module.kepler.KeplerInferredProfile;
@@ -96,7 +96,7 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public AssetProfile resolve(AssetIdentity identity, AssetProfile declared, Settings settings) throws ProfileInferenceException
+    public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws ProfileInferenceException
     {
         return this.infer(declared, (KeplerSettings) settings);
     }
@@ -105,7 +105,7 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
      * host's history.
      */
-    private synchronized AssetProfile infer(AssetProfile declared, KeplerSettings settings) throws ProfileInferenceException
+    private synchronized Profile infer(Profile declared, KeplerSettings settings) throws ProfileInferenceException
     {
         if (!(declared instanceof KeplerInferredProfile hints))
             return declared;

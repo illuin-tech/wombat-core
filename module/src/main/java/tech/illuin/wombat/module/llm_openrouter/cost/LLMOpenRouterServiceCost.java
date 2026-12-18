@@ -1,7 +1,7 @@
 package tech.illuin.wombat.module.llm_openrouter.cost;
 
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
@@ -19,7 +19,7 @@ import tech.illuin.wombat.core.evaluation.cost.commons.ServiceCost;
 public record LLMOpenRouterServiceCost(
     String serviceId,
     AssetType assetType,
-    AssetProfile profile,
+    Profile profile,
     Money cost,
     ModelId pricedAs,
     Money inputPrice,

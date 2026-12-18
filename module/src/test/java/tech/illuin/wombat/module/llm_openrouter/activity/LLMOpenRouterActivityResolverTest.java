@@ -72,7 +72,7 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", SONNET, 182_000, 120_000, 9_400, 37), row("2026-12-01T00:00:00.000Z", QWEN, 1_000, 0, 200, 4));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         LLMServiceActivity sonnet = data.services().get(SONNET);
         assertEquals(ModelProviderId.of(LLMOpenRouterModule.VOCABULARY, "anthropic"), sonnet.provider());
@@ -89,7 +89,7 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", "~google/gemini-carbon-latest", 10, 0, 10, 1));
         Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), Versioned.of(unscoped.settings()), THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), unscoped.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         assertEquals(ModelProviderId.of(LLMOpenRouterModule.VOCABULARY, "google"), data.services().get("~google/gemini-carbon-latest").provider());
     }
@@ -99,7 +99,7 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", SONNET, 100, 0, 10, 1), batch("2026-12-01T00:00:00.000Z", SONNET, 200, 0, 20, 2));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         assertEquals(Set.of(SONNET, SONNET + ":batch"), data.services().keySet());
         LLMServiceActivity batch = data.services().get(SONNET + ":batch");
@@ -117,7 +117,7 @@ class LLMOpenRouterActivityResolverTest
             row("2026-12-01T00:00:00.000Z", QWEN, 10, 0, 10, 1)
         );
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         assertEquals(Money.of(0.75, "USD"), data.services().get(SONNET).spend());
         assertEquals(Money.of(0.1, "USD"), data.services().get(SONNET + ":batch").spend());
@@ -133,7 +133,7 @@ class LLMOpenRouterActivityResolverTest
         );
         Asset scoped = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN + ":batch")), null, null));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(scoped.identity(), Versioned.of(scoped.profile()), Versioned.of(scoped.settings()), THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(scoped.identity(), Versioned.of(scoped.profile()), scoped.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         assertEquals(Set.of(SONNET, SONNET + ":batch", QWEN + ":batch"), data.services().keySet());
         assertEquals(List.of(Filter.in("model", List.of(SONNET, QWEN))), this.fixture.queries().getFirst().filters());
@@ -145,7 +145,7 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1), batch("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1));
         Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), Versioned.of(unscoped.settings()), THREE_HOURS, keeping(SONNET + ":batch")).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), unscoped.settings(), THREE_HOURS, keeping(SONNET + ":batch")).orElseThrow().activity().getFirst();
 
         assertEquals(Set.of(SONNET + ":batch"), data.services().keySet());
         assertEquals(List.of(Filter.in("model", List.of(SONNET))), this.fixture.queries().getFirst().filters());
@@ -156,7 +156,7 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond();
 
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null);
 
         AnalyticsQuery query = this.fixture.queries().getFirst();
         assertEquals(List.of("tokens_prompt", "cached_tokens", "tokens_completion", "request_count", "total_usage"), query.metrics());
@@ -173,7 +173,7 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond();
         Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
 
-        this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), Versioned.of(unscoped.settings()), THREE_HOURS, null);
+        this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), unscoped.settings(), THREE_HOURS, null);
 
         assertEquals(List.of(), this.fixture.queries().getFirst().filters());
     }
@@ -185,7 +185,7 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond();
         Asset written = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(SONNET), ModelId.of("openrouter:" + QWEN), ModelId.of("mistral/unlisted")), null, null));
 
-        this.resolver.resolve(written.identity(), Versioned.of(written.profile()), Versioned.of(written.settings()), THREE_HOURS, null);
+        this.resolver.resolve(written.identity(), Versioned.of(written.profile()), written.settings(), THREE_HOURS, null);
 
         assertEquals(List.of(Filter.in("model", List.of(SONNET, QWEN))), this.fixture.queries().getFirst().filters());
     }
@@ -196,7 +196,7 @@ class LLMOpenRouterActivityResolverTest
     {
         Asset unlisted = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of("mistral/unlisted")), null, null));
 
-        assertTrue(this.resolver.resolve(unlisted.identity(), Versioned.of(unlisted.profile()), Versioned.of(unlisted.settings()), THREE_HOURS, null).isEmpty());
+        assertTrue(this.resolver.resolve(unlisted.identity(), Versioned.of(unlisted.profile()), unlisted.settings(), THREE_HOURS, null).isEmpty());
         verifyNoInteractions(this.client);
     }
 
@@ -207,8 +207,8 @@ class LLMOpenRouterActivityResolverTest
         Asset unscoped = asset(new LLMOpenRouterProfile(null, null, null, null));
         Asset scoped = asset(new LLMOpenRouterProfile(null, List.of(ModelId.of(LLMOpenRouterModule.VOCABULARY, SONNET), ModelId.of(LLMOpenRouterModule.VOCABULARY, QWEN)), null, null));
 
-        this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), Versioned.of(unscoped.settings()), THREE_HOURS, keeping(QWEN));
-        this.resolver.resolve(scoped.identity(), Versioned.of(scoped.profile()), Versioned.of(scoped.settings()), THREE_HOURS, keeping(QWEN, "mistral/unlisted"));
+        this.resolver.resolve(unscoped.identity(), Versioned.of(unscoped.profile()), unscoped.settings(), THREE_HOURS, keeping(QWEN));
+        this.resolver.resolve(scoped.identity(), Versioned.of(scoped.profile()), scoped.settings(), THREE_HOURS, keeping(QWEN, "mistral/unlisted"));
 
         assertEquals(
             List.of(List.of(Filter.in("model", List.of(QWEN))), List.of(Filter.in("model", List.of(QWEN)))),
@@ -219,7 +219,7 @@ class LLMOpenRouterActivityResolverTest
     @Test
     void queriesNothingWhenTheFilterKeepsNoModelOfTheProfile() throws WombatActivityException
     {
-        assertTrue(this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, keeping("mistral/unlisted")).isEmpty());
+        assertTrue(this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, keeping("mistral/unlisted")).isEmpty());
         verifyNoInteractions(this.client);
     }
 
@@ -228,8 +228,8 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond();
 
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofDays(1)), null);
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofHours(6)), null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofDays(1)), null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofHours(6)), null);
 
         assertEquals(List.of("day", "hour"), this.fixture.queries().stream().map(AnalyticsQuery::granularity).toList());
     }
@@ -240,7 +240,7 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond();
         Instant start = START.plus(Duration.ofHours(23));
 
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(start, start.plus(Duration.ofDays(2)), Duration.ofDays(1)), null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(start, start.plus(Duration.ofDays(2)), Duration.ofDays(1)), null);
 
         assertEquals(List.of("hour"), this.fixture.queries().stream().map(AnalyticsQuery::granularity).toList());
     }
@@ -251,7 +251,7 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond(row("2026-12-01T00:00:00.000Z", SONNET, 10, 0, 10, 1));
         Instant start = START.plusSeconds(30);
 
-        AssetActivity activity = this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(start, start.plus(Duration.ofMinutes(90)), null), null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(start, start.plus(Duration.ofMinutes(90)), null), null).orElseThrow();
 
         assertEquals(1, activity.activity().size());
         assertEquals(List.of("hour"), this.fixture.queries().stream().map(AnalyticsQuery::granularity).toList());
@@ -263,8 +263,8 @@ class LLMOpenRouterActivityResolverTest
         this.fixture.respond();
         Instant start = START.plus(Duration.ofMinutes(20));
 
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(START, START.plus(Duration.ofHours(1)), Duration.ofMinutes(15)), null);
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(start, start.plus(Duration.ofHours(3)), Duration.ofHours(1)), null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(START, START.plus(Duration.ofHours(1)), Duration.ofMinutes(15)), null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(start, start.plus(Duration.ofHours(3)), Duration.ofHours(1)), null);
 
         assertEquals(List.of("minute", "minute"), this.fixture.queries().stream().map(AnalyticsQuery::granularity).toList());
     }
@@ -274,8 +274,8 @@ class LLMOpenRouterActivityResolverTest
     {
         Instant start = START.plusSeconds(30);
 
-        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(START, START.plus(Duration.ofMinutes(2)), Duration.ofSeconds(30)), null));
-        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(start, start.plus(Duration.ofHours(3)), Duration.ofHours(1)), null));
+        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(START, START.plus(Duration.ofMinutes(2)), Duration.ofSeconds(30)), null));
+        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(start, start.plus(Duration.ofHours(3)), Duration.ofHours(1)), null));
         verifyNoInteractions(this.client);
     }
 
@@ -284,7 +284,7 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond(row("2026-12-02", SONNET, 10, 0, 10, 1));
 
-        AssetActivity activity = this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(START, START.plus(Duration.ofDays(3)), Duration.ofDays(1)), null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(START, START.plus(Duration.ofDays(3)), Duration.ofDays(1)), null).orElseThrow();
 
         assertEquals(1, activity.activity().size());
         assertEquals(START.plus(Duration.ofDays(1)), activity.activity().getFirst().range().start());
@@ -296,7 +296,7 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond();
 
-        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), new TimeRange(START, START.plus(Duration.ofDays(70)), Duration.ofDays(1)), null);
+        this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), new TimeRange(START, START.plus(Duration.ofDays(70)), Duration.ofDays(1)), null);
 
         assertEquals(
             List.of(
@@ -321,7 +321,7 @@ class LLMOpenRouterActivityResolverTest
             return response(false, row("2026-12-01T03:00:00.000Z", SONNET, 200, 0, 20, 2));
         });
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), fourHours, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), fourHours, null).orElseThrow().activity().getFirst();
 
         assertEquals(TokenUsage.of(INPUT, 300).with(CACHED_INPUT, 0).with(OUTPUT, 30), data.services().get(SONNET).tokens());
         assertEquals(3.0, data.services().get(SONNET).requestCount());
@@ -340,7 +340,7 @@ class LLMOpenRouterActivityResolverTest
     {
         when(this.client.query(any())).thenReturn(response(true));
 
-        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null));
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null));
 
         assertTrue(e.getMessage().contains("truncate"), e.getMessage());
     }
@@ -354,7 +354,7 @@ class LLMOpenRouterActivityResolverTest
             row("2026-12-01T02:00:00.000Z", QWEN, 50, 0, 5, 1)
         );
 
-        AssetActivity activity = this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null).orElseThrow();
 
         assertEquals(this.fixture.asset.identity(), activity.assetIdentity());
         assertEquals(2, activity.activity().size());
@@ -367,7 +367,7 @@ class LLMOpenRouterActivityResolverTest
     {
         this.fixture.respond();
 
-        assertTrue(this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null).isEmpty());
+        assertTrue(this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null).isEmpty());
     }
 
     @Test
@@ -379,7 +379,7 @@ class LLMOpenRouterActivityResolverTest
             .build();
         when(this.client.query(any())).thenThrow(FeignException.errorStatus("OpenRouterClient#query", forbidden));
 
-        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null));
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null));
 
         assertTrue(e.getMessage().contains("management key"), e.getMessage());
     }
@@ -389,7 +389,7 @@ class LLMOpenRouterActivityResolverTest
     {
         when(this.client.query(any())).thenThrow(new MissingSecretException("OPENROUTER_MANAGEMENT_KEY"));
 
-        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), Versioned.of(this.fixture.asset.settings()), THREE_HOURS, null));
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.fixture.asset.identity(), Versioned.of(this.fixture.asset.profile()), this.fixture.asset.settings(), THREE_HOURS, null));
 
         assertInstanceOf(MissingSecretException.class, e.getCause());
     }

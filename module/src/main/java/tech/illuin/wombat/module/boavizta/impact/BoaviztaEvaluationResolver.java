@@ -9,7 +9,7 @@ import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaInstanceConfigResponse;
@@ -25,10 +25,10 @@ import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesImpact;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.kubernetes.NanocoresCPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.RelativeCPUUsage;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermResolver;
@@ -63,13 +63,13 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     }
 
     @Override
-    public boolean acceptProfile(AssetProfile profile)
+    public boolean acceptProfile(Profile profile)
     {
         return profile instanceof ServerProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(AssetIdentity identity, AssetProfile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, Profile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
                 ServerProfile profile = (ServerProfile) evaluated;
         KubernetesActivityData kubernetesActivityData = (KubernetesActivityData) activity;

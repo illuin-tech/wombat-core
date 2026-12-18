@@ -1,13 +1,13 @@
 package tech.illuin.wombat.module.kepler.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.module.kepler.KeplerSettings;
@@ -110,7 +110,7 @@ class KeplerProfileResolverTest
         KeplerProfileResolver resolver = this.resolver(client);
         Asset asset = asset(KeplerInferredProfile.DEFAULT);
 
-        AssetProfile first = ProfileResolution.resolveNow(resolver, asset);
+        Profile first = ProfileResolution.resolveNow(resolver, asset);
         assertSame(first, ProfileResolution.resolveNow(resolver, asset));
         verify(client, times(1)).query(contains("kepler_node_cpu_info"));
 

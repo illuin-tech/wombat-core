@@ -3,7 +3,7 @@ package tech.illuin.wombat.core.module;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
@@ -352,7 +352,7 @@ class ProcessorPoolTest
 
     private record TestSettings(String setting) implements Settings {}
 
-    private static final AssetProfile PROFILE = new AssetProfile() {};
+    private static final Profile PROFILE = new Profile() {};
 
     private static final class CountingFactory implements ProcessorFactory<TestProcessor>
     {

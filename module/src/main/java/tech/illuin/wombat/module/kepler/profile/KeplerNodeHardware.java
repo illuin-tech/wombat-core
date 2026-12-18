@@ -1,6 +1,6 @@
 package tech.illuin.wombat.module.kepler.profile;
 
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 
 import java.util.Comparator;

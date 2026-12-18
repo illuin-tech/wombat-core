@@ -9,8 +9,8 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.LLMProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.llm.LLMProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -74,7 +74,7 @@ class EcologitsEvaluationResolverTest
     @Test
     void accept_llmFamilyWithPlainProfile_returnsFalse()
     {
-        assertFalse(this.resolver.acceptProfile(new AssetProfile() {}));
+        assertFalse(this.resolver.acceptProfile(new Profile() {}));
     }
 
     @Test
@@ -355,7 +355,7 @@ class EcologitsEvaluationResolverTest
     {
     }
 
-    private static Asset testAsset(AssetType type, AssetProfile profile)
+    private static Asset testAsset(AssetType type, Profile profile)
     {
         return Asset.of(AssetIdentity.of("asset", "env", type), type, profile, Settings.NONE);
     }

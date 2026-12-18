@@ -1,6 +1,6 @@
 package tech.illuin.wombat.module.llm_openrouter.cost;
 
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
@@ -272,5 +272,5 @@ class LLMOpenRouterCostResolverTest
     }
 
     /** A profile the resolver cannot price: not an LLM one. */
-    private record NotAnLLMProfile() implements AssetProfile {}
+    private record NotAnLLMProfile() implements Profile {}
 }

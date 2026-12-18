@@ -1,5 +1,8 @@
 package tech.illuin.wombat.module.boavizta.impact;
 
+import tech.illuin.wombat.core.asset.profile.*;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
 import tech.illuin.wombat.core.module.Settings;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
@@ -11,10 +14,6 @@ import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -56,7 +55,7 @@ class BoaviztaEvaluationResolverTest
     @Test
     void accept_kubernetesFamilyWithPlainProfile_returnsFalse()
     {
-        assertFalse(this.resolver.acceptProfile(new AssetProfile() {}));
+        assertFalse(this.resolver.acceptProfile(new Profile() {}));
     }
 
     @Test
@@ -417,7 +416,7 @@ class BoaviztaEvaluationResolverTest
         GPU gpu
     ) implements BareServerProfile {}
 
-    private static Asset testAsset(AssetType type, AssetProfile profile)
+    private static Asset testAsset(AssetType type, Profile profile)
     {
         return Asset.of(AssetIdentity.of("asset", "env", type), type, profile, Settings.NONE);
     }

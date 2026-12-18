@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_static.activity;
 
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
@@ -11,7 +12,6 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
@@ -69,7 +69,7 @@ public class LLMStaticActivityResolver implements WombatActivityResolver
     }
 
     @Override
-    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<AssetProfile> profile, Versioned<Settings> settings, TimeRange range, AssetFilter filter)
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<Profile> profile, Settings settings, TimeRange range, AssetFilter filter)
     {
         List<ActivityData> activities = new ArrayList<>();
         for (Versioned.Version<LLMStaticProfile> version : profile.as(LLMStaticProfile.class).over(range).toList())

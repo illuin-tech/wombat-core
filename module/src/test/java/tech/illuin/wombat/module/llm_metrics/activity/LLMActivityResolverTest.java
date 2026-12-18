@@ -86,7 +86,7 @@ class LLMActivityResolverTest
         when(asset.identity()).thenReturn(IDENTITY);
         when(metricResolver.serviceActivitiesPerBucket(any(), eq(ASSET_ID))).thenReturn(Map.of());
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, filter);
 
         assertTrue(result.isEmpty());
     }
@@ -110,7 +110,7 @@ class LLMActivityResolverTest
             t1, Map.of("gpt-4o", s2)
         ));
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, filter);
 
         assertTrue(result.isPresent());
         AssetActivity assetActivity = result.get();
@@ -151,7 +151,7 @@ class LLMActivityResolverTest
         LLMServiceActivity activity = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("mistral-large", activity)));
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, null);
 
         assertTrue(result.isPresent());
         assertEquals(1, result.get().activity().size());
@@ -177,7 +177,7 @@ class LLMActivityResolverTest
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, null);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -215,7 +215,7 @@ class LLMActivityResolverTest
 
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, reported));
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, filter);
 
         assertTrue(result.isPresent());
         LLMActivityData data = (LLMActivityData) result.get().activity().getFirst();
@@ -242,7 +242,7 @@ class LLMActivityResolverTest
         LLMServiceActivity s1 = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(OUTPUT, 500L), 10.0, Money.NONE);
         when(metricResolver.serviceActivitiesPerBucket(range, ASSET_ID)).thenReturn(Map.of(t0, Map.of("svc-1", s1)));
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, filter);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, filter);
 
         assertTrue(result.isEmpty());
     }
@@ -262,7 +262,7 @@ class LLMActivityResolverTest
             t2, Map.of("mistral-large", activity)
         ));
 
-        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), Versioned.of(asset.settings()), range, null);
+        Optional<AssetActivity> result = resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, null);
 
         assertEquals(1, result.orElseThrow().activity().size());
         assertEquals(START, result.get().activity().getFirst().range().start());

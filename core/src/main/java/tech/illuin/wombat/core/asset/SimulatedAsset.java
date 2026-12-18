@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.asset;
 
 import tech.illuin.wombat.core.activity.commons.ActivityData;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.module.Settings;
 
@@ -19,7 +19,7 @@ public record SimulatedAsset(Asset asset, ActivityData activity)
     }
 
     /** A simulated asset of {@code type}, under the identity all simulated assets share. */
-    public static SimulatedAsset of(AssetType type, AssetProfile profile, Settings settings, ActivityData activity)
+    public static SimulatedAsset of(AssetType type, Profile profile, Settings settings, ActivityData activity)
     {
         AssetIdentity identity = AssetIdentity.of("simulated-asset", "simulated-environment", type);
         return new SimulatedAsset(new Asset(identity, type, profile, settings), activity);

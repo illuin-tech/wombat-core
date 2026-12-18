@@ -10,6 +10,9 @@ import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.WombatSourceException;
@@ -41,12 +44,17 @@ public class LLMPrometheusSource implements WombatSource
     }
 
     @Override
-    public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    public List<MetricData> source(
+        AssetIdentity identity,
+        Profile declared,
+        Settings settings,
+        Instant heartbeat,
+        Instant lastActivation
+    ) throws WombatSourceException
     {
-        LLMPrometheusSettings settings = (LLMPrometheusSettings) asset.settings();
-        LLMPrometheusProfile profile = (LLMPrometheusProfile) asset.profile();
+        LLMPrometheusProfile profile = (LLMPrometheusProfile) declared;
 
-        String assetId = asset.identity().id();
+        String assetId = identity.id();
         String query = profile.dynamicProfile().query();
         logger.debug("Sampling output tokens for LLM asset {} with query '{}'", assetId, query);
 
