@@ -66,6 +66,7 @@ profile: # required (`type: inferred` to infer it from Prometheus) - Hardware of
   type: "server" # required - Profile type: `server` for a bare server specification, `inferred` to read it from Prometheus.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # required - Expected operational lifespan of server hardware.
+  node-count: 3 # optional (default: `1`) - Number of identical nodes.
   cpu: # required - Processors of a node.
     units: 2 # required - Number of processors.
     core-units: 24 # required - Number of cores per processor.
@@ -100,7 +101,7 @@ The nodes' hardware is read from the Prometheus server the asset is polled from:
 2. their processors from Kepler (`kepler_node_cpu_info`, i.e. `/proc/cpuinfo`): model, sockets, cores per socket and threads per core, the model cleaned up to Boavizta's naming (e.g. `Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz` to `Intel Xeon Gold 6342`);
 3. their GPUs from Kepler (`kepler_node_gpu_info`), when its GPU meter is on.
 
-Without kube-state-metrics, the processors Kepler reads size the nodes, with 4 GiB of memory per logical CPU assumed. When nodes differ, the most common kind is profiled. Disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The inferred profile is kept for an hour.
+Without kube-state-metrics, the processors Kepler reads size the nodes, with 4 GiB of memory per logical CPU assumed. When nodes differ, the most common kind is profiled. Disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The profile is inferred on each heartbeat of the polling `period`, before the cluster is sampled, as a `server` profile with `node-count` the number of nodes of the most common kind: nodes of a known cloud instance type (e.g. AWS `*.metal`) are sized after their capacity too, since Kepler reads hardware energy meters.
 
 ```yaml
 id: "k8s-onprem-inferred" # required - Unique identifier for the monitored asset.

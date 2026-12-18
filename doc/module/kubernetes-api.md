@@ -48,6 +48,7 @@ profile: # required (`type: inferred` to infer it from the cluster) - Server har
   instance-type: "m5.2xlarge" # required - Machine or virtual instance specification, a `CloudInstanceId` term (e.g. `m5.xlarge`, `n2-standard-4`).
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code (e.g. `FRA`, `USA`, `DEU`).
   lifespan: "5y" # required - Expected operational lifespan of server hardware (e.g. `5y`, `60m`, `1825d`).
+  node-count: 3 # optional (default: `1`) - Number of identical nodes.
 ```
 
 ### Service account
@@ -96,6 +97,7 @@ profile: # required - Server hardware profile configuration.
   type: "server" # required - Selects the bare server specification.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # required - Expected operational lifespan of server hardware.
+  node-count: 3 # optional (default: `1`) - Number of identical nodes.
   cpu: # required - Processors of a node.
     units: 2 # required - Number of processors.
     core-units: 24 # required - Number of cores per processor.
@@ -119,7 +121,7 @@ A node's vCPU count, against which the measured CPU usage is set, is `units` × 
 
 ### `inferred`
 
-The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)), each time the asset is evaluated (the result is kept for an hour). Only the hardware is inferred: `location` and `lifespan` can still be set, and win over the defaults.
+The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)), on each heartbeat of its polling `period`, before the cluster is sampled. Only the hardware is inferred: `location` and `lifespan` can still be set, and win over the defaults.
 
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
@@ -147,8 +149,8 @@ The profile is read from the first of these sources the kubeconfig can read:
 - **Slices.** Quotas and containers size a slice of the cluster, not its nodes, as a single server. When they set CPU but no memory, 4 GiB per core is assumed. Their disks being unknown, Boavizta's default (one 1 TB SSD) applies.
 - **What is assumed.** Each evaluation tells where its profile comes from (`profileOrigin`, named `DECLARED` for a declared profile, else after this module's `KubernetesProfileOrigin`: `NODES`, `RESOURCE_QUOTAS`, `CONTAINER_REQUESTS` or `CONTAINER_LIMITS`, with its label and description) and what the inference had to assume (`warnings`), both shown on the impact dashboard.
 - **Failures.** When no source can be read, the asset is left out of the evaluation, with the reason of each source, e.g. `Cannot infer the server profile: nodes unreadable (forbidden to list nodes); no CPU quota in namespace payments; pods unreadable (forbidden to list pods)`. The impact API lists such assets in its `status.metadata.failures`.
-- **Over time.** The profile is recorded in the core's neutral form (`wombat.server.v1`) by a host keeping the profiles inferred over time (see the README, Component lifecycle), so that each period is evaluated with the hardware inferred then, rather than as the cluster is now.
-- **Distributed setups.** The aggregator has no kubeconfig: with the Wombat app, a worker infers the profile of the clusters it polls and sends it to the aggregator, which evaluates them with what it recorded. A host evaluating an asset it does not reach, and keeping no recordings of it, needs a declared profile.
+- **Over time.** The inferred profile is one of this module's own (`cloud` or `server`, with `node-count` the number of nodes of the most common kind), submitted to the host's history, which keeps those that change, so that each period is evaluated with the hardware inferred then, rather than as the cluster is now.
+- **Distributed setups.** The aggregator has no kubeconfig: with the Wombat app, a worker infers the profile of the clusters it polls, on its own heartbeat, and sends it to the aggregator, which evaluates them with what it recorded. A host evaluating an asset it does not reach, and keeping no recordings of it, needs a declared profile.
 
 All of these permissions are read-only. The built-in `view` ClusterRole, bound in the polled namespaces, covers the quotas and the containers; reading the nodes needs a ClusterRole of its own:
 
