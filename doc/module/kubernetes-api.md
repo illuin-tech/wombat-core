@@ -118,6 +118,8 @@ A node's vCPU count, against which the measured CPU usage is set, is `units` × 
 
 The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)), each time the asset is evaluated (the result is kept for an hour). Only the hardware is inferred: `location` and `lifespan` can still be set, and win over the defaults.
 
+Without a `location`, the country is read from the nodes' cloud region (`topology.kubernetes.io/region`, e.g. `eu-west-3`, `europe-west9`, `francecentral`, `fr-par` or `GRA7` for AWS, Google Cloud, Azure, Scaleway and OVHcloud), the most common one when they span several. Only when no node tells a known region is the world average assumed, with a warning: the use-phase impacts depend on the electricity mix of the country, which the world average can miss by a large factor, so set `location` for clusters off the cloud.
+
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
@@ -126,7 +128,7 @@ auth: # required - How the cluster's API is reached.
   key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents.
 profile: # optional - Omitting it entirely is the same as `type: inferred` with no other property.
   type: "inferred" # required - Selects the inferred profile.
-  location: "FRA" # optional (default: `XXX`, the world average) - ISO 3166-1 alpha-3 (or alpha-2) country code.
+  location: "FRA" # optional (default: the country of the nodes' cloud region, else `XXX`, the world average) - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # optional (default: `5y`) - Expected operational lifespan of server hardware.
 ```
 
@@ -189,7 +191,7 @@ profile:
   lifespan: "5y"
 ```
 
-Without a `profile`, the nodes' hardware is [inferred from the cluster](#inferred), in the world and over 5 years:
+Without a `profile`, the nodes' hardware is [inferred from the cluster](#inferred), in the country of its nodes' cloud region (else the world) and over 5 years:
 
 ```yaml
 id: "k8s-prod-cluster-01"

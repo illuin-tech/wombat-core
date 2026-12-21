@@ -17,6 +17,15 @@ It defines no asset-type: it can serve every asset of the `KUBERNETES_CONTAINER`
 
 For a cloud server, Boavizta is sent the key of its provider and instance type, which are [terms](../type-glossary.md#term): `boavizta:aws` is sent as `aws`. A provider Boavizta does not know fails the asset's evaluation, saying so.
 
+## Embedded and use-phase impacts
+
+Each criterion is reported in two parts:
+
+- **Embedded impacts** (`embedded`): manufacturing the hardware, transporting it and its end of life. They are a fixed amount per server, spread over its lifespan: a time range gets its share of them whatever the load, so a longer lifespan lowers them.
+- **Use-phase impacts** (`use`): the electricity the server draws while it runs, times the factors of the electricity mix where it runs. They grow with the load (or with the measured power, see [Measured power](#measured-power)) and depend heavily on the location: the same server can emit several times more in one country than in another, which is why the [location](#location) matters.
+
+The energy (kWh) is a use-phase figure only: its embedded part is 0.
+
 ## Vocabulary
 
 The referential lists the cloud providers Boavizta takes, named, and the instance types the API lists for each of them. An instance type's metadata:
@@ -38,7 +47,8 @@ proxy-url: "http://proxy.example.com:3128" # optional - HTTP proxy URL, with a h
 
 The BoaviztAPI gives the impacts of a whole server. Wombat derives the figures it reports from them:
 
-- **Prorated to the time range.** The module asks for the impacts of the server's whole lifespan, then prorates them to the time range, by the range's duration over the lifespan.
+- **Prorated to the time range.** The module asks for the impacts of the server's whole lifespan, then prorates them to the time range, by the range's duration over the lifespan. Both the embedded impacts (total × duration / lifespan) and the use-phase ones (power × duration × mix) are proportional to the duration, so this gives the same figures as asking the BoaviztAPI for the range's duration.
+- **Load from the CPU usage.** The CPU usage Kubernetes reports, in nanocores (billionths of a CPU), is turned into CPUs used; one Kubernetes CPU is one vCPU, i.e. one hardware thread. The load sent to the BoaviztAPI is the CPUs used over a node's vCPUs, and a usage above one node's vCPUs spreads over as many nodes as it needs, all full but the last. This takes a vCPU for a fixed share of the hardware: a cloud instance's vCPUs are its provider's choice rather than a count of physical cores, and the BoaviztAPI allocates the platform to the instance by them; a bare server's vCPUs are its processors × cores × threads per core (2 unless declared).
 - **Rebalanced across services.** Each service gets the cluster's impacts times its share of the cluster's CPU usage, and the asset gets the sum over the services it shows. When an asset has a single service, its share is 1 and nothing is rebalanced.
 - **Energy derived from the average power.** The BoaviztAPI has no energy criterion. The module computes the use-phase energy as the average power times the range's duration times the use time ratio, all three from the verbose response. The embedded energy is 0.
 
@@ -53,3 +63,7 @@ When the activity carries a power measured for the asset, e.g. by [`kepler`](kep
 The power is what the source measured: active power only, or with idle power, and only the components it covers (see the source's documentation). When some of it covers the CPU, memory or GPUs rather than the whole server, the evaluation warns that the use phase leaves out the rest of the server (disks, fans, power supply). For cloud instances, the measured power is not used, and the evaluation warns about it: the BoaviztAPI's cloud route ignores the usage location when given a measured power.
 
 The BoaviztAPI's own warnings, and its min and max values, are not passed on.
+
+## Location
+
+The use-phase impacts are the energy times the electricity mix of the server's location, sent to the BoaviztAPI as its country. A server located in the world (`XXX`) is sent as Boavizta's world average (`WOR`), and the evaluation warns about it: that average can be far from the mix of the country the server actually runs in.

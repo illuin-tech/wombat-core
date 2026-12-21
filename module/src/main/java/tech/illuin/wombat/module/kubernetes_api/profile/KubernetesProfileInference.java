@@ -34,7 +34,9 @@ import java.util.stream.Collectors;
  * Only nodes of a known provider and instance type make a cloud profile: every other source makes a bare server one,
  * quotas and containers sizing a slice of the cluster rather than its nodes.
  * <p>
- * The location and lifespan are the ones set by the user, or else the world and {@link #DEFAULT_LIFESPAN}.
+ * The location and lifespan are the ones set by the user, or else the country of the nodes' cloud region
+ * ({@link CloudRegion}) and {@link #DEFAULT_LIFESPAN}; the world is a last resort, its average electricity mix skewing
+ * the use-phase impacts of a cluster running in a given country.
  */
 public class KubernetesProfileInference
 {
@@ -58,16 +60,15 @@ public class KubernetesProfileInference
      */
     public ServerProfile infer(ClusterInventory inventory, Set<String> namespaces, InferableServerProfile hints) throws ProfileInferenceException
     {
-        Country location = hints.location() != null ? hints.location() : DEFAULT_LOCATION;
-        Lifetime lifespan = hints.lifespan() != null ? hints.lifespan() : DEFAULT_LIFESPAN;
         List<String> failures = new ArrayList<>();
         List<String> defaults = new ArrayList<>();
-        if (hints.location() == null)
-            defaults.add("No location set, the world average is assumed");
+        Optional<List<Node>> nodes = readNodes(inventory, failures);
+        Country location = hints.location() != null ? hints.location() : locate(nodes.orElse(List.of()), defaults);
+        Lifetime lifespan = hints.lifespan() != null ? hints.lifespan() : DEFAULT_LIFESPAN;
         if (hints.lifespan() == null)
             defaults.add("No lifespan set, " + DEFAULT_LIFESPAN.asText() + " is assumed");
 
-        Optional<ServerProfile> profile = this.fromNodes(inventory, location, lifespan, defaults, failures);
+        Optional<ServerProfile> profile = nodes.flatMap(listed -> this.fromNodes(listed, inventory, location, lifespan, defaults, failures));
         if (profile.isEmpty())
             profile = this.fromQuotas(inventory, namespaces, location, lifespan, defaults, failures);
         if (profile.isEmpty())
@@ -76,58 +77,107 @@ public class KubernetesProfileInference
         return profile.orElseThrow(() -> new ProfileInferenceException("Cannot infer the server profile: " + String.join("; ", failures)));
     }
 
-    private Optional<ServerProfile> fromNodes(ClusterInventory inventory, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
+    /**
+     * @return the nodes of the cluster, by name, empty when they cannot be read, which is added to {@code failures}
+     */
+    private static Optional<List<Node>> readNodes(ClusterInventory inventory, List<String> failures)
     {
         try {
-            List<Node> nodes = inventory.nodes();
-            if (nodes.isEmpty())
-            {
-                failures.add("no node listed");
-                return Optional.empty();
-            }
-
-            Optional<ServerProviderId> clusterProvider = inventory.apiServerHost().flatMap(CloudPlacement::apiServerProvider);
-            List<NodeKind> kinds = nodes.stream()
+            return Optional.of(inventory.nodes().stream()
                 .sorted(Comparator.comparing(Node::name, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(node -> NodeKind.of(node, clusterProvider))
-                .toList();
-            List<NodeKind> dominant = dominant(kinds, NodeKind::key);
-            NodeKind kind = dominant.getFirst();
-            List<String> warnings = new ArrayList<>(defaults);
-            if (dominant.size() < kinds.size())
-            {
-                logger.info("Nodes are of several kinds, inferring the profile of the most common one ({} out of {} nodes)", dominant.size(), kinds.size());
-                warnings.add("Nodes are of several kinds, only the most common one is profiled (" + dominant.size() + " out of " + kinds.size() + " nodes)");
-            }
-
-            if (kind.isCloud())
-            {
-                logger.info("Inferred a {} {} profile in {} from {} node(s)", kind.provider(), kind.instanceType(), location.alpha3(), dominant.size());
-                return Optional.of(new InferredCloudServerProfile(
-                    kind.provider(),
-                    CloudInstanceId.of(kind.instanceType()),
-                    location,
-                    lifespan,
-                    dominant.size(),
-                    KubernetesProfileOrigin.NODES,
-                    warnings
-                ));
-            }
-
-            if (kind.capacity().cpuCores() <= 0)
-            {
-                failures.add("nodes tell neither a known provider and instance type nor their capacity");
-                return Optional.empty();
-            }
-            logger.info("Nodes are of no known provider and instance type, inferring a bare server of their capacity {} from {} node(s)", kind.capacity(), dominant.size());
-            warnings.add("Nodes are of no known provider and instance type, a server of their capacity is assumed");
-            warnings.add(UNKNOWN_DISKS);
-            return Optional.of(InferredBareServerProfile.of(kind.capacity(), location, lifespan, dominant.size(), KubernetesProfileOrigin.NODES, warnings));
+                .toList());
         }
         catch (InventoryUnavailableException e) {
             failures.add("nodes unreadable (" + e.getMessage() + ")");
             return Optional.empty();
         }
+    }
+
+    /**
+     * The country of the nodes' cloud region, the most common one when they span several, or else the world, with what
+     * was assumed added to {@code defaults}.
+     */
+    private static Country locate(List<Node> nodes, List<String> defaults)
+    {
+        List<String> regions = nodes.stream()
+            .map(Node::labels)
+            .map(CloudPlacement::region)
+            .flatMap(Optional::stream)
+            .toList();
+        Map<Country, Long> countries = regions.stream()
+            .map(CloudRegion::country)
+            .flatMap(Optional::stream)
+            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));
+
+        if (countries.isEmpty())
+        {
+            String why = regions.isEmpty()
+                ? "no node tells its cloud region"
+                : "the nodes' cloud region " + String.join(", ", new TreeSet<>(regions)) + " is unknown";
+            logger.info("No location set and {}, assuming the world average electricity mix", why);
+            defaults.add("No location set and " + why + ": the world average electricity mix is assumed, which can skew the use-phase impacts by a large factor; set the cluster's country");
+            return DEFAULT_LOCATION;
+        }
+
+        Country country = countries.entrySet().stream()
+            .max(Map.Entry.comparingByValue())
+            .orElseThrow()
+            .getKey();
+        logger.info("No location set, assuming {} from the nodes' cloud region", country.alpha3());
+        if (countries.size() > 1)
+        {
+            String spanned = countries.keySet().stream().map(Country::alpha3).sorted().collect(Collectors.joining(", "));
+            defaults.add("No location set and the nodes span several countries (" + spanned + "), the most common one, " + country.alpha3() + ", is assumed");
+        }
+        else
+            defaults.add("No location set, " + country.alpha3() + " is assumed from the nodes' cloud region");
+        return country;
+    }
+
+    private Optional<ServerProfile> fromNodes(List<Node> nodes, ClusterInventory inventory, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
+    {
+        if (nodes.isEmpty())
+        {
+            failures.add("no node listed");
+            return Optional.empty();
+        }
+
+        Optional<ServerProviderId> clusterProvider = inventory.apiServerHost().flatMap(CloudPlacement::apiServerProvider);
+        List<NodeKind> kinds = nodes.stream()
+            .map(node -> NodeKind.of(node, clusterProvider))
+            .toList();
+        List<NodeKind> dominant = dominant(kinds, NodeKind::key);
+        NodeKind kind = dominant.getFirst();
+        List<String> warnings = new ArrayList<>(defaults);
+        if (dominant.size() < kinds.size())
+        {
+            logger.info("Nodes are of several kinds, inferring the profile of the most common one ({} out of {} nodes)", dominant.size(), kinds.size());
+            warnings.add("Nodes are of several kinds, only the most common one is profiled (" + dominant.size() + " out of " + kinds.size() + " nodes)");
+        }
+
+        if (kind.isCloud())
+        {
+            logger.info("Inferred a {} {} profile in {} from {} node(s)", kind.provider(), kind.instanceType(), location.alpha3(), dominant.size());
+            return Optional.of(new InferredCloudServerProfile(
+                kind.provider(),
+                CloudInstanceId.of(kind.instanceType()),
+                location,
+                lifespan,
+                dominant.size(),
+                KubernetesProfileOrigin.NODES,
+                warnings
+            ));
+        }
+
+        if (kind.capacity().cpuCores() <= 0)
+        {
+            failures.add("nodes tell neither a known provider and instance type nor their capacity");
+            return Optional.empty();
+        }
+        logger.info("Nodes are of no known provider and instance type, inferring a bare server of their capacity {} from {} node(s)", kind.capacity(), dominant.size());
+        warnings.add("Nodes are of no known provider and instance type, a server of their capacity is assumed");
+        warnings.add(UNKNOWN_DISKS);
+        return Optional.of(InferredBareServerProfile.of(kind.capacity(), location, lifespan, dominant.size(), KubernetesProfileOrigin.NODES, warnings));
     }
 
     private Optional<ServerProfile> fromQuotas(ClusterInventory inventory, Set<String> namespaces, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)

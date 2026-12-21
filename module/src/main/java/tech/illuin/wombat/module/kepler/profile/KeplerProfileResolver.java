@@ -160,7 +160,7 @@ public final class KeplerProfileResolver implements WombatProfileResolver
         Lifetime lifespan = hints.lifespan() != null ? hints.lifespan() : KubernetesProfileInference.DEFAULT_LIFESPAN;
         List<String> warnings = new ArrayList<>();
         if (hints.location() == null)
-            warnings.add("No location set, the world average is assumed");
+            warnings.add("No location set: the world average electricity mix is assumed, which can skew the use-phase impacts by a large factor; set the cluster's country");
         if (hints.lifespan() == null)
             warnings.add("No lifespan set, " + KubernetesProfileInference.DEFAULT_LIFESPAN.asText() + " is assumed");
         warnings.addAll(mixedHardware(nodeCount, allNodes));
