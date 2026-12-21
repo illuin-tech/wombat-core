@@ -7,7 +7,6 @@ import tech.illuin.wombat.core.asset.profile.InferredProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.profile.ServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
-import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Container;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Node;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Pod;
@@ -52,7 +51,7 @@ class KubernetesProfileInferenceTest
         assertEquals(2, profile.nodeCount());
         assertEquals(KubernetesProfileOrigin.NODES, profile.origin());
         assertEquals(List.of(
-            "No location set, the world average is assumed",
+            "No location set and no node tells its cloud region: the world average electricity mix is assumed, which can skew the use-phase impacts by a large factor; set the cluster's country",
             "No lifespan set, 5y is assumed",
             "Nodes are of several kinds, only the most common one is profiled (2 out of 3 nodes)"
         ), profile.warnings());
@@ -69,6 +68,54 @@ class KubernetesProfileInferenceTest
         assertSame(Country.GERMANY, profile.location());
         assertEquals(Lifetime.ofYears(6), profile.lifespan());
         assertEquals(List.of(), ((InferredProfile) profile).warnings());
+    }
+
+    @Test
+    void theNodesCloudRegionTellsTheLocation() throws ProfileInferenceException
+    {
+        this.inventory.nodes = List.of(awsNode("a", "m5.xlarge", "eu-west-3"), awsNode("b", "m5.xlarge", "eu-west-3"));
+
+        var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+
+        assertSame(Country.FRANCE, profile.location());
+        assertEquals("No location set, FRA is assumed from the nodes' cloud region", profile.warnings().getFirst());
+        assertEquals(List.of("nodes"), this.inventory.reads);
+    }
+
+    @Test
+    void nodesAcrossCountriesAreLocatedInTheMostCommonOne() throws ProfileInferenceException
+    {
+        this.inventory.nodes = List.of(
+            awsNode("a", "m5.xlarge", "eu-central-1"),
+            awsNode("b", "m5.xlarge", "eu-west-3"),
+            awsNode("c", "m5.xlarge", "eu-west-3")
+        );
+
+        var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+
+        assertSame(Country.FRANCE, profile.location());
+        assertEquals("No location set and the nodes span several countries (DEU, FRA), the most common one, FRA, is assumed", profile.warnings().getFirst());
+    }
+
+    @Test
+    void anUnknownRegionFallsBackToTheWorld() throws ProfileInferenceException
+    {
+        this.inventory.nodes = List.of(awsNode("a", "m5.xlarge", "moon-base-1"));
+
+        var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+
+        assertSame(Country.WORLD, profile.location());
+        assertTrue(profile.warnings().getFirst().startsWith("No location set and the nodes' cloud region moon-base-1 is unknown"), profile.warnings().getFirst());
+    }
+
+    @Test
+    void theUserLocationWinsOverTheNodesRegion() throws ProfileInferenceException
+    {
+        this.inventory.nodes = List.of(awsNode("a", "m5.xlarge", "eu-west-3"));
+
+        ServerProfile profile = this.inference.infer(this.inventory, Set.of(), new Hints(Country.GERMANY, null));
+
+        assertSame(Country.GERMANY, profile.location());
     }
 
     @Test
@@ -219,6 +266,14 @@ class KubernetesProfileInferenceTest
     {
         return new Node(name, "aws:///eu-west-3a/i-" + name, Map.of(
             "node.kubernetes.io/instance-type", instanceType
+        ), new ResourceAmount(4, 16 * GB));
+    }
+
+    private static Node awsNode(String name, String instanceType, String region)
+    {
+        return new Node(name, "aws:///" + region + "a/i-" + name, Map.of(
+            "node.kubernetes.io/instance-type", instanceType,
+            "topology.kubernetes.io/region", region
         ), new ResourceAmount(4, 16 * GB));
     }
 
