@@ -46,12 +46,17 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     private final AssetType type;
     private final TermResolver terms;
 
+    /** The Kubernetes metrics API reports CPU usage in nanocores, billionths of a Kubernetes CPU (one vCPU). */
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
     private static final double FULL_LOAD = 100.0;
     private static final double FULL_USE = 1.0;
     private static final Set<String> CRITERIA = Set.of("gwp", "adp", "pe");
-    /** Boavizta's world average, ISO 3166 having no code for the world. */
+    /**
+     * Boavizta's world average, ISO 3166 having no code for the world: a last resort, the world's average electricity
+     * mix skewing the use phase of servers running in a given country, hence the evaluation's warning.
+     */
     private static final String WORLD_LOCATION = "WOR";
+    private static final String WORLD_WARNING = "The location is the world: its average electricity mix is used, which can skew the use-phase impacts by a large factor; set the servers' country";
 
     private static final Logger logger = LoggerFactory.getLogger(BoaviztaEvaluationResolver.class);
 
@@ -81,6 +86,8 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         int nodeCount;
         PowerDraw power = kubernetesActivityData.power();
         List<String> warnings = new ArrayList<>();
+        if (profile.location() == Country.WORLD)
+            warnings.add(WORLD_WARNING);
         /* Boavizta's cloud route drops the usage location when given a measured power */
         Optional<BareServerProfile> measuredOn = Optional.of(profile)
             .filter(any -> !power.isEmpty())
@@ -169,6 +176,12 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             .toList();
     }
 
+    /*
+     * One Kubernetes CPU is one vCPU, i.e. one hardware thread, so the load is the CPUs used over the node's vCPUs. This
+     * takes a vCPU for a fixed share of the hardware: a cloud instance's vCPUs are its provider's choice rather than a
+     * count of physical cores, and Boavizta allocates the platform to the instance by them; a bare server's vCPUs are
+     * its cores times its threads per core (2 unless declared).
+     */
     private BoaviztaImpactResponse computeImpact(ServerProfile profile, ServerSpecification specs, double load)
     {
         int vcpu = specs.vcpu() != null  ? specs.vcpu() : 0;
@@ -226,8 +239,10 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     /*
      * The measured power replaces Boavizta's load model for the use phase, and is the power of all the nodes together:
-     * only the embedded impacts, a node's, are scaled to the nodes the CPU usage needs. The energy is the measured power
-     * itself, used all along the range.
+     * only the embedded impacts, a node's, are scaled to the nodes the CPU usage needs. The use phase is not, the power
+     * being already the nodes' sum, and it covers the nodes that ran, which may be more than the CPU usage needs: the
+     * embedded impacts are allocated by usage, the use phase is what was drawn. The energy is the measured power itself,
+     * used all along the range. As for the load model, the request covers the lifespan and convert() prorates it.
      */
     private BoaviztaImpactResponse requestImpactFromPower(BareServerProfile server, PowerDraw power, int nodeCount)
     {
