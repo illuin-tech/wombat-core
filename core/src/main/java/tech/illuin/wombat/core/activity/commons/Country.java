@@ -81,7 +81,6 @@ public final class Country
         return indexAlpha2.get(alpha2.toUpperCase());
     }
 
-    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
     public static Country ofAlpha3(String alpha3)
     {
         if (alpha3 == null)
@@ -101,6 +100,13 @@ public final class Country
     {
         return Optional.ofNullable(ofAlpha2(code))
             .or(() -> Optional.ofNullable(ofAlpha3(code)));
+    }
+
+    /* Jackson needs a creator returning the type itself */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    private static Country read(String code)
+    {
+        return ofCode(code).orElse(null);
     }
 
     private Country(Locale locale, String alpha2, String alpha3, String name)
