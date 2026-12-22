@@ -17,9 +17,10 @@ Use this module when:
 - You need deterministic activity modeling based on anticipated diurnal traffic, business hours, and scheduled batch jobs.
 - You want to evaluate hypothetical cluster migrations (e.g., resizing instance types, changing node counts, or switching regions/providers).
 
-Workload activity is resolved by evaluating superposed temporal scenarios (constant loads, daytime user traffic curves, and scheduled batch jobs) at hourly or sub-hourly precision over any requested evaluation time range.
+Workload activity is resolved by evaluating temporal scenarios (constant loads, daytime user traffic curves, and scheduled batch jobs) at hourly or sub-hourly precision over any requested evaluation time range.
+When several scenarios apply at the same time, the one with the highest load wins: they do not add up.
 
-Loads are fractions of one node's capacity, from `0.0` to `1.0`. A scenario that could exceed full capacity is rejected, its jitter included: a peak of `0.95` with a `0.10` jitter could reach 104.5%.
+Loads are fractions of one node's capacity, from `0.0` to `1.0`. A scenario that could exceed full capacity is rejected, its jitter included: e.g. a peak of `0.95` with a `0.10` jitter could reach 104.5%.
 
 ## Configuration Specification
 
@@ -37,7 +38,7 @@ profile: # required - Static profile configuration.
   lifespan: "5y" # required - Operational lifespan of server hardware (e.g. `5y`, `60m`, `1825d`).
   node-count: 1 # optional (default: 1) - Number of identical worker nodes in the cluster.
   zone-id: "UTC" # optional (default: UTC) - Default timezone for scenario time evaluation (e.g. `Europe/Paris`).
-  scenarios: # required - List of superposed load scenario models.
+  scenarios: # required - List of load scenario models, the highest applicable load winning at each instant.
     # Constant scenario
     - type: constant
       load: 0.20 # required - Fractional server CPU load ratio (`0.0`–`1.0`).

@@ -19,14 +19,28 @@ Use this module when:
 
 ## How the traffic is modeled
 
-Each model states **how much** traffic it gets, and its scenarios say **when**:
-- `request-per-year` is the model's volume over a 365-day year, and `output-token-per-request` the mean size of its requests: a model's tokens are always its requests times that figure. `input-token-per-request` and `cached-input-token-per-request` model its prompts the same way; when omitted, its prompt tokens are left unmodeled rather than counted as 0.
-- Each scenario draws a curve (constant, daytime user activity, nightly batch) at a `level`. At each instant, the busiest applicable scenario draws the model's shape: the scenarios describe one model's behaviour, they do not add up.
-- The shape is scaled so that its area over an average 365-day year is the model's volume. A `level` has no unit: only its ratio to the model's other scenarios matters. It defaults to `1.0`.
+Each model states **how much** traffic it gets, and its scenarios say **when**.
 
-For instance, a model at 1,000,000 requests a year with a constant at `0.1` under a weekday office-hours bell at `1.0` runs at about 540 requests/h at the bell's peak (13:30 on a weekday), and at a tenth of that, 54 requests/h, at night and on weekends. Doubling the volume doubles every rate; raising the constant to `0.2` makes the nights heavier, the year still holding 1,000,000 requests.
+The volume comes from these properties:
+- `request-per-year` is the number of requests over a 365-day year
+- `output-token-per-request` is the mean size of these requests: a model's tokens are always its requests times that figure
+- `input-token-per-request` and `cached-input-token-per-request` model its prompts the same way. If you omit them, prompt tokens are left unmodeled rather than counted as 0
 
-The year is an average one: a model holds its volume over any 365-day year when its shape is the same every day; one with weekday or month scenarios holds it give or take its year's count of such days (2026 has 261 weekdays for an average of 260.7), and a leap year holds one day more.
+The scenarios then give it a shape:
+- each one draws a curve (constant, daytime user activity, nightly batch) at a `level`, `1.0` by default
+- at each instant, the busiest applicable scenario wins: scenarios describe one model's behaviour, they do not add up
+- the shape is scaled so that its area over an average 365-day year is the model's volume. A `level` has no unit, only its ratio to the model's other scenarios matters
+
+For instance, let's take a model at 1,000,000 requests a year, with a constant at `0.1` and a weekday bell at `1.0` from 09:00 to 18:00:
+- at the bell's peak (13:30 on a weekday), it runs at about 540 requests/h
+- at night and on weekends, it runs at a tenth of that, 54 requests/h
+- if you double the volume, every rate doubles
+- if you raise the constant to `0.2`, nights get heavier, but the year still holds 1,000,000 requests
+
+Note that the year is an average one:
+- a model whose shape is the same every day holds its volume over any 365-day year
+- with weekday or month scenarios, it varies a little with the number of such days in the year (2026 has 261 weekdays, for an average of 260.7)
+- a leap year holds one day more
 
 ## Configuration Specification
 
