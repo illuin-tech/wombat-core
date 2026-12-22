@@ -5,7 +5,7 @@
 | **Technical Name** | `tech.illuin.wombat-module.scaphandre`                                  |
 | **Family**         | `KUBERNETES_CONTAINER`                                                  |
 | **Java Class**     | `tech.illuin.wombat.module.scaphandre.ScaphandreModule`                 |
-| **Components**     | `source` (`ScaphandreSource`), `profileResolver` (`ScaphandreProfileResolver`) |
+| **Components**     | `source` (`ScaphandreSource`), `profile-resolver` (`ScaphandreProfileResolver`) |
 
 ## Description
 
@@ -21,19 +21,31 @@ Scaphandre reads RAPL, which virtual machines expose only through its QEMU expor
 
 Scaphandre reads each node's power from RAPL: the platform when the node exposes the `psys` zone, otherwise its CPU packages plus their `dram` domains. That power includes what the node draws while idle.
 
-It gives each process the node's power times the process' share of the node's whole CPU capacity, i.e. the node's power over the process' CPU time. So:
-- a container's power is active power, in the sense [Kepler](kepler.md) gives it too: the node's power while it runs the container, which holds a share of the node's baseline draw, not only what the container adds to it;
-- the containers of a node add up to the node's power times its CPU utilisation, not to the node's power.
+It then gives each process the node's power times the process' share of the node's whole CPU capacity. In other words, a process gets the node's power over its own CPU time. This means that:
+- a container's power is active power, in the sense [Kepler](kepler.md) gives it too: the node's power while it runs the container. It holds a share of the node's baseline draw, not only what the container adds to it
+- the containers of a node add up to the node's power times its CPU utilisation, not to the node's power
 
-Each container's power is recorded as active power, covering the platform (`psys`), or the CPU and the memory (packages and `dram`), or the CPU alone (packages without `dram`, as on many AMD CPUs).
+Each poll averages the power and the CPU over the time since the previous poll, with a minimum of one minute. Containers that finished within that time are included, and a container missing from some of Scaphandre's scrapes counts as zero for them.
 
-`power-mode` selects the power recorded for each container:
-- `reported`: the power Scaphandre attributes to its processes;
-- `with_host_share` (the default): that plus, as idle power, a share of what Scaphandre attributes to no container, in proportion to the container's CPU usage among the node's containers. The containers of a node then add up to the node's power. That share is mostly the node's power while its CPU is idle, but it also holds the kernel and the processes outside containers (kubelet, container runtime), which Kepler's `with_idle_share` leaves unattributed.
+### What is recorded
 
-The CPU usage is Scaphandre's own, its share of the node's capacity times the node's logical CPUs, which kube-state-metrics tells: it matches how the power is shared. Scaphandre attributes power by CPU time, which ignores how different workloads use the CPU: treat the figures as estimates grounded in measurement, not as metered values.
+Each container's power is recorded as active power. Depending on the node, it covers:
+- the platform (`psys`)
+- the CPU and the memory (packages and `dram`)
+- the CPU alone (packages without `dram`, as on many AMD CPUs)
 
-Each poll averages the power and the CPU over the time since the previous poll, with a minimum of one minute: a container missing from some of Scaphandre's scrapes counts as zero for them. Containers that finished within that time are included.
+The CPU usage is Scaphandre's own, so that it matches how the power is shared: the container's share of the node's capacity, times the node's logical CPUs, which kube-state-metrics tells.
+
+### Choosing the `power-mode`
+
+- `reported` is the power Scaphandre attributes to the container's processes
+- `with_host_share` (the default) adds, as idle power, a share of what Scaphandre attributes to no container, in proportion to the container's CPU usage among the node's containers
+
+With `with_host_share`, the containers of a node add up to the node's power. What they share is mostly the node's power while its CPU is idle, but also that of the kernel and the processes outside containers (kubelet, container runtime), which Kepler's `with_idle_share` leaves unattributed.
+
+### How far to trust it
+
+Scaphandre attributes power by CPU time, which ignores how different workloads use the CPU: treat the figures as estimates grounded in measurement, not as metered values.
 
 ## Configuration Specification
 
@@ -89,7 +101,15 @@ The nodes are bare servers, specified component by component. Its properties are
 
 ### `inferred`
 
-The nodes are sized after their capacity (logical CPUs, memory), which kube-state-metrics exports to Prometheus (`kube_node_status_capacity`), as kubernetes-api sizes nodes of no known instance type. When nodes differ, the most common kind is profiled. Scaphandre tells nothing of the processor model, and disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The profile is inferred on each heartbeat of the polling `period`, before the cluster is sampled, as a `server` profile with `node-count` the number of nodes of the most common kind: nodes of a known cloud instance type (e.g. AWS `*.metal`) are sized after their capacity too, since Scaphandre reads RAPL.
+The nodes are sized after their capacity (logical CPUs, memory), which kube-state-metrics exports to Prometheus (`kube_node_status_capacity`), as kubernetes-api sizes nodes of no known instance type.
+
+This is done on each heartbeat of the polling `period`, right before the cluster is sampled. The result is a `server` profile, with `node-count` the number of nodes of the most common kind.
+
+A few things to note:
+- when nodes differ, the most common kind is profiled
+- Scaphandre tells nothing of the processor model, and disks are unknown, so the impact model's defaults are assumed
+- nodes of a known cloud instance type (e.g. AWS `*.metal`) are sized after their capacity too, since Scaphandre reads RAPL
+- what the inference assumes is reported as warnings on the evaluation
 
 ```yaml
 id: "k8s-onprem-inferred" # required - Unique identifier for the monitored asset.
@@ -130,6 +150,8 @@ profile:
 - **Scaphandre**: v1.0 or later, as a DaemonSet with its Kubernetes labels: `scaphandre prometheus --containers`, which needs to read the host's `/proc` and to list pods (its Helm chart does both). The module reads:
   - `scaph_process_power_consumption_microwatts` and `scaph_process_cpu_usage_percentage`, labelled with `container_id` and `kubernetes_node_name`;
   - `scaph_host_power_microwatts`, `scaph_host_energy_microjoules` and `scaph_domain_power_microwatts`.
-- **kube-state-metrics** (required): scraped by the same Prometheus, with its `pods` and `nodes` resources. Scaphandre labels processes with their container's ID but not its name, which the module reads from `kube_pod_container_info`. A process whose container ID matches no container is left out. The nodes' logical CPUs come from `kube_node_status_capacity`.
-- **Prometheus**: scrapes the Scaphandre DaemonSet, e.g. through the chart's ServiceMonitor (`serviceMonitor.enabled: true`), keeping the scrape's `instance` label per node. Scaphandre's endpoint sends no `Content-Type`, which Prometheus 3 refuses unless its scrape configuration sets `fallback_scrape_protocol: PrometheusText0.0.4`.
+- **kube-state-metrics** (required): scraped by the same Prometheus, with its `pods` and `nodes` resources. The module reads:
+  - `kube_pod_container_info` for the names of the containers, since Scaphandre labels processes with their container's ID only. A process whose container ID matches no container is left out
+  - `kube_node_status_capacity` for the nodes' logical CPUs
+- **Prometheus**: scrapes the Scaphandre DaemonSet, e.g. through the chart's ServiceMonitor (`serviceMonitor.enabled: true`), keeping the scrape's `instance` label per node. With Prometheus 3, set `fallback_scrape_protocol: PrometheusText0.0.4` in the scrape configuration: Scaphandre's endpoint sends no `Content-Type`, which is refused otherwise.
 - **Several clusters in one Prometheus**: give each asset a `selector` matching the label your Prometheus adds per cluster, usually an external label or a relabeled `cluster` label.

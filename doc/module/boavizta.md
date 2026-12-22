@@ -38,18 +38,21 @@ proxy-url: "http://proxy.example.com:3128" # optional - HTTP proxy URL, with a h
 
 The BoaviztAPI gives the impacts of a whole server. Wombat derives the figures it reports from them:
 
-- **Prorated to the time range.** The module asks for the impacts of the server's whole lifespan, then prorates them to the time range, by the range's duration over the lifespan.
-- **Rebalanced across services.** Each service gets the cluster's impacts times its share of the cluster's CPU usage, and the asset gets the sum over the services it shows. When an asset has a single service, its share is 1 and nothing is rebalanced.
-- **Energy derived from the average power.** The BoaviztAPI has no energy criterion. The module computes the use-phase energy as the average power times the range's duration times the use time ratio, all three from the verbose response. The embedded energy is 0.
+- **Prorated to the time range**: the module asks for the impacts over the server's whole lifespan, then prorates them by the range's duration over that lifespan.
+- **Rebalanced across services**: each service gets the cluster's impacts times its share of the cluster's CPU usage, and the asset gets the sum of the services it shows. If an asset has a single service, its share is 1 and nothing is rebalanced.
+- **Energy derived from the average power**: the BoaviztAPI has no energy criterion, so the use-phase energy is the average power times the range's duration times the use time ratio, all three from the verbose response. The embedded energy is 0.
+
+The BoaviztAPI's own warnings, and its min and max values, are not passed on.
 
 ## Measured power
 
-When the activity carries a power measured for the asset, e.g. by [`kepler`](kepler.md), and the asset runs on bare servers:
-- the module sends it to the BoaviztAPI as `avg_power`, with a use time ratio of 1, instead of the CPU load: the use-phase impacts are that power over the range at the location's electricity mix;
-- the embedded impacts are still a server's times the servers the CPU usage needs, but the use phase is not multiplied by them, the measured power being all the servers' together;
-- the energy is the measured power times the range's duration;
-- each service's impact shows its share of the measured power.
+Some sources measure the power of the asset, e.g. [`kepler`](kepler.md). If the asset runs on bare servers, that power is used instead of the CPU load:
+- the module sends it to the BoaviztAPI as `avg_power`, with a use time ratio of 1: the use-phase impacts are that power over the range, at the location's electricity mix
+- the embedded impacts are still those of a server times the number of servers the CPU usage needs. The use phase isn't multiplied, since the measured power is that of all the servers together
+- the energy is the measured power times the range's duration
+- each service's impact shows its share of the measured power
 
-The power is what the source measured: active power only, or with idle power, and only the components it covers (see the source's documentation). When some of it covers the CPU, memory or GPUs rather than the whole server, the evaluation warns that the use phase leaves out the rest of the server (disks, fans, power supply). For cloud instances, the measured power is not used, and the evaluation warns about it: the BoaviztAPI's cloud route ignores the usage location when given a measured power.
+The power is what the source measured: with or without idle power, and only for the components it covers (see the source's documentation).
+If some of it covers the CPU, memory or GPUs rather than the whole server, the evaluation warns that the use phase leaves out the rest of the server (disks, fans, power supply).
 
-The BoaviztAPI's own warnings, and its min and max values, are not passed on.
+For cloud instances, the measured power is not used, and the evaluation warns about it: the BoaviztAPI's cloud route ignores the usage location when given a measured power.

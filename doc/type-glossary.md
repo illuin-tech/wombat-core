@@ -64,8 +64,6 @@ Represents a polling or sampling interval as a human-readable duration string co
   - `s` : seconds (e.g. `30s`)
   - `m` : minutes (e.g. `1m`, `5m`)
   - `h` : hours (e.g. `1h`, `12h`)
-  - `d` : days (e.g. `1d`)
-  - `y` : years (e.g. `1y`)
 - **Usage**: Used in source asset configurations (e.g. `kubernetes-api`, `llm-prometheus`) to set metric polling cadence.
 
 ### `Duration`
@@ -118,16 +116,33 @@ The instance type of a cloud server, as a [`Term`](#term), e.g. `m5.xlarge`, `n2
 The name of a thing in a vocabulary, i.e. the names some system gives to things (the model ids of a vendor's API, the providers Ecologits knows…).
 
 - **Format**: `vocabulary:key`, e.g. `hf:Qwen/Qwen3-32B`. The vocabulary is lowercase letters, digits and hyphens, starting with a letter.
-- **Wombat's vocabulary**: a term naming no vocabulary belongs to `wombat`, so `anthropic` and `wombat:anthropic` are the same term, written `wombat:anthropic`: Wombat writes every term with its prefix, and reads one without.
-- **Reading**: what precedes the first `:` is a vocabulary only when it has that format, so `anthropic.claude-3-5-sonnet-20240620-v1:0` is a key as a whole. A key that would otherwise read as another vocabulary keeps its prefix: `wombat:llama3:8b`.
-- **Vocabularies**: a term may name any vocabulary. Those declared by the built-in modules are `anthropic` (llm-anthropic's model ids), `vertexai` (llm-vertexai's model ids), `openrouter` (the models of OpenRouter's catalog by permaslug and variant, and their authors), `ecologits` (the providers and models the Ecologits API takes), `boavizta` (the cloud providers and instance types the BoaviztAPI takes), `modelsdev` (the labs and canonical model ids of the models.dev catalog), `hf` (the repository ids of the Hugging Face Hub) and `openmodels` (the providers and models of the OpenModels registry, and the models as each provider serves them).
-- **Translation**: a component calling a system with a vocabulary of its own translates the term into it; a term with no known equivalent keeps its key, e.g. `anthropic:claude-sonnet-4-5` is sent to Ecologits as `claude-sonnet-4-5`.
+- **Wombat's vocabulary**: a term naming no vocabulary belongs to `wombat`, so `anthropic` and `wombat:anthropic` are the same term. Wombat reads both, and always writes the prefix.
+- **Keys containing a `:`**: what precedes the first `:` is only read as a vocabulary when it has the right format.
+  - `anthropic.claude-3-5-sonnet-20240620-v1:0` is a key as a whole
+  - a key that would otherwise read as another vocabulary keeps its prefix, e.g. `wombat:llama3:8b`
+
+A term may name any vocabulary. The built-in modules declare these:
+
+| Vocabulary | Holds |
+|---|---|
+| `anthropic` | the model ids of [llm-anthropic](module/llm-anthropic.md) |
+| `vertexai` | the model ids of [llm-vertexai](module/llm-vertexai.md) |
+| `openrouter` | the models of [OpenRouter's catalog](module/llm-openrouter.md) by permaslug and variant, and their authors |
+| `ecologits` | the providers and models the [Ecologits](module/ecologits.md) API takes |
+| `boavizta` | the cloud providers and instance types the [BoaviztAPI](module/boavizta.md) takes |
+| `modelsdev` | the labs and canonical model ids of the [models.dev](module/models-dev.md) catalog |
+| `hf` | the repository ids of the [Hugging Face Hub](module/huggingface.md) |
+| `openmodels` | the providers and models of the [OpenModels](module/openmodels.md) registry, and the models as each provider serves them |
+
+Components calling a system with a vocabulary of its own need to translate terms into it. They rely on the `TermResolver` of the host for that, e.g. to find that `anthropic:claude-sonnet-4-5` is `ecologits:claude-sonnet-4-5`.
+What happens when a term has no known equivalent depends on the module: Ecologits leaves the service out of the impact, while Boavizta is sent the key as it is.
 
 ### `TermEntry`
 
 A term a module's referential knows, with what its vocabulary says about it: a `name` to show, when the vocabulary gives one, and `metadata`.
 
-- **Metadata**: kebab-case keys that belong to the vocabulary, each module listing those its referential gives in its own documentation. Each value has one of the types below, which a host stores, sorts and compares without the module's classes. A referential converts what its system returns into these, e.g. billions of parameters into a count.
+- **Metadata keys**: they are in kebab-case and belong to the vocabulary, you will find them in the documentation of each module.
+- **Metadata values**: each has one of the types below, so that a host can store, sort and compare them without the module's classes. It is up to the referential to convert what its system returns, e.g. billions of parameters into a count.
 
   | Type | Holds | Written |
   |---|---|---|
@@ -145,7 +160,7 @@ A term a module's referential knows, with what its vocabulary says about it: a `
 
 The provider of a model, as a [`Term`](#term).
 
-- **Ecologits' providers**: `anthropic`, `mistralai`, `openai`, `huggingface_hub` (open weights, whose model is a Hugging Face repository id), `cohere`, `google_genai`. A provider Ecologits does not know leaves its service out of the impact, with a warning.
+- **Ecologits' providers**: `anthropic`, `mistralai`, `openai`, `huggingface_hub` (open weights, whose model is a Hugging Face repository id), `cohere`, `google_genai`. Any other provider is fine too: Ecologits estimates a model under the provider listing it, whoever serves it.
 - **Usage**: Used in LLM profiles (`llm-prometheus`, `llm-static`, `llm-simulated`) and LLM activity.
 
 ### `ModelId`
@@ -242,7 +257,7 @@ Calendar and temporal filtering rules restricting when a static scenario is acti
 Mathematical distribution curve defining daytime user traffic profiles between opening and closing hours in `user_activity` scenarios.
 
 - **Supported Values**:
-  - `bell` : Standard Gaussian-like bell distribution peaking at midday.
+  - `bell` : Standard Gaussian-like bell distribution peaking in the middle of the active window.
   - `sinusoidal` : Smooth sinusoidal arc across the active window.
   - `trapezoidal` : Rapid ramp-up to peak load, sustained plateau, and ramp-down.
 - **Default**: `bell`

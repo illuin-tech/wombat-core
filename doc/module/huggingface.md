@@ -13,9 +13,14 @@
 
 The **Hugging Face Module** lists the language models some authors publish on the [Hugging Face Hub](https://huggingface.co), for users to pick from when they name an open-weight LLM, e.g. one they serve with vLLM. It provides no other component: it neither sources nor evaluates any asset.
 
-A model is named by its repository id, `hf:Qwen/Qwen3-32B`. The Hub holds millions of models, so the module lists those of a few authors only: by default the main open-weight labs. It lists each author's 1,000 most downloaded models whose task is text generation or image-text-to-text, or which declare no task. Any other repository id is still a valid `hf` term, only not suggested.
+A model is named by its repository id, e.g. `hf:Qwen/Qwen3-32B`.
 
-Ecologits names its `huggingface_hub` models by repository id, so an `hf` model is sent to it under its own name: with the provider `huggingface_hub`, `hf:mistralai/Mistral-7B-Instruct-v0.3` is a model Ecologits estimates. A repository renamed since Ecologits listed it is not: `hf:meta-llama/Llama-3.1-8B-Instruct` is Ecologits' `meta-llama/Meta-Llama-3.1-8B-Instruct`.
+The Hub holds millions of models, so the module only lists those of a few authors, by default the main open-weight labs.
+For each of them, it fetches the 1,000 most downloaded models and keeps those whose task is text generation or image-text-to-text, or which declare no task.
+Any other repository id is still a valid `hf` term, it just won't be suggested.
+
+Ecologits names its `huggingface_hub` models by repository id as well, so it can estimate an `hf` model it lists under the same name, e.g. `hf:mistralai/Mistral-7B-Instruct-v0.3`.
+This doesn't work for a repository renamed since Ecologits listed it: `hf:meta-llama/Llama-3.1-8B-Instruct` is Ecologits' `meta-llama/Meta-Llama-3.1-8B-Instruct`.
 
 ## Vocabulary
 

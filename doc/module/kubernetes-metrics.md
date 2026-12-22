@@ -10,12 +10,16 @@
 
 ## Description
 
-The **Kubernetes Metrics Module** resolves the activity of Kubernetes assets out of the metrics sourced for them: it aggregates the container CPU usage, container shares, locations, measured power and spend the `AssetMonitor` persisted, from the metric store the host hands the core (`WombatServices.metrics()`).
+The **Kubernetes Metrics Module** resolves the activity of Kubernetes assets out of the metrics sourced for them.
+
+It reads what the `AssetMonitor` persisted from the metric store the host hands the core (`WombatServices.metrics()`), and aggregates the CPU usage, shares, locations, measured power and spend of the containers.
 
 It defines no asset-type: it serves the assets of the `KUBERNETES_CONTAINER` family whose own module resolves no activity, typically sourced ones such as [`kubernetes-api`](kubernetes-api.md).
 
-The measured power, when the asset's source records some (e.g. [`kepler`](kepler.md)), is the sum of its containers' power parts per slot. Container shares split it as they split the CPU usage.
+When the asset's source records them:
+- **the measured power** (e.g. with [`kepler`](kepler.md)) is the sum of its containers' power parts per slot. Container shares split it as they split the CPU usage
+- **the spend** is summed per container and slot
 
-The spend, when the asset's source reports some, is summed per container and slot. Its cost-resolver prices every asset of the family at that spend, one service cost per container, currencies kept apart; an asset whose sources report none has no cost, with a warning.
+Its cost-resolver prices every asset of the family at that spend, with one service cost per container and currencies kept apart. An asset whose sources report none has no cost, with a warning.
 
 It has no settings.

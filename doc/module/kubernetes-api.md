@@ -5,12 +5,12 @@
 | **Technical Name** | `tech.illuin.wombat-module.kubernetes-api`                     |
 | **Family**         | `KUBERNETES_CONTAINER`                                         |
 | **Java Class**     | `tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule` |
-| **Components**     | `source` (`KubernetesAPISource`), `profileResolver` (`KubernetesProfileResolver`) |
+| **Components**     | `source` (`KubernetesAPISource`), `profile-resolver` (`KubernetesProfileResolver`) |
 | **Vocabulary**     | None: passes on the [terms](../type-glossary.md#term) users write |
 
 ## Description
 
-The **Kubernetes API Module** connects directly to Kubernetes cluster APIs, via standard kubeconfig configurations or the ServiceAccount of Wombat's own pod, to collect live CPU and memory metrics from running pods and nodes.
+The **Kubernetes API Module** connects directly to Kubernetes cluster APIs, via standard kubeconfig configurations or the ServiceAccount of Wombat's own pod, to collect live CPU and memory metrics from running pods.
 
 Use this module when:
 - You have live Kubernetes clusters (on-premises or managed cloud providers like AWS EKS, Google GKE, Azure AKS, OVHcloud, or Scaleway).
@@ -23,11 +23,9 @@ The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` w
 
 For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProviderId`, `CloudInstanceId` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 
-`auth` selects how the cluster's API is reached: `kubeconfig`, a kubeconfig held by a secret, or `service-account`, the ServiceAccount of Wombat's own pod ([below](#service-account)).
-
-The secret referenced by `auth.key` must resolve to the full YAML content of a kubeconfig. It is parsed in memory, with no file behind it: certificates and keys must be inlined (`certificate-authority-data`, `client-certificate-data`, `client-key-data`), since relative file references have nothing to resolve against. The secret is read again on every poll and every profile inference: a rotated kubeconfig is used from the next one on, and one that cannot be used fails them until it is fixed.
-
-With an empty `namespaces` whitelist, pod metrics are listed cluster-wide: the kubeconfig needs cluster-scoped read access to `pods.metrics.k8s.io`, and the namespace of its context is not used. For a kubeconfig restricted to some namespaces, list them in `namespaces`. A whitelisted namespace whose metrics cannot be listed, e.g. one the kubeconfig cannot read, is skipped with a warning while the others are still polled.
+`auth` selects how the cluster's API is reached:
+- `kubeconfig`: with a [kubeconfig](#kubeconfig) held by a secret
+- `service-account`: with the [ServiceAccount](#service-account) of Wombat's own pod
 
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
@@ -51,9 +49,24 @@ profile: # required (`type: inferred` to infer it from the cluster) - Server har
   node-count: 3 # optional (default: `1`) - Number of identical nodes.
 ```
 
+### Kubeconfig
+
+The secret referenced by `auth.key` must resolve to the full YAML content of a kubeconfig. A few things to note:
+- it is parsed in memory, with no file behind it, so certificates and keys must be inlined (`certificate-authority-data`, `client-certificate-data`, `client-key-data`): relative file references have nothing to resolve against
+- it is read again on every poll and every profile inference, so a rotated kubeconfig is used from the next one on
+- if it cannot be used, polls and inferences fail until it is fixed
+
+### Namespaces
+
+If you leave the `namespaces` whitelist empty, pod metrics are listed cluster-wide. The kubeconfig then needs cluster-scoped read access to `pods.metrics.k8s.io`, and the namespace of its context is not used.
+
+If your kubeconfig is restricted to some namespaces, list them in `namespaces`. When the metrics of one of them cannot be listed, e.g. because the kubeconfig cannot read it, it is skipped with a warning and the others are still polled.
+
 ### Service account
 
-When Wombat runs in the cluster it polls, e.g. a [worker](https://github.com/illuin-tech/wombat/blob/master/doc/distributed.md) next to the workloads, a `service-account` auth replaces the kubeconfig: the asset is polled with the ServiceAccount of Wombat's pod, so no kubeconfig secret is needed, and nothing has to be rotated (the token Kubernetes mounts is read again on every request).
+If Wombat runs in the cluster it polls, e.g. as a [worker](https://github.com/illuin-tech/wombat/blob/master/doc/distributed.md) next to the workloads, you can use a `service-account` auth instead of a kubeconfig.
+
+The asset is then polled with the ServiceAccount of Wombat's pod. You don't need any kubeconfig secret, and there is nothing to rotate: the token Kubernetes mounts is read again on every request.
 
 ```yaml
 id: "k8s-local-cluster" # required - Unique identifier for the monitored asset.
@@ -70,13 +83,15 @@ profile: # required (`type: inferred` to infer it from the cluster) - Server har
   lifespan: "5y" # required - Expected operational lifespan of server hardware.
 ```
 
-- The API server, token and CA come from what Kubernetes sets in every pod (`KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT`, `/var/run/secrets/kubernetes.io/serviceaccount`); a kubeconfig or `KUBERNETES_*` client settings in Wombat's environment are ignored. Outside a pod, or with `automountServiceAccountToken: false`, the asset's source fails to start.
-- The pod's ServiceAccount needs the access a kubeconfig would: `list` on `pods.metrics.k8s.io`, through a ClusterRole for an empty `namespaces` whitelist, or a Role in each listed namespace. Inferring the profile needs the access listed in [Inferred](#inferred).
-- All the `service-account` assets of an instance poll the same cluster, each with its own `namespaces` whitelist, e.g. one asset per namespace.
+A few things to note:
+- the API server, token and CA come from what Kubernetes sets in every pod (`KUBERNETES_SERVICE_HOST`, `KUBERNETES_SERVICE_PORT`, `/var/run/secrets/kubernetes.io/serviceaccount`). A kubeconfig or `KUBERNETES_*` client settings in Wombat's environment are ignored
+- outside a pod, or with `automountServiceAccountToken: false`, the asset's source fails to start
+- the ServiceAccount needs the access a kubeconfig would: `list` on `pods.metrics.k8s.io`, through a ClusterRole for an empty `namespaces` whitelist, or a Role in each listed namespace. If the profile is inferred, it also needs the access listed in [Inferred](#inferred)
+- all the `service-account` assets of an instance poll the same cluster, each with its own `namespaces` whitelist, e.g. one asset per namespace
 
 ## Profile Types
 
-The `profile.type` property selects how the nodes' hardware is described. Profiles without a `type` are `cloud` ones. The `profile` itself is required: `type: inferred` alone infers all of it.
+The `profile` is required, and its `type` selects how the nodes' hardware is described: `cloud` (when you don't set any), `server` or `inferred`.
 
 ### `cloud`
 
@@ -121,7 +136,9 @@ A node's vCPU count, against which the measured CPU usage is set, is `units` × 
 
 ### `inferred`
 
-The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)), on each heartbeat of its polling `period`, before the cluster is sampled. Only the hardware is inferred: `location` and `lifespan` can still be set, and win over the defaults.
+The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)). This is done on each heartbeat of the polling `period`, right before the cluster is sampled.
+
+`type: inferred` is enough, but only the hardware is inferred: you can still set `location` and `lifespan`, which win over the defaults.
 
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
@@ -144,15 +161,11 @@ The profile is read from the first of these sources the kubeconfig can read:
 | 2     | The resource quotas of the polled namespaces                    | `server` of the quotas' total CPU and memory, requests before limits; skipped when all namespaces are polled, or a namespace has no CPU quota          | `list` on `resourcequotas` in the polled namespaces     |
 | 3     | The containers of the running pods of the polled namespaces     | `server` of the pods' total requests, or else limits, counted as Kubernetes does (sidecars, init containers, overhead)                                 | `list` on `pods` in the polled namespaces              |
 
-- **Provider.** It is read from the nodes' `spec.providerID` (`aws://`, `gce://`, `azure://`, `scaleway://`), else from provider-specific node labels (EKS, GKE, AKS, OVHcloud, Scaleway), else from the host name of a managed API server (`*.eks.amazonaws.com`, `*.azmk8s.io`, `*.gke.goog`, `*.k8s.ovh.net`, `*.scw.cloud`). A cluster whose provider cannot be told gets a `server` profile, never a `cloud` one.
-- **Instance type.** It is read from the `node.kubernetes.io/instance-type` label. Nodes of several kinds are profiled after the most common one.
-- **Slices.** Quotas and containers size a slice of the cluster, not its nodes, as a single server. When they set CPU but no memory, 4 GiB per core is assumed. Their disks being unknown, Boavizta's default (one 1 TB SSD) applies.
-- **What is assumed.** Each evaluation tells where its profile comes from (`profileOrigin`, named `DECLARED` for a declared profile, else after this module's `KubernetesProfileOrigin`: `NODES`, `RESOURCE_QUOTAS`, `CONTAINER_REQUESTS` or `CONTAINER_LIMITS`, with its label and description) and what the inference had to assume (`warnings`), both shown on the impact dashboard.
-- **Failures.** When no source can be read, the asset is left out of the evaluation, with the reason of each source, e.g. `Cannot infer the server profile: nodes unreadable (forbidden to list nodes); no CPU quota in namespace payments; pods unreadable (forbidden to list pods)`. The impact API lists such assets in its `status.metadata.failures`.
-- **Over time.** The inferred profile is one of this module's own (`cloud` or `server`, with `node-count` the number of nodes of the most common kind), submitted to the host's history, which keeps those that change, so that each period is evaluated with the hardware inferred then, rather than as the cluster is now.
-- **Distributed setups.** The aggregator has no kubeconfig: with the Wombat app, a worker infers the profile of the clusters it polls, on its own heartbeat, and sends it to the aggregator, which evaluates them with what it recorded. A host evaluating an asset it does not reach, and keeping no recordings of it, needs a declared profile.
+#### Permissions
 
-All of these permissions are read-only. The built-in `view` ClusterRole, bound in the polled namespaces, covers the quotas and the containers; reading the nodes needs a ClusterRole of its own:
+All of these permissions are read-only.
+
+The built-in `view` ClusterRole, bound in the polled namespaces, covers the quotas and the containers. Reading the nodes needs a ClusterRole of its own:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -178,6 +191,45 @@ subjects:
     namespace: wombat
 ```
 
+#### Provider and instance type
+
+The provider is read from the first of these that tells it:
+1. the nodes' `spec.providerID` (`aws://`, `gce://`, `azure://`, `scaleway://`)
+2. provider-specific node labels (EKS, GKE, AKS, OVHcloud, Scaleway)
+3. the host name of a managed API server (`*.eks.amazonaws.com`, `*.azmk8s.io`, `*.gke.goog`, `*.k8s.ovh.net`, `*.scw.cloud`)
+
+If none of them does, you will get a `server` profile, never a `cloud` one.
+
+The instance type is read from the `node.kubernetes.io/instance-type` label. When there are several kinds of nodes, the most common one is used, and `node-count` is the number of nodes of that kind.
+
+#### Quotas and containers
+
+Quotas and containers size a slice of the cluster rather than its nodes, so the profile is a single server of that size:
+- when they set CPU but no memory, 4 GiB per core is assumed
+- disks are unknown, so Boavizta's default (one 1 TB SSD) applies
+
+#### What you will see on the impact
+
+Each evaluation tells:
+- where its profile comes from (`profileOrigin`): `DECLARED` for a declared profile, otherwise one of this module's `KubernetesProfileOrigin` (`NODES`, `RESOURCE_QUOTAS`, `CONTAINER_REQUESTS` or `CONTAINER_LIMITS`), with its label and description
+- what the inference had to assume (`warnings`)
+
+Both are shown on the impact dashboard.
+
+The inferred profile is submitted to the host's history, which keeps those that change. This way, each period is evaluated with the hardware inferred at that time, rather than with the cluster as it is now.
+
+#### When the profile can't be inferred
+
+If no source can be read, the logs give the reason for each of them, e.g. `Cannot infer the server profile: nodes unreadable (forbidden to list nodes); no CPU quota in namespace payments; pods unreadable (forbidden to list pods)`.
+
+As long as no profile was inferred, the asset is left out of the evaluation. The impact API lists such assets in its `status.metadata.failures`.
+
+#### Distributed setups
+
+With the Wombat app, the aggregator has no kubeconfig: a worker infers the profile of the clusters it polls, on its own heartbeat, and sends it to the aggregator, which records it and evaluates them with it.
+
+If you run your own host and it evaluates an asset it can't reach, without any recording of it, you will need to declare its profile.
+
 ## Basic Setup
 
 A minimal configuration monitoring a single local or standard Kubernetes cluster, polling all namespaces every 5 minutes.
@@ -197,7 +249,7 @@ profile:
   lifespan: "5y"
 ```
 
-Without a `profile`, the nodes' hardware is [inferred from the cluster](#inferred), in the world and over 5 years:
+You can also have the nodes' hardware [inferred from the cluster](#inferred), by default for the world average and over 5 years:
 
 ```yaml
 id: "k8s-prod-cluster-01"

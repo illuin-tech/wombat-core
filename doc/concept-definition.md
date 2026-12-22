@@ -13,8 +13,10 @@ Some concepts may not have a matching technical / operational object, but they a
 ## Technical Concepts
 
 * `Environment`: maps to an instance of a System, a given project can have several environments (e.g. TEST, PREPROD, PROD), they consist of one or more `Assets`
-* `WombatSource`: a specific way to retrieve `Service` activity/usage/footprint data from an external source, or model that data out of configuration files if the data doesn't exist / isn't accessible (e.g. K8S API source, prometheus LLM behaviour source, modeled LLM behaviour source, etc.)
-* `Asset`: a sourced/modeled representation of one or more `Services`, they may point at all or some of the services in one or more namespaces (in a given K8S cluster), they may have specific modeled behaviour assumptions (eg. LLM behaviour) ; in a way, they're a Source configuration. An asset is written `{id, environmentId, type, profile, settings}`: its type names the module whose profile and settings classes read the last two
+* `WombatSource`: a specific way to retrieve `Service` activity/usage/footprint data from an external source (e.g. K8S API source, prometheus LLM behaviour source, etc.) ; if the data doesn't exist / isn't accessible, a `WombatActivityResolver` can model it out of the asset's configuration instead (e.g. modeled LLM behaviour)
+* `Asset`: a sourced/modeled representation of one or more `Services`, they may point at all or some of the services in one or more namespaces (in a given K8S cluster), they may have specific modeled behaviour assumptions (eg. LLM behaviour) ; in a way, they're a Source configuration
+  * an asset is written `{id, environmentId, type, profile, settings}`
+  * its type names the module whose profile and settings classes read the last two
 * `WombatModule`: the unit Wombat is extended with, providing components for the pipeline (`WombatSource`, activity, impact and cost resolvers). Its type says which assets it serves:
   * an `AssetType` module defines an asset-type, the profile and settings classes of one kind of `Asset`, and serves the assets of that type (e.g. `kubernetes-api`, `llm-static`)
   * a `FamilyType` module defines no asset and serves every `Asset` of a `ServiceFamily`, such as an impact methodology (e.g. `boavizta`, `ecologits`) or the activity read back from the metric store (e.g. `kubernetes-metrics`)

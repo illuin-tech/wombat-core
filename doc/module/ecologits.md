@@ -15,7 +15,16 @@ The **Ecologits Module** estimates the multi-criteria environmental footprint of
 
 It defines no asset-type: it can serve every asset of the `LLM` family whose profile is an LLM profile (`LLMProfile`), unless the asset's own module brings an impact-resolver that accepts it.
 
-Each service's model, a [term](../type-glossary.md#term), is resolved to a model EcoLogits lists, e.g. `anthropic:claude-sonnet-4-5` to `ecologits:claude-sonnet-4-5`, which is estimated under the provider listing it, whoever serves it: an OpenRouter Llama is estimated under `huggingface_hub`. The service's own provider is not needed. A model approximated by a variant takes it only when the variant runs the same weights (a `snapshot`, `tier`, `offering` or `packaging`): a `quantized` copy is estimated under its own key, when EcoLogits lists it. A model EcoLogits does not list, or has no estimation for, leaves its service out of the asset's impact, with a warning on the impact. The host's term resolver holds what EcoLogits lists: `TermResolver.DIRECT` holds nothing, so that every service is left out. EcoLogits estimates an inference from its output tokens alone: a service whose source measures no output tokens is left out too, and input tokens do not change its impact.
+Each service's model, a [term](../type-glossary.md#term), is resolved to a model EcoLogits lists, e.g. `anthropic:claude-sonnet-4-5` to `ecologits:claude-sonnet-4-5`. A few things to note:
+- a model is estimated under the provider listing it, whoever serves it: an OpenRouter Llama is estimated under `huggingface_hub`. The service's own provider is not needed
+- a model can be approximated by a variant, as long as it runs the same weights (a `snapshot`, `tier`, `offering` or `packaging`). A `quantized` copy is estimated under its own key instead, when EcoLogits lists it
+- EcoLogits estimates an inference from its output tokens alone: input tokens do not change its impact
+
+A service is left out of the asset's impact when:
+- EcoLogits does not list its model, or has no estimation for it: you will find a warning on the impact
+- its source measures no output tokens
+
+The models EcoLogits lists are kept by the host's term resolver. Note that `TermResolver.DIRECT` holds nothing, so every service is left out if you use it.
 
 ## Vocabulary
 

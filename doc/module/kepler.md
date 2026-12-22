@@ -5,7 +5,7 @@
 | **Technical Name** | `tech.illuin.wombat-module.kepler`                   |
 | **Family**         | `KUBERNETES_CONTAINER`                               |
 | **Java Class**     | `tech.illuin.wombat.module.kepler.KeplerModule`      |
-| **Components**     | `source` (`KeplerSource`), `profileResolver` (`KeplerProfileResolver`) |
+| **Components**     | `source` (`KeplerSource`), `profile-resolver` (`KeplerProfileResolver`) |
 
 ## Description
 
@@ -20,24 +20,43 @@ Kepler reads hardware meters, which virtual machines don't expose, so it reports
 ## How the power is measured
 
 Kepler reads each node's energy per zone (`package`, `core`, `uncore`, `dram`, `psys`) and splits it in two, by time:
-- active power, the node's power over the time its CPU is busy, attributed to each process, container and pod in proportion to its share of that CPU time;
-- idle power, the node's power over the time its CPU is idle, which Kepler leaves unattributed.
+- **active power** is the node's power over the time its CPU is busy. It is attributed to each process, container and pod in proportion to its share of that CPU time
+- **idle power** is the node's power over the time its CPU is idle, which Kepler leaves unattributed
 
-Both hold a share of the node's baseline draw: active power is not only what the workloads add to it. A container's active power is the node's power over the container's CPU time.
+Both hold a share of the node's baseline draw: a container's active power is the node's power over the container's CPU time, not only what the container adds to it.
+
+Each poll averages the power and the CPU over the time since the previous poll, with a minimum of one minute. Containers that finished within that time are included.
+
+### What is recorded
 
 The power recorded for each container is split into parts, each with the hardware it covers and whether it is active or idle power:
-- the zones listed in `zones` map to components: `package`, `core` and `uncore` to the CPU, `dram` to the memory, and `psys` to the whole platform;
-- the GPU power Kepler attributes to the container, when its GPU meter is on (`kepler_container_gpu_joules_total`), is the GPU part, unless `zones` lists `psys`, whose power holds the GPUs'.
+- the zones listed in `zones` map to components: `package`, `core` and `uncore` to the CPU, `dram` to the memory, and `psys` to the whole platform
+- the GPU part is the GPU power Kepler attributes to the container, when its GPU meter is on (`kepler_container_gpu_joules_total`). There is none if `zones` lists `psys`, whose power holds the GPUs'
 
-`power-mode` selects the power recorded for each container:
-- `reported` (the default): the power Kepler attributes to it, i.e. active parts only;
-- `with_idle_share`: those plus idle parts, a share of its node's idle power per component, in proportion to its CPU usage among the node's containers. That is what a load-based model such as Boavizta's counts. Processes outside containers (kubelet, the container runtime) get no share, so on a lightly loaded node a busy container carries most of the idle power. Their own active power stays unattributed, so the containers of a node add up to less than its power, unlike [Scaphandre](scaphandre.md)'s `with_host_share`. GPU idle power is not shared.
+### Choosing the `power-mode`
 
-The zones overlap, and how much depends on the CPU model. List zones that don't overlap, as an asset listing zones of the same reading is rejected (`psys` with any other zone, `package` with `core` or `uncore`): `package` and `dram` on most Intel servers (the default), `package` alone where there is no `dram` zone (many AMD CPUs), or `psys` alone where the nodes expose it. The RAPL zones cover the CPU and memory, and the GPU meter the GPUs, but nothing covers the power supply, fans, disks or network cards.
+- `reported` (the default) is the power Kepler attributes to the container, i.e. active parts only
+- `with_idle_share` adds a share of its node's idle power per component, in proportion to its CPU usage among the node's containers. That is what a load-based model such as Boavizta's counts
+
+If you use `with_idle_share`, note that:
+- processes outside containers (kubelet, the container runtime) get no share, so on a lightly loaded node a busy container carries most of the idle power
+- the active power of these processes stays unattributed, so the containers of a node add up to less than its power, unlike [Scaphandre](scaphandre.md)'s `with_host_share`
+- GPU idle power is not shared
+
+### Choosing the `zones`
+
+Zones overlap, and how much depends on the CPU model. You should list some that don't:
+- `package` and `dram` on most Intel servers (the default)
+- `package` alone where there is no `dram` zone (many AMD CPUs)
+- `psys` alone where the nodes expose it
+
+An asset listing zones of the same reading is rejected: `psys` with any other zone, or `package` with `core` or `uncore`.
+
+### How far to trust it
 
 Kepler attributes power by CPU time, which ignores how different workloads use the CPU, and it publishes no accuracy figures: treat the figures as estimates grounded in measurement, not as metered values.
 
-Each poll averages the power and the CPU over the time since the previous poll, with a minimum of one minute. Containers that finished within that time are included.
+Also, the RAPL zones cover the CPU and memory, and the GPU meter the GPUs, but nothing covers the power supply, fans, disks or network cards.
 
 ## Configuration Specification
 
@@ -101,7 +120,14 @@ The nodes' hardware is read from the Prometheus server the asset is polled from:
 2. their processors from Kepler (`kepler_node_cpu_info`, i.e. `/proc/cpuinfo`): model, sockets, cores per socket and threads per core, the model cleaned up to Boavizta's naming (e.g. `Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz` to `Intel Xeon Gold 6342`);
 3. their GPUs from Kepler (`kepler_node_gpu_info`), when its GPU meter is on.
 
-Without kube-state-metrics, the processors Kepler reads size the nodes, with 4 GiB of memory per logical CPU assumed. When nodes differ, the most common kind is profiled. Disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The profile is inferred on each heartbeat of the polling `period`, before the cluster is sampled, as a `server` profile with `node-count` the number of nodes of the most common kind: nodes of a known cloud instance type (e.g. AWS `*.metal`) are sized after their capacity too, since Kepler reads hardware energy meters.
+This is done on each heartbeat of the polling `period`, right before the cluster is sampled. The result is a `server` profile, with `node-count` the number of nodes of the most common kind.
+
+A few things to note:
+- without kube-state-metrics, nodes are sized after the processors Kepler reads, with 4 GiB of memory per logical CPU assumed
+- when nodes differ, the most common kind is profiled
+- disks are unknown, so the impact model's defaults are assumed
+- nodes of a known cloud instance type (e.g. AWS `*.metal`) are sized after their capacity too, since Kepler reads hardware energy meters
+- what the inference assumes is reported as warnings on the evaluation
 
 ```yaml
 id: "k8s-onprem-inferred" # required - Unique identifier for the monitored asset.

@@ -13,13 +13,19 @@
 
 The **models.dev Module** lists the models of the open [models.dev](https://models.dev) catalog, for users to pick from when they name an LLM. It provides no other component: it neither sources nor evaluates any asset.
 
-The other modules take a `modelsdev` term as they take any [term](../type-glossary.md#term) of a vocabulary they don't speak: Ecologits is sent its key, `anthropic/claude-opus-4-5`, which it does not know.
+You can use a `modelsdev` term like any other [term](../type-glossary.md#term), but the other modules don't speak this vocabulary: it is up to the host's term resolver to find their equivalent. For instance, Ecologits leaves `modelsdev:anthropic/claude-opus-4-5` out of the impact if it isn't linked to a model it lists.
 
 ## Vocabulary
 
-The catalog lists each model under every provider serving it, by that provider's own id, and links most of them to a canonical id, `lab/model`. The referential lists those canonical ids only, each after its lab, named as the catalog names the lab when the lab serves models itself: `modelsdev:anthropic/claude-opus-4-5` is Anthropic's `claude-opus-4-5` as much as Bedrock's `us.anthropic.claude-opus-4-5`. An entry the catalog has not linked to a canonical id is left out.
+The catalog lists each model under every provider serving it, by that provider's own id, and links most of them to a canonical id, `lab/model`.
 
-A model's name and figures vary with who serves it. The referential takes the lab's own when the lab serves the model, and otherwise those most providers give. A model's metadata:
+The referential only lists those canonical ids, each after its lab. For instance, `modelsdev:anthropic/claude-opus-4-5` stands for Anthropic's `claude-opus-4-5` as much as for Bedrock's `us.anthropic.claude-opus-4-5`.
+An entry the catalog has not linked to a canonical id is left out.
+
+A lab is named as the catalog names it, when it serves models itself.
+As for models, their name and figures vary with who serves them: the referential takes the lab's own when it serves the model, and otherwise those most providers give.
+
+A model's metadata:
 
 | Key | Type | Value |
 |---|---|---|

@@ -11,9 +11,9 @@
 
 ## Description
 
-The **OpenModels Module** lists the inference providers and models of the [OpenModels](https://openmodels.run) registry as [terms](../type-glossary.md#term). The host suggests them where an asset names a provider or a model, and keeps what the registry says of them. It serves no asset: it has a referential only.
+The **OpenModels Module** lists the inference providers and models of the [OpenModels](https://openmodels.run) registry as [terms](../type-glossary.md#term), for users to pick from when an asset names a provider or a model. It provides no other component: it neither sources nor evaluates any asset.
 
-No component speaks this vocabulary. A component calling another system with an `openmodels` term guesses the same key in its own vocabulary, e.g. EcoLogits is sent `claude-sonnet-4-5`.
+No other module speaks this vocabulary, so it is up to the host's term resolver to find their equivalent. For instance, `openmodels:claude-sonnet-4-5` can be matched with Ecologits' `claude-sonnet-4-5`, since Ecologits lists a model under the same key.
 
 ## Vocabulary
 
