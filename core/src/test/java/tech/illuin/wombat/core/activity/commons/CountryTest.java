@@ -148,6 +148,13 @@ class CountryTest
         assertSame(Country.WORLD, Country.ofCode("XX").orElseThrow());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"FRA", "fra", "FR", "fr"})
+    void testJsonReadsAlpha2AndAlpha3(String code)
+    {
+        assertSame(Country.FRANCE, JsonMapper.builder().build().readValue("\"" + code + "\"", Country.class));
+    }
+
     @Test
     void testJsonRoundTripIncludingWorld() throws Exception
     {
