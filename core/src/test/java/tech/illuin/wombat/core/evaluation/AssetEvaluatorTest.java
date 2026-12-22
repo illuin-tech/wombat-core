@@ -227,7 +227,7 @@ class AssetEvaluatorTest
         {
             evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> impact(asset));
 
-            AssetImpact impact = (AssetImpact) evaluator.computeImpact(testAsset("a1"), SMALL, new TestActivity(RANGE)).orElseThrow();
+            AssetImpact impact = (AssetImpact) evaluator.computeImpact(testAsset("a1", SMALL), new TestActivity(RANGE)).orElseThrow();
 
             assertEquals(ProfileOrigin.DECLARED, impact.profileOrigin());
             assertEquals(List.of(), impact.warnings());
@@ -235,7 +235,7 @@ class AssetEvaluatorTest
     }
 
     @Test
-    void computeImpactAndCost_evaluateWithTheProfileTheyAreHanded_andTheAssetsSettings() throws WombatEvaluationException
+    void computeImpactAndCost_evaluateWithTheProfileAndTheSettingsOfTheAssetTheyAreHanded() throws WombatEvaluationException
     {
         List<Profile> profiles = new CopyOnWriteArrayList<>();
         List<Settings> settingsSeen = new CopyOnWriteArrayList<>();
@@ -250,8 +250,8 @@ class AssetEvaluatorTest
             evaluator.registerImpactResolver(TYPE, recording);
             evaluator.registerCostResolver(TYPE, recording);
 
-            evaluator.computeImpact(testAsset("a1", LARGE, AFTER), SMALL, new TestActivity(RANGE));
-            evaluator.computeCost(testAsset("a1", LARGE, AFTER), SMALL, new TestActivity(RANGE));
+            evaluator.computeImpact(testAsset("a1", SMALL, AFTER), new TestActivity(RANGE));
+            evaluator.computeCost(testAsset("a1", SMALL, AFTER), new TestActivity(RANGE));
         }
 
         assertEquals(List.of(SMALL, SMALL), profiles);
@@ -269,7 +269,7 @@ class AssetEvaluatorTest
 
             WombatEvaluationException failure = assertThrows(
                 WombatEvaluationException.class,
-                () -> evaluator.computeImpact(testAsset("copy", inferable), inferable, new TestActivity(RANGE))
+                () -> evaluator.computeImpact(testAsset("copy", inferable), new TestActivity(RANGE))
             );
 
             assertTrue(failure.getMessage().contains("its profile is not inferred"));
@@ -288,7 +288,7 @@ class AssetEvaluatorTest
                 return Optional.empty();
             });
 
-            evaluator.computeActivity(testAsset("copy", SMALL, AFTER), SMALL, HOURS, AssetFilter.none());
+            evaluator.computeActivity(testAsset("copy", SMALL, AFTER), HOURS, AssetFilter.none());
         }
 
         assertEquals(List.of(AFTER), resolvedWith);
@@ -316,6 +316,46 @@ class AssetEvaluatorTest
 
             assertEquals(4, report.evaluations().size());
             assertEquals(List.of(new AssetEvaluationFailure(testAsset("a2").identity(), "forbidden to list nodes")), report.failures());
+        }
+    }
+
+    @Test
+    void report_failsOnlyTheAssetWhoseActivityResolverCannotBeBuilt() throws WombatEvaluationException
+    {
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1"), testAsset("a2"))), SERVICES))
+        {
+            evaluator.registerActivityResolver(TYPE, (services, asset) -> {
+                if (asset.identity().id().equals("a2"))
+                    throw new IllegalArgumentException("a2 sets no key");
+                return (resolved, profile, settings, range, filter) -> Optional.of(new AssetActivity(resolved, List.of(new TestActivity(RANGE))));
+            });
+            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> impact(asset));
+
+            EvaluationReport report = evaluator.report(RANGE, AssetFilter.none());
+
+            assertEquals(List.of(testAsset("a1").identity()), report.evaluations().stream().map(AssetEvaluation::assetIdentity).toList());
+            assertEquals(List.of(new AssetEvaluationFailure(testAsset("a2").identity(), "a2 sets no key")), report.failures());
+        }
+    }
+
+    @Test
+    void report_tellsAFailureWithoutAMessageByItsException() throws WombatEvaluationException
+    {
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1"))), SERVICES))
+        {
+            evaluator.registerActivityResolver(TYPE, (services, asset) -> (resolved, profile, settings, range, filter) ->
+                Optional.of(new AssetActivity(resolved, List.of(new TestActivity(RANGE))))
+            );
+            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> {
+                throw new IllegalStateException();
+            });
+            evaluator.registerCostResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> {
+                throw new WombatEvaluationException("no price");
+            });
+
+            EvaluationReport report = evaluator.report(RANGE, AssetFilter.none());
+
+            assertEquals(List.of("java.lang.IllegalStateException", "no price"), report.failures().stream().map(AssetEvaluationFailure::reason).toList());
         }
     }
 
@@ -566,7 +606,7 @@ class AssetEvaluatorTest
 
             CompletableFuture<Void> report = CompletableFuture.runAsync(() -> report(evaluator, RANGE));
             assertTrue(reporting.await(5, TimeUnit.SECONDS));
-            assertTrue(evaluator.computeImpact(testAsset("sandbox", SMALL, AFTER), SMALL, new TestActivity(RANGE)).isPresent());
+            assertTrue(evaluator.computeImpact(testAsset("sandbox", SMALL, AFTER), new TestActivity(RANGE)).isPresent());
             computed.countDown();
             report.get(10, TimeUnit.SECONDS);
         }
