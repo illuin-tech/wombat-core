@@ -19,18 +19,19 @@ Use this module when:
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.llm-prometheus` (`LLMPrometheusAsset`) with a profile configuration (`LLMPrometheusProfile`).
+The module registers the asset type `tech.illuin.wombat-module.llm-prometheus` with a profile configuration (`LLMPrometheusProfile`). Its settings are `LLMPrometheusSettings`.
 
 For cross-cutting data formats such as `Period`, `Country`, `ModelProviderId` and `ModelId`, refer to the [Generic Type Glossary](../type-glossary.md).
 
 ```yaml
 id: "vllm-mistral-7b" # required - Unique identifier for the asset.
 environment-id: "production" # required - Identifier of the environment (e.g. `production`, `staging`).
-prometheus-url: "http://prometheus.internal:9090" # required - Base HTTP/HTTPS URL of the Prometheus server.
-proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
-username: "wombat-agent" # optional (default: null) - Basic authentication username.
-password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
-period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
+settings:
+  prometheus-url: "http://prometheus.internal:9090" # required - Base HTTP/HTTPS URL of the Prometheus server.
+  proxy-url: "http://proxy.corp.internal:8080" # optional (default: null) - HTTP/HTTPS corporate proxy URL if routing through an outbound proxy.
+  username: "wombat-agent" # optional (default: null) - Basic authentication username.
+  password-key: "secrets.prometheus.password" # required if username is set - Secret resolver key for the Basic auth password.
+  period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `1m`, `5m`, `15m`).
 profile: # required - LLM profile and PromQL query configuration.
   provider: "mistralai" # required - Foundation model provider, a `ModelProviderId` term (Ecologits knows `anthropic`, `mistralai`, `openai`, `huggingface_hub`, `cohere`, `google_genai`).
   model: "mistralai/Mistral-7B-Instruct-v0.2" # required - Model identifier, a `ModelId` term.
@@ -46,8 +47,9 @@ A minimal configuration scraping output token generation from a local vLLM insta
 ```yaml
 id: "vllm-mistral-7b"
 environment-id: "production"
-prometheus-url: "http://prometheus.internal:9090"
-period: "5m"
+settings:
+  prometheus-url: "http://prometheus.internal:9090"
+  period: "5m"
 profile:
   provider: "mistralai"
   model: "mistralai/Mistral-7B-Instruct-v0.2"
@@ -71,11 +73,12 @@ The example below demonstrates:
 # Asset 1: Meta Llama-3-70B Service on Enterprise Gateway
 id: "gateway-llama3-70b"
 environment-id: "production"
-prometheus-url: "https://prometheus-mon.corp.internal:9090"
-proxy-url: "http://proxy.corp.internal:8080"
-username: "wombat-agent"
-password-key: "secrets.prometheus.gateway-password"
-period: "1m"
+settings:
+  prometheus-url: "https://prometheus-mon.corp.internal:9090"
+  proxy-url: "http://proxy.corp.internal:8080"
+  username: "wombat-agent"
+  password-key: "secrets.prometheus.gateway-password"
+  period: "1m"
 profile:
   provider: "huggingface_hub"
   model: "meta-llama/Meta-Llama-3-70B-Instruct"
@@ -88,11 +91,12 @@ profile:
 # Asset 2: Mistral Large Endpoint
 id: "gateway-mistral-large"
 environment-id: "production"
-prometheus-url: "https://prometheus-mon.corp.internal:9090"
-proxy-url: "http://proxy.corp.internal:8080"
-username: "wombat-agent"
-password-key: "secrets.prometheus.gateway-password"
-period: "1m"
+settings:
+  prometheus-url: "https://prometheus-mon.corp.internal:9090"
+  proxy-url: "http://proxy.corp.internal:8080"
+  username: "wombat-agent"
+  password-key: "secrets.prometheus.gateway-password"
+  period: "1m"
 profile:
   provider: "mistralai"
   model: "mistral-large-2407"

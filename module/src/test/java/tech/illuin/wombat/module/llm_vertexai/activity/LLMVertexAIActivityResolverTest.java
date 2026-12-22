@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_vertexai.activity;
 
+import tech.illuin.wombat.core.asset.Versioned;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import feign.Request;
@@ -18,7 +19,7 @@ import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
+import tech.illuin.wombat.module.llm_vertexai.LLMVertexAISettings;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleClient;
 import tech.illuin.wombat.module.llm_vertexai.connector.model.GoogleQueryResponse;
@@ -48,10 +49,7 @@ class LLMVertexAIActivityResolverTest
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final GoogleClient client = mock(GoogleClient.class);
-    private final LLMVertexAIAsset asset = new LLMVertexAIAsset(
-        AssetIdentity.of("llm-google", "prod", LLMVertexAIModule.TYPE), "https://monitoring.googleapis.com", PROJECT, null,
-        new LLMVertexAIProfile(500, List.of(MODEL))
-    );
+    private final Asset asset = Asset.of(AssetIdentity.of("llm-google", "prod", LLMVertexAIModule.TYPE), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, List.of(MODEL)), new LLMVertexAISettings("https://monitoring.googleapis.com", PROJECT, null));
     private final LLMVertexAIActivityResolver resolver = new LLMVertexAIActivityResolver(this.client);
 
     @Test
@@ -59,7 +57,7 @@ class LLMVertexAIActivityResolverTest
     {
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("{}"));
 
-        this.resolver.resolve(this.asset, THREE_HOURS, null);
+        this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null);
 
         verify(this.client).query(PROJECT, FILTER, "2026-10-06T20:00:00Z", "2026-10-06T23:00:00Z", "3600s", null);
     }
@@ -74,7 +72,7 @@ class LLMVertexAIActivityResolverTest
             ]}]}
             """));
 
-        AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow();
 
         assertEquals(this.asset.identity(), activity.assetIdentity());
         assertEquals(3, activity.activity().size());
@@ -108,7 +106,7 @@ class LLMVertexAIActivityResolverTest
             {"timeSeries":[{"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[{"interval":{"endTime":"2026-10-06T21:00:00Z"},"value":{"int64Value":"7"}}]}]}
             """));
 
-        AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow();
 
         assertEquals(157L, ((LLMActivityData) activity.activity().getFirst()).tokens().by(OUTPUT).orElseThrow());
         verify(this.client, times(2)).query(any(), any(), any(), any(), any(), any());
@@ -125,7 +123,7 @@ class LLMVertexAIActivityResolverTest
             ]}]}
             """));
 
-        AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow();
 
         activity.activity().forEach(data -> assertEquals(0L, ((LLMActivityData) data).tokens().by(OUTPUT).orElseThrow()));
     }
@@ -135,7 +133,7 @@ class LLMVertexAIActivityResolverTest
     {
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(null);
 
-        AssetActivity activity = this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow();
 
         assertEquals(3, activity.activity().size());
         activity.activity().forEach(data -> assertEquals(0L, ((LLMActivityData) data).tokens().by(OUTPUT).orElseThrow()));
@@ -146,7 +144,7 @@ class LLMVertexAIActivityResolverTest
     {
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("llm-google", Set.of("other-model")))));
 
-        assertTrue(this.resolver.resolve(this.asset, THREE_HOURS, filter).isEmpty());
+        assertTrue(this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, filter).isEmpty());
         verifyNoInteractions(this.client);
     }
 
@@ -156,7 +154,7 @@ class LLMVertexAIActivityResolverTest
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("{}"));
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("llm-google", Set.of(MODEL)))));
 
-        assertTrue(this.resolver.resolve(this.asset, THREE_HOURS, filter).isPresent());
+        assertTrue(this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, filter).isPresent());
     }
 
     @Test
@@ -164,7 +162,7 @@ class LLMVertexAIActivityResolverTest
     {
         TimeRange unbounded = new TimeRange(Instant.MIN, START);
 
-        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, unbounded, null));
+        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), unbounded, null));
         verifyNoInteractions(this.client);
     }
 
@@ -175,7 +173,7 @@ class LLMVertexAIActivityResolverTest
         when(this.client.query(any(), any(), any(), any(), any(), any()))
             .thenThrow(new FeignException.Forbidden("denied", request, null, Map.of()));
 
-        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, THREE_HOURS, null));
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null));
 
         assertTrue(e.getMessage().contains("llm-google"), e.getMessage());
     }
@@ -186,7 +184,7 @@ class LLMVertexAIActivityResolverTest
         when(this.client.query(any(), any(), any(), any(), any(), any()))
             .thenThrow(new IllegalStateException("Unable to obtain a Google access token: no value provided for required secret GOOGLE_SA_KEY"));
 
-        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, THREE_HOURS, null));
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null));
 
         assertTrue(e.getMessage().contains("GOOGLE_SA_KEY"), e.getMessage());
     }
@@ -201,8 +199,7 @@ class LLMVertexAIActivityResolverTest
     @Test
     void discoversModelsAndKeepsTheirUsageSeparate() throws Exception
     {
-        LLMVertexAIAsset allModels = new LLMVertexAIAsset(this.asset.identity(), this.asset.googleUrl(), "folders/123", null,
-            new LLMVertexAIProfile(500, null));
+        Asset allModels = Asset.of(this.asset.identity(), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, null), new LLMVertexAISettings(((LLMVertexAISettings) this.asset.settings()).googleUrl(), "folders/123", null));
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("""
             {"timeSeries":[
               {"metric":{"labels":{"type":"output"}},"resource":{"labels":{"model_user_id":"gemini-2.5-flash"}},"points":[
@@ -212,7 +209,7 @@ class LLMVertexAIActivityResolverTest
             ]}
             """));
 
-        AssetActivity activity = this.resolver.resolve(allModels, THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(allModels.identity(), Versioned.of(allModels.profile()), allModels.settings(), THREE_HOURS, null).orElseThrow();
         LLMActivityData first = (LLMActivityData) activity.activity().getFirst();
 
         assertEquals(Set.of(MODEL, "gemini-2.5-pro"), first.services().keySet());
@@ -224,12 +221,11 @@ class LLMVertexAIActivityResolverTest
     @Test
     void intersectsConfiguredModelsWithRequestedServices() throws Exception
     {
-        LLMVertexAIAsset multiple = new LLMVertexAIAsset(this.asset.identity(), this.asset.googleUrl(), "organizations/456", null,
-            new LLMVertexAIProfile(500, List.of(MODEL, "gemini-2.5-pro")));
+        Asset multiple = Asset.of(this.asset.identity(), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, List.of(MODEL, "gemini-2.5-pro")), new LLMVertexAISettings(((LLMVertexAISettings) this.asset.settings()).googleUrl(), "organizations/456", null));
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("llm-google", Set.of(MODEL, "other")))));
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("{}"));
 
-        AssetActivity activity = this.resolver.resolve(multiple, THREE_HOURS, filter).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(multiple.identity(), Versioned.of(multiple.profile()), multiple.settings(), THREE_HOURS, filter).orElseThrow();
 
         assertEquals(Set.of(MODEL), ((LLMActivityData) activity.activity().getFirst()).services().keySet());
         verify(this.client).query("organizations/456", FILTER, START.toString(), THREE_HOURS.end().toString(), "3600s", null);
@@ -238,11 +234,10 @@ class LLMVertexAIActivityResolverTest
     @Test
     void escapesModelNamesInTheGeneratedFilter() throws Exception
     {
-        LLMVertexAIAsset escaped = new LLMVertexAIAsset(this.asset.identity(), this.asset.googleUrl(), PROJECT, null,
-            new LLMVertexAIProfile(500, List.of("model\"\\name")));
+        Asset escaped = Asset.of(this.asset.identity(), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, List.of("model\"\\name")), new LLMVertexAISettings(((LLMVertexAISettings) this.asset.settings()).googleUrl(), PROJECT, null));
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("{}"));
 
-        this.resolver.resolve(escaped, THREE_HOURS, null);
+        this.resolver.resolve(escaped.identity(), Versioned.of(escaped.profile()), escaped.settings(), THREE_HOURS, null);
 
         verify(this.client).query(PROJECT, BASE_FILTER + " AND (resource.labels.model_user_id=\"model\\\"\\\\name\")",
             START.toString(), THREE_HOURS.end().toString(), "3600s", null);
@@ -266,7 +261,7 @@ class LLMVertexAIActivityResolverTest
             ]}
             """));
 
-        LLMActivityData first = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData first = (LLMActivityData) this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         assertEquals(TokenUsage.of(INPUT, 40000).with(OUTPUT, 1000), first.services().get(MODEL).tokens());
         assertEquals(2.0, first.services().get(MODEL).requestCount());
@@ -279,17 +274,16 @@ class LLMVertexAIActivityResolverTest
             {"timeSeries":[{"points":[{"value":{"int64Value":"100"}}]}]}
             """));
 
-        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, THREE_HOURS, null));
+        assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null));
     }
 
     @Test
     void allModelsWithNoUsageProducesNoActivity() throws Exception
     {
-        LLMVertexAIAsset allModels = new LLMVertexAIAsset(this.asset.identity(), this.asset.googleUrl(), PROJECT, null,
-            new LLMVertexAIProfile(500, List.of()));
+        Asset allModels = Asset.of(this.asset.identity(), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, List.of()), new LLMVertexAISettings(((LLMVertexAISettings) this.asset.settings()).googleUrl(), PROJECT, null));
         when(this.client.query(any(), any(), any(), any(), any(), any())).thenReturn(response("{}"));
 
-        assertTrue(this.resolver.resolve(allModels, THREE_HOURS, null).isEmpty());
+        assertTrue(this.resolver.resolve(allModels.identity(), Versioned.of(allModels.profile()), allModels.settings(), THREE_HOURS, null).isEmpty());
     }
 
     @Test
@@ -304,12 +298,9 @@ class LLMVertexAIActivityResolverTest
             ]}
             """));
 
-        LLMVertexAIAsset multiModelAsset = new LLMVertexAIAsset(
-            this.asset.identity(), this.asset.googleUrl(), PROJECT, null,
-            new LLMVertexAIProfile(500, List.of(MODEL, "gemini-2.5-pro"))
-        );
+        Asset multiModelAsset = Asset.of(this.asset.identity(), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, List.of(MODEL, "gemini-2.5-pro")), new LLMVertexAISettings(((LLMVertexAISettings) this.asset.settings()).googleUrl(), PROJECT, null));
 
-        AssetActivity activity = this.resolver.resolve(multiModelAsset, THREE_HOURS, null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(multiModelAsset.identity(), Versioned.of(multiModelAsset.profile()), multiModelAsset.settings(), THREE_HOURS, null).orElseThrow();
         LLMActivityData first = (LLMActivityData) activity.activity().getFirst();
 
         assertEquals(Country.FRANCE, first.services().get(MODEL).location());

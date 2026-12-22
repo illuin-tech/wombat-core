@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.scaphandre;
 
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -41,16 +42,22 @@ public class ScaphandreModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
-        return Optional.of(ScaphandreAsset.class);
+        return Optional.of(ScaphandreServerProfile.class);
+    }
+
+    @Override
+    public Optional<Class<? extends Settings>> settingsClass()
+    {
+        return Optional.of(ScaphandreSettings.class);
     }
 
     @Override
     public Optional<ProcessorFactory<WombatSource>> source()
     {
         return Optional.of((services, asset) -> new ScaphandreSource(
-            PrometheusClientConfig.create((ScaphandreAsset) asset, services.secrets())
+            PrometheusClientConfig.create((ScaphandreSettings) asset.settings(), services.secrets())
         ));
     }
 
@@ -61,8 +68,8 @@ public class ScaphandreModule implements WombatModule
     public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
     {
         return Optional.of((services, asset) -> new ScaphandreProfileResolver(
-            PrometheusClientConfig.create((ScaphandreAsset) asset, services.secrets()),
-            ((ScaphandreAsset) asset).selector()
+            PrometheusClientConfig.create((ScaphandreSettings) asset.settings(), services.secrets()),
+            ((ScaphandreSettings) asset.settings()).selector()
         ));
     }
 }

@@ -1,11 +1,12 @@
 package tech.illuin.wombat.core.source.data;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;
-import com.fasterxml.jackson.databind.exc.ValueInstantiationException;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.exc.InvalidTypeIdException;
+import tools.jackson.databind.exc.ValueInstantiationException;
+import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
@@ -26,7 +27,8 @@ import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class MetricDataTest
 {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    /* As the app reads metric data, with Jackson 2's defaults: a missing primitive is a default value, not an error */
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     private static final KubernetesData KUBERNETES = new KubernetesData("api", "cluster", "namespace", "pod", 100.0, 2048.0);
     private static final LLMData LLM = new LLMData("chat", ModelProviderId.of("mistralai"), ModelId.of("mistral-large-latest"), Country.ofCode("FRA").orElseThrow(), TokenUsage.of(INPUT, 4000).with(OUTPUT, 120), 1L, Money.NONE);
@@ -36,8 +38,8 @@ class MetricDataTest
     {
         JsonNode kubernetes = MAPPER.valueToTree(KUBERNETES);
 
-        assertEquals("KUBERNETES_CONTAINER", kubernetes.get("family").asText());
-        assertEquals("LLM", MAPPER.<JsonNode>valueToTree(LLM).get("family").asText());
+        assertEquals("KUBERNETES_CONTAINER", kubernetes.get("family").asString());
+        assertEquals("LLM", MAPPER.<JsonNode>valueToTree(LLM).get("family").asString());
         assertFalse(kubernetes.has("serviceFamily"));
     }
 

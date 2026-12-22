@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.source;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class PeriodTest
             "\" 10 m \", 10, MINUTES",
             "\"5H\", 5, HOURS"
         })
-        void shouldDeserializeFromJsonString(String json, long expectedValue, Period.Unit expectedUnit) throws JsonProcessingException
+        void shouldDeserializeFromJsonString(String json, long expectedValue, Period.Unit expectedUnit) throws JacksonException
         {
             Period period = objectMapper.readValue(json, Period.class);
 
@@ -48,7 +48,7 @@ class PeriodTest
             "2, MINUTES, \"2m\"",
             "3, HOURS, \"3h\""
         })
-        void shouldSerializeToJsonString(long value, Period.Unit unit, String expectedJson) throws JsonProcessingException
+        void shouldSerializeToJsonString(long value, Period.Unit unit, String expectedJson) throws JacksonException
         {
             Period period = new Period(value, unit);
             String json = objectMapper.writeValueAsString(period);
@@ -58,8 +58,8 @@ class PeriodTest
         @Test
         void shouldFailDeserializationOnInvalidJsonString()
         {
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue("\"invalid\"", Period.class));
-            assertThrows(JsonProcessingException.class, () -> objectMapper.readValue("\"10d\"", Period.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue("\"invalid\"", Period.class));
+            assertThrows(JacksonException.class, () -> objectMapper.readValue("\"10d\"", Period.class));
         }
     }
 

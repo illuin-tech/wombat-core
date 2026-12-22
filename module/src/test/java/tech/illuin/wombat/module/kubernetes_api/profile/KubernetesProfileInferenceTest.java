@@ -2,12 +2,13 @@ package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
-import tech.illuin.wombat.core.asset.profile.InferredProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
-import tech.illuin.wombat.module.kubernetes_api.profile.CloudProvider;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIBareServerProfile;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Container;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Node;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Pod;
@@ -43,20 +44,34 @@ class KubernetesProfileInferenceTest
             awsNode("c", "c5.large")
         );
 
-        var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of("payments"), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of("payments"), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPICloudProfile.class, resolved.profile());
 
         assertEquals(CloudProvider.aws.term(), profile.provider());
         assertEquals(CloudInstanceId.of("m5.xlarge"), profile.instanceType());
         assertSame(Country.WORLD, profile.location());
         assertEquals(Lifetime.ofYears(5), profile.lifespan());
         assertEquals(2, profile.nodeCount());
-        assertEquals(KubernetesProfileOrigin.NODES, profile.origin());
+        assertEquals(KubernetesProfileOrigin.NODES, resolved.origin());
         assertEquals(List.of(
             "No location set, the world average is assumed",
             "No lifespan set, 5y is assumed",
             "Nodes are of several kinds, only the most common one is profiled (2 out of 3 nodes)"
-        ), profile.warnings());
+        ), resolved.warnings());
         assertEquals(List.of("nodes"), this.inventory.reads);
+    }
+
+    @Test
+    void nodesOfAKnownInstanceTypeMakeABareServerOfTheirCapacity_whenCloudInstancesAreRuledOut() throws ProfileInferenceException
+    {
+        this.inventory.nodes = List.of(awsNode("a", "m5.metal"), awsNode("b", "m5.metal"));
+
+        ResolvedProfile resolved = new KubernetesProfileInference(false).infer(this.inventory, Set.of(), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
+
+        assertEquals(2, profile.nodeCount());
+        assertEquals(KubernetesProfileOrigin.NODES, resolved.origin());
+        assertTrue(resolved.warnings().contains("Nodes are m5.metal instances, a bare server of their capacity is assumed"), resolved.warnings().toString());
     }
 
     @Test
@@ -64,11 +79,12 @@ class KubernetesProfileInferenceTest
     {
         this.inventory.nodes = List.of(awsNode("a", "m5.xlarge"));
 
-        ServerProfile profile = this.inference.infer(this.inventory, Set.of(), new Hints(Country.GERMANY, Lifetime.ofYears(6)));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of(), new Hints(Country.GERMANY, Lifetime.ofYears(6)));
+        ServerProfile profile = (ServerProfile) resolved.profile();
 
         assertSame(Country.GERMANY, profile.location());
         assertEquals(Lifetime.ofYears(6), profile.lifespan());
-        assertEquals(List.of(), ((InferredProfile) profile).warnings());
+        assertEquals(List.of(), resolved.warnings());
     }
 
     @Test
@@ -79,12 +95,13 @@ class KubernetesProfileInferenceTest
             new Node("b", null, Map.of(), new ResourceAmount(8, 32 * GB))
         );
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of(), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
         assertEquals(new BareServerProfile.CPU(1, 4, 2, null), profile.cpu());
         assertEquals(new BareServerProfile.RAM(1, 32), profile.ram());
         assertSame(Country.WORLD, profile.location());
-        assertEquals(KubernetesProfileOrigin.NODES, profile.origin());
+        assertEquals(KubernetesProfileOrigin.NODES, resolved.origin());
     }
 
     @Test
@@ -93,7 +110,8 @@ class KubernetesProfileInferenceTest
         this.inventory.host = "abc.c1.gra9.k8s.ovh.net";
         this.inventory.nodes = List.of(new Node("a", "openstack:///1234", Map.of("node.kubernetes.io/instance-type", "b3-8"), new ResourceAmount(2, 8 * GB)));
 
-        var profile = assertInstanceOf(InferredCloudServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of(), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPICloudProfile.class, resolved.profile());
 
         assertEquals(CloudProvider.ovhcloud.term(), profile.provider());
         assertEquals(CloudInstanceId.of("b3-8"), profile.instanceType());
@@ -111,12 +129,13 @@ class KubernetesProfileInferenceTest
         ));
         this.inventory.quotas.put("analytics", List.of(new Quota("analytics", "compute", Map.of("limits.cpu", 2.0, "limits.memory", 4 * GB))));
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of("payments", "analytics"), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of("payments", "analytics"), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
         assertEquals(5, profile.cpu().vcpu());
         assertEquals(new BareServerProfile.RAM(1, 20), profile.ram());
         assertSame(Country.WORLD, profile.location());
-        assertEquals(KubernetesProfileOrigin.RESOURCE_QUOTAS, profile.origin());
+        assertEquals(KubernetesProfileOrigin.RESOURCE_QUOTAS, resolved.origin());
         assertTrue(this.inventory.reads.stream().noneMatch("pods"::equals));
     }
 
@@ -126,11 +145,12 @@ class KubernetesProfileInferenceTest
         this.inventory.nodesForbidden = true;
         this.inventory.quotas.put("payments", List.of(new Quota("payments", "compute", Map.of("requests.cpu", 2.0))));
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of("payments"), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of("payments"), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
         assertEquals(new BareServerProfile.RAM(1, 8), profile.ram());
-        assertTrue(profile.warnings().contains("No memory quota in namespaces payments, 4 GiB per core is assumed"), profile.warnings().toString());
-        assertTrue(profile.warnings().contains("Sized after the resource quotas of namespaces payments: a slice of the cluster, not its nodes"), profile.warnings().toString());
+        assertTrue(resolved.warnings().contains("No memory quota in namespaces payments, 4 GiB per core is assumed"), resolved.warnings().toString());
+        assertTrue(resolved.warnings().contains("Sized after the resource quotas of namespaces payments: a slice of the cluster, not its nodes"), resolved.warnings().toString());
     }
 
     @Test
@@ -141,9 +161,10 @@ class KubernetesProfileInferenceTest
         this.inventory.quotas.put("analytics", List.of(new Quota("analytics", "objects", Map.of("pods", 10.0))));
         this.inventory.pods = List.of(pod("Running", new Container(new ResourceAmount(1.5, 2 * GB), ResourceAmount.ZERO, false)));
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of("payments", "analytics"), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of("payments", "analytics"), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
-        assertEquals(KubernetesProfileOrigin.CONTAINER_REQUESTS, profile.origin());
+        assertEquals(KubernetesProfileOrigin.CONTAINER_REQUESTS, resolved.origin());
         assertEquals(2, profile.cpu().vcpu());
         assertEquals(new BareServerProfile.RAM(1, 2), profile.ram());
     }
@@ -154,9 +175,10 @@ class KubernetesProfileInferenceTest
         this.inventory.nodesForbidden = true;
         this.inventory.pods = List.of(pod("Running", new Container(new ResourceAmount(3, 4 * GB), ResourceAmount.ZERO, false)));
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of(), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
-        assertEquals(KubernetesProfileOrigin.CONTAINER_REQUESTS, profile.origin());
+        assertEquals(KubernetesProfileOrigin.CONTAINER_REQUESTS, resolved.origin());
         assertTrue(this.inventory.reads.stream().noneMatch(read -> read.startsWith("quotas")));
     }
 
@@ -170,7 +192,8 @@ class KubernetesProfileInferenceTest
             pod("Failed", new Container(new ResourceAmount(16, 64 * GB), ResourceAmount.ZERO, false))
         );
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of(), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
         assertEquals(2, profile.cpu().vcpu());
     }
@@ -181,9 +204,10 @@ class KubernetesProfileInferenceTest
         this.inventory.nodesForbidden = true;
         this.inventory.pods = List.of(pod("Running", new Container(ResourceAmount.ZERO, new ResourceAmount(1, GB), false)));
 
-        var profile = assertInstanceOf(InferredBareServerProfile.class, this.inference.infer(this.inventory, Set.of(), NO_HINTS));
+        ResolvedProfile resolved = this.inference.infer(this.inventory, Set.of(), NO_HINTS);
+        var profile = assertInstanceOf(KubernetesAPIBareServerProfile.class, resolved.profile());
 
-        assertEquals(KubernetesProfileOrigin.CONTAINER_LIMITS, profile.origin());
+        assertEquals(KubernetesProfileOrigin.CONTAINER_LIMITS, resolved.origin());
         assertEquals(new BareServerProfile.CPU(1, 1, 1, null), profile.cpu());
     }
 

@@ -1,96 +1,52 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Set;
-import java.util.function.Function;
-
 /**
- * Infers the server profile of a Kubernetes asset declaring an {@link InferableServerProfile}, and keeps it for
- * {@code ttl} so that evaluations do not each query the cluster. A failed inference is not kept, and is attempted
- * again on the next evaluation.
+ * Infers the server profile of a Kubernetes asset declaring an {@link InferableServerProfile}, as the cluster is now,
+ * on each call.
  */
 public final class KubernetesProfileResolver implements WombatProfileResolver, AutoCloseable
 {
-    public static final Duration DEFAULT_TTL = Duration.ofHours(1);
-
     private final ClusterInventory inventory;
-    private final Function<Asset, Set<String>> namespaces;
     private final KubernetesProfileInference inference;
-    private final Duration ttl;
-    private final Clock clock;
-    private Inferred inferred;
 
-    /**
-     * @param namespaces the namespaces an asset polls, all of them when empty
-     */
-    public KubernetesProfileResolver(ClusterInventory inventory, Function<Asset, Set<String>> namespaces)
+    public KubernetesProfileResolver(ClusterInventory inventory)
     {
-        this(inventory, namespaces, new KubernetesProfileInference(), DEFAULT_TTL, Clock.systemUTC());
+        this(inventory, new KubernetesProfileInference());
     }
 
-    public KubernetesProfileResolver(ClusterInventory inventory, Function<Asset, Set<String>> namespaces, KubernetesProfileInference inference, Duration ttl, Clock clock)
+    public KubernetesProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference)
     {
         this.inventory = inventory;
-        this.namespaces = namespaces;
         this.inference = inference;
-        this.ttl = ttl;
-        this.clock = clock;
     }
 
-    /**
-     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
-     * picked up once the asset is refreshed, which chooses its profile resolver again.
-     */
     @Override
     public boolean accept(Asset asset)
     {
-        return asset.profile() instanceof InferableServerProfile;
+        return asset.settings() instanceof KubernetesAPISettings;
     }
 
     /**
-     * @return the inferred profile of an asset declaring an {@link InferableServerProfile}, the declared profile of an
-     * asset edited to declare one and not refreshed yet
+     * @param declared the {@link InferableServerProfile} the asset declares
+     * @return the profile inferred within the namespaces of {@code settings}
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public ResolvedProfile resolve(AssetIdentity identity, InferableProfile declared, Settings settings) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof InferableServerProfile hints))
-            return asset.profile();
-
-        Set<String> polled = this.namespaces.apply(asset);
-        Instant now = this.clock.instant();
-
-        if (this.inferred != null && this.inferred.matches(hints, polled) && now.isBefore(this.inferred.expiry()))
-            return this.inferred.profile();
-
-        ServerProfile profile = this.inference.infer(this.inventory, polled, hints);
-        this.inferred = new Inferred(hints, polled, profile, now.plus(this.ttl));
-        return profile;
+        return this.inference.infer(this.inventory, ((KubernetesAPISettings) settings).namespaces(), (InferableServerProfile) declared);
     }
 
     @Override
     public void close()
     {
         this.inventory.close();
-    }
-
-    /* Keyed by the hints and namespaces the inference was made for, which an asset update may change. */
-    private record Inferred(
-        InferableServerProfile hints,
-        Set<String> namespaces,
-        ServerProfile profile,
-        Instant expiry
-    ) {
-        boolean matches(InferableServerProfile hints, Set<String> namespaces)
-        {
-            return this.hints.equals(hints) && this.namespaces.equals(namespaces);
-        }
     }
 }

@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.llm_static;
 
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -60,7 +62,7 @@ class LLMStaticConformanceTest
     @Test
     void followsTheTrafficAtEveryResolution() throws WombatActivityException, WombatEvaluationException
     {
-        LLMStaticAsset asset = asset(officeWeek());
+        Asset asset = asset(officeWeek());
         Instant end = MONDAY_START.plus(Duration.ofDays(7));
         CanonicalImpacts expected = core.reference(asset, new TimeRange(MONDAY_START, end));
 
@@ -78,9 +80,9 @@ class LLMStaticConformanceTest
         assertConforms(core, asset(officeWeek(), model(ModelProviderId.of("mistralai"), "mistral-large-latest", 500_000, 500, new ConstantScenario())), range);
     }
 
-    private static LLMStaticAsset asset(LLMStaticProfile.ModelConfig... models)
+    private static Asset asset(LLMStaticProfile.ModelConfig... models)
     {
-        return new LLMStaticAsset(AssetIdentity.of("llm-conformance", "conformance", LLMStaticModule.TYPE), new LLMStaticProfile(List.of(models)));
+        return Asset.of(AssetIdentity.of("llm-conformance", "conformance", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(List.of(models)), Settings.NONE);
     }
 
     private static LLMStaticProfile.ModelConfig model(ModelProviderId provider, String name, long requestPerYear, int outputTokenPerRequest, ConstantScenario scenario)

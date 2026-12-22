@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_static;
 
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.WombatActivityException;
@@ -74,12 +76,9 @@ class KubernetesStaticConformanceTest
         assertConforms(core, asset(Lifetime.ofYears(3), 1, new ConstantScenario(0.30, null)), range);
     }
 
-    private static KubernetesStaticAsset asset(Lifetime lifespan, int nodeCount, Scenario... scenarios)
+    private static Asset asset(Lifetime lifespan, int nodeCount, Scenario... scenarios)
     {
-        return new KubernetesStaticAsset(
-            AssetIdentity.of("k8s-conformance", "conformance", KubernetesStaticModule.TYPE),
-            new KubernetesStaticProfile(BoaviztaServerProvider.aws.term(), INSTANCE_TYPE, Country.FRANCE, lifespan, nodeCount, ZoneOffset.UTC, List.of(scenarios))
-        );
+        return Asset.of(AssetIdentity.of("k8s-conformance", "conformance", KubernetesStaticModule.TYPE), KubernetesStaticModule.TYPE, new KubernetesStaticProfile(BoaviztaServerProvider.aws.term(), INSTANCE_TYPE, Country.FRANCE, lifespan, nodeCount, ZoneOffset.UTC, List.of(scenarios)), Settings.NONE);
     }
 
     /* A baseline, office hours on weekdays and a nightly batch: the shapes the samples ship */

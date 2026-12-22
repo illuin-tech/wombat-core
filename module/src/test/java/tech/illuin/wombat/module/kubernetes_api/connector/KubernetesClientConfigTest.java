@@ -1,12 +1,14 @@
 package tech.illuin.wombat.module.kubernetes_api.connector;
 
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
 
@@ -145,19 +147,13 @@ public class KubernetesClientConfigTest
         Files.writeString(directory.resolve("ca.crt"), "not read until a request is made");
     }
 
-    private static KubernetesAPIAsset serviceAccount()
+    private static Asset serviceAccount()
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            new KubernetesAPIServiceAccountAuth(), null, Optional.empty(), Period.ZERO, null
-        );
+        return Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, KubernetesAPIInferredProfile.DEFAULT, new KubernetesAPISettings(new KubernetesAPIServiceAccountAuth(), null, Optional.empty(), Period.ZERO));
     }
 
-    private static KubernetesAPIAsset asset(Optional<String> context)
+    private static Asset asset(Optional<String> context)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            SecretKey.of("KUBECONFIG_TEST"), null, context, Optional.empty(), Period.ZERO, null
-        );
+        return Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, KubernetesAPIInferredProfile.DEFAULT, new KubernetesAPISettings(SecretKey.of("KUBECONFIG_TEST"), null, context, Optional.empty(), Period.ZERO));
     }
 }

@@ -3,7 +3,7 @@ package tech.illuin.wombat.module.ecologits;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
@@ -43,7 +43,7 @@ public class EcologitsModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends ModuleSettings>> settingsClass()
+    public Optional<Class<? extends Settings>> settingsClass()
     {
         return Optional.of(EcologitsSettings.class);
     }
@@ -57,7 +57,7 @@ public class EcologitsModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms()));
+        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms(), asset.type()));
     }
 
     private static EcologitsClient client(WombatServices services)

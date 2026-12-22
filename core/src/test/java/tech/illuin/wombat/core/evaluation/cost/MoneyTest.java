@@ -1,6 +1,6 @@
 package tech.illuin.wombat.core.evaluation.cost;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 

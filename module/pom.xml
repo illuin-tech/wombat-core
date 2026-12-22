@@ -16,6 +16,7 @@
     <properties>
         <jackson-annotations.version>2.23</jackson-annotations.version>
         <jackson.version>2.23.0</jackson.version>
+        <jackson3.version>3.1.9</jackson3.version>
         <fabric8-kubernetes-client.version>8.0.0</fabric8-kubernetes-client.version>
         <google-auth-library.version>1.58.0</google-auth-library.version>
         <hibernate-validator.version>9.2.0.Final</hibernate-validator.version>
@@ -47,23 +48,16 @@
         </dependency>
 
         <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jsr310</artifactId>
-            <version>${jackson.version}</version>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson3.version}</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
-            <groupId>com.fasterxml.jackson.datatype</groupId>
-            <artifactId>jackson-datatype-jdk8</artifactId>
-            <version>${jackson.version}</version>
-            <scope>test</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>com.fasterxml.jackson.dataformat</groupId>
+            <groupId>tools.jackson.dataformat</groupId>
             <artifactId>jackson-dataformat-yaml</artifactId>
-            <version>${jackson.version}</version>
+            <version>${jackson3.version}</version>
             <scope>test</scope>
         </dependency>
 

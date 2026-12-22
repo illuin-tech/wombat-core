@@ -2,14 +2,16 @@ package tech.illuin.wombat.core;
 
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.context.ResolvedContext;
@@ -47,6 +49,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -183,7 +186,7 @@ class WombatCoreTest
         };
 
         // The asset-type's module sources nothing: the family module does.
-        try (WombatCore core = core(context(sourceable("a1")), new ResolvingModule(TYPE_PROMETHEUS, SourceableAsset.class), family) ; AssetMonitor monitor = core.createMonitor()) {
+        try (WombatCore core = core(context(sourceable("a1")), new ResolvingModule(TYPE_PROMETHEUS, TestProfile.class), family) ; AssetMonitor monitor = core.createMonitor()) {
             monitor.trigger();
         }
 
@@ -194,7 +197,7 @@ class WombatCoreTest
     void createCalculator_skipsAssetTypesWithoutAnyResolver() throws Exception
     {
         // No module provides an activity-resolver, the family modules included: there is nothing to evaluate with.
-        try (WombatCore core = core(context(modeled("static-1")), new ResolvingModule()) ; AssetEvaluator evaluator = assertDoesNotThrow(core::createEvaluator))
+        try (WombatCore core = core(context(modeled("static-1")), new ResolvingModule()) ; AssetEvaluator evaluator = assertDoesNotThrow(() -> core.createEvaluator()))
         {
             assertEquals(List.of(), evaluator.report(RANGE, AssetFilter.none()).evaluations());
         }
@@ -231,14 +234,14 @@ class WombatCoreTest
     }
 
     @Test
-    void register_rejectsAFamilyModuleWithAnAssetClass()
+    void register_rejectsAFamilyModuleWithAProfileClass()
     {
         FamilyModule family = new FamilyModule(TYPE_FAMILY, ACTIVITY, SERVES_NOTHING)
         {
             @Override
-            public Optional<Class<? extends Asset>> assetClass()
+            public Optional<Class<? extends Profile>> profileClass()
             {
-                return Optional.of(ModeledAsset.class);
+                return Optional.of(TestProfile.class);
             }
         };
 
@@ -246,31 +249,11 @@ class WombatCoreTest
     }
 
     @Test
-    void register_rejectsAProfileResolverForAnAssetClassThatIsNotPatchable()
+    void register_rejectsAProfileResolver_unlessTheModulesSettingsAreMonitorable()
     {
-        WombatModule module = new WombatModule()
-        {
-            @Override
-            public AssetType type()
-            {
-                return TYPE_STATIC;
-            }
-
-            @Override
-            public Optional<Class<? extends Asset>> assetClass()
-            {
-                return Optional.of(ModeledAsset.class);
-            }
-
-            @Override
-            public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
-            {
-                return Optional.of((services, asset) -> resolved -> PROFILE);
-            }
-        };
-
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () -> core(context(), module));
-        assertTrue(error.getMessage().contains("ModeledAsset is not a PatchableAsset"), error.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> core(context(), new InferringModule(TestSettings.class)));
+        assertThrows(IllegalArgumentException.class, () -> core(context(), new InferringModule(null)));
+        assertDoesNotThrow(() -> core(context(), new InferringModule(PolledSettings.class)).close());
     }
 
     @Test
@@ -341,7 +324,8 @@ class WombatCoreTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        List.of()
+        Map.of(),
+        null
     );
 
     private static WombatCore core(WombatContextProvider context, WombatModule... modules)
@@ -360,17 +344,17 @@ class WombatCoreTest
 
     private static WombatEvaluationResolver impactResolver(String module)
     {
-        return (asset, data) -> new LabeledImpact(module, asset.identity(), data.range());
+        return (asset, profile, settings, data) -> new LabeledImpact(module, asset, data.range());
     }
 
     /**
      * Stands in for the activity a family module resolves for every asset of its family, e.g. out of the metric store.
      */
-    private static final WombatActivityResolver ACTIVITY = (asset, range, filter) -> Optional.of(new AssetActivity(
-        asset.identity(),
+    private static final WombatActivityResolver ACTIVITY = (asset, profile, settings, range, filter) -> Optional.of(new AssetActivity(
+        asset,
         List.of(new LLMActivityData(
             ActivityRegime.MODELED,
-            asset.identity().id(),
+            asset.id(),
             range,
             ModelProviderId.of("mistralai"),
             ModelId.of("test"),
@@ -393,7 +377,7 @@ class WombatCoreTest
         }
 
         @Override
-        public AssetEvaluation resolve(Asset asset, ActivityData activity)
+        public AssetEvaluation resolve(AssetIdentity asset, Profile profile, Settings settings, ActivityData activity)
         {
             throw new IllegalStateException("A resolver accepting no asset should never be asked to resolve one");
         }
@@ -418,22 +402,25 @@ class WombatCoreTest
 
     private static Asset sourceable(String id)
     {
-        return new SourceableAsset(id);
+        return Asset.of(AssetIdentity.of(id, "env", TYPE_PROMETHEUS), TYPE_PROMETHEUS, PROFILE, new PolledSettings(Period.ONE_SECOND));
     }
 
+    /** Deliberately not {@link Monitorable}: its activity is modeled, so there is nothing to sample. */
     private static Asset modeled(String id)
     {
-        return new ModeledAsset(id);
+        return Asset.of(AssetIdentity.of(id, "env", TYPE_STATIC), TYPE_STATIC, PROFILE, Settings.NONE);
     }
 
-    private record SourceableAsset(String assetId) implements Asset, Monitorable
-    {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of(this.assetId, "env", this.type());
-        }
+    private record PolledSettings(Period period) implements Settings, Monitorable {}
 
+    /** Settings of an asset the monitor does not poll. */
+    private record TestSettings() implements Settings {}
+
+    private record TestProfile() implements Profile {}
+
+    /** Infers the profiles of its assets, whose settings are of class {@code settings}. */
+    private record InferringModule(Class<? extends Settings> settings) implements WombatModule
+    {
         @Override
         public AssetType type()
         {
@@ -441,41 +428,25 @@ class WombatCoreTest
         }
 
         @Override
-        public AssetProfile profile()
+        public Optional<Class<? extends Profile>> profileClass()
         {
-            return PROFILE;
+            return Optional.of(TestProfile.class);
         }
 
         @Override
-        public Period period()
+        public Optional<Class<? extends Settings>> settingsClass()
         {
-            return Period.ONE_SECOND;
+            return Optional.ofNullable(this.settings);
+        }
+
+        @Override
+        public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
+        {
+            return Optional.of((services, asset) -> (identity, declared, settings) -> new ResolvedProfile(declared, null, List.of()));
         }
     }
 
-    /** Deliberately NOT a MonitoredAsset: its activity is modeled, so there is nothing to sample. */
-    private record ModeledAsset(String assetId) implements Asset
-    {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of(this.assetId, "env", this.type());
-        }
-
-        @Override
-        public AssetType type()
-        {
-            return TYPE_STATIC;
-        }
-
-        @Override
-        public AssetProfile profile()
-        {
-            return PROFILE;
-        }
-    }
-
-    private static final AssetProfile PROFILE = new AssetProfile() {};
+    private static final Profile PROFILE = new Profile() {};
 
     private static final class SourcingModule implements WombatModule
     {
@@ -489,9 +460,9 @@ class WombatCoreTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
-            return Optional.of(SourceableAsset.class);
+            return Optional.of(TestProfile.class);
         }
 
         @Override
@@ -510,18 +481,18 @@ class WombatCoreTest
     private static final class ResolvingModule implements WombatModule
     {
         private final AssetType type;
-        private final Class<? extends Asset> assetClass;
+        private final Class<? extends Profile> profileClass;
         private boolean closed;
 
         ResolvingModule()
         {
-            this(TYPE_STATIC, ModeledAsset.class);
+            this(TYPE_STATIC, TestProfile.class);
         }
 
-        ResolvingModule(AssetType type, Class<? extends Asset> assetClass)
+        ResolvingModule(AssetType type, Class<? extends Profile> profileClass)
         {
             this.type = type;
-            this.assetClass = assetClass;
+            this.profileClass = profileClass;
         }
 
         @Override
@@ -531,9 +502,9 @@ class WombatCoreTest
         }
 
         @Override
-        public Optional<Class<? extends Asset>> assetClass()
+        public Optional<Class<? extends Profile>> profileClass()
         {
-            return Optional.ofNullable(this.assetClass);
+            return Optional.ofNullable(this.profileClass);
         }
 
         @Override
@@ -609,9 +580,9 @@ class WombatCoreTest
         private final List<String> sampled = Collections.synchronizedList(new ArrayList<>());
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivation)
         {
-            this.sampled.add(asset.identity().id());
+            this.sampled.add(identity.id());
             return emptyList();
         }
     }

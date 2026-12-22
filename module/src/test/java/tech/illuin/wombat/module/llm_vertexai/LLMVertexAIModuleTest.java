@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_vertexai;
 
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -32,7 +33,8 @@ public class LLMVertexAIModuleTest
     void declaresTheGoogleLLMAssetType()
     {
         assertEquals(LLMVertexAIModule.TYPE, this.module.type());
-        assertEquals(Optional.of(LLMVertexAIAsset.class), this.module.assetClass());
+        assertEquals(Optional.of(LLMVertexAIProfile.class), this.module.profileClass());
+        assertEquals(Optional.of(LLMVertexAISettings.class), this.module.settingsClass());
     }
 
     @Test
@@ -71,13 +73,13 @@ public class LLMVertexAIModuleTest
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            List.of()
+            Map.of(),
+            null
         );
     }
 
-    private static LLMVertexAIAsset asset(String credentialsKey)
+    private static Asset asset(String credentialsKey)
     {
-        return new LLMVertexAIAsset(AssetIdentity.of("g", "env", LLMVertexAIModule.TYPE), "https://monitoring.googleapis.com", "projects/my-project", SecretKey.of(credentialsKey),
-            new LLMVertexAIProfile(500, List.of("gemini-2.5-flash")));
+        return Asset.of(AssetIdentity.of("g", "env", LLMVertexAIModule.TYPE), LLMVertexAIModule.TYPE, new LLMVertexAIProfile(500, List.of("gemini-2.5-flash")), new LLMVertexAISettings("https://monitoring.googleapis.com", "projects/my-project", SecretKey.of(credentialsKey)));
     }
 }

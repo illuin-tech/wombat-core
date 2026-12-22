@@ -2,29 +2,42 @@ package tech.illuin.wombat.core.evaluation;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tech.illuin.wombat.core.activity.*;
+import tech.illuin.wombat.core.activity.WombatActivityException;
+import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.PatchableAsset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.InferredProfile;
-import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
+import tech.illuin.wombat.core.asset.type.ModuleType;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContext;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.impact.commons.AssetImpact;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.ProcessorPool;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatServices;
 
-import java.util.*;
-import java.util.concurrent.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 public class AssetEvaluator implements AutoCloseable
 {
@@ -32,7 +45,7 @@ public class AssetEvaluator implements AutoCloseable
     private final ProcessorPool<WombatActivityResolver> activityResolvers;
     private final ProcessorPool<WombatEvaluationResolver> impactResolvers;
     private final ProcessorPool<WombatEvaluationResolver> costResolvers;
-    private final ProcessorPool<WombatProfileResolver> profileResolvers;
+    private final WombatServices services;
     private final ExecutorService executorService;
 
     private static final Logger logger = LoggerFactory.getLogger(AssetEvaluator.class);
@@ -42,13 +55,17 @@ public class AssetEvaluator implements AutoCloseable
         this(contextProvider, services, Executors.newVirtualThreadPerTaskExecutor());
     }
 
+    /**
+     * Each part of a range is resolved and evaluated with the profile its asset had then, which the
+     * {@link VersionHistory} of {@code services} tells.
+     */
     public AssetEvaluator(WombatContextProvider contextProvider, WombatServices services, ExecutorService executorService)
     {
+        this.contextProvider = contextProvider;
         this.activityResolvers = new ProcessorPool<>("activity-resolver", services);
         this.impactResolvers = new ProcessorPool<>("impact-resolver", services);
         this.costResolvers = new ProcessorPool<>("cost-resolver", services);
-        this.profileResolvers = new ProcessorPool<>("profile-resolver", services);
-        this.contextProvider = contextProvider;
+        this.services = services;
         this.executorService = executorService;
     }
 
@@ -70,12 +87,6 @@ public class AssetEvaluator implements AutoCloseable
         return this;
     }
 
-    public AssetEvaluator registerProfileResolver(ModuleType type, ProcessorFactory<WombatProfileResolver> factory)
-    {
-        this.profileResolvers.register(type, factory);
-        return this;
-    }
-
     /**
      * Evaluates the assets of the context accepted by {@code filter} over {@code range}, also telling which could not be and why.
      */
@@ -89,7 +100,7 @@ public class AssetEvaluator implements AutoCloseable
 
         Queue<AssetEvaluation> outputs = new ConcurrentLinkedQueue<>();
         Queue<AssetActivity> activities = new ConcurrentLinkedQueue<>();
-        // A set, an asset failing alike for its impact and its cost, or for each of its activities
+        // A set, an asset failing alike for its impact and its cost, or for each of its buckets
         Set<AssetEvaluationFailure> failures = ConcurrentHashMap.newKeySet();
         for (Environment environment : context.environments())
         {
@@ -120,126 +131,36 @@ public class AssetEvaluator implements AutoCloseable
         this.activityResolvers.invalidate(identity);
         this.impactResolvers.invalidate(identity);
         this.costResolvers.invalidate(identity);
-        this.profileResolvers.invalidate(identity);
-    }
-
-    private void retain(Set<AssetIdentity> identities)
-    {
-        this.activityResolvers.retain(identities);
-        this.impactResolvers.retain(identities);
-        this.costResolvers.retain(identities);
-        this.profileResolvers.retain(identities);
-    }
-
-    private void runEvaluation(
-        Asset asset,
-        TimeRange range,
-        AssetFilter filter,
-        Queue<AssetEvaluation> outputs,
-        Queue<AssetActivity> activities,
-        Set<AssetEvaluationFailure> failures
-    ) {
-        try {
-            Optional<AssetActivity> activity = this.computeActivity(asset, range, filter);
-            if (activity.isEmpty())
-                return;
-            activities.add(activity.get());
-
-            List<CompletableFuture<Void>> futures = activity.get().activity().stream()
-                .flatMap(activityData -> Stream.of(
-                    this.runAsync(asset, () -> this.computeImpact(asset, activityData), outputs, failures),
-                    this.runAsync(asset, () -> this.computeCost(asset, activityData), outputs, failures)
-                ))
-                .toList();
-
-            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
-        }
-        catch (WombatActivityException e) {
-           logger.error("An error occurred while evaluating asset {}", asset.identity(), e);
-           failures.add(new AssetEvaluationFailure(asset.identity(), e.getMessage()));
-        }
     }
 
     /**
-     * Unchecked exceptions are caught too, as they would otherwise fail every asset's evaluation instead of this one's.
+     * Resolves the activity of {@code asset} as given, its profile and settings applying over the whole {@code range}:
+     * meant for a host evaluating an asset outside of its context, e.g. a simulated one.
      */
-    @SuppressWarnings("checkstyle:IllegalCatch")
-    private CompletableFuture<Void> runAsync(Asset asset, EvaluationCall call, Queue<AssetEvaluation> outputs, Set<AssetEvaluationFailure> failures)
-    {
-        return CompletableFuture.runAsync(() -> {
-            try {
-                call.run().ifPresent(outputs::add);
-            }
-            catch (WombatEvaluationException | RuntimeException e) {
-                logger.error("An error occurred while evaluating asset {}", asset.identity(), e);
-                failures.add(new AssetEvaluationFailure(asset.identity(), e.getMessage()));
-            }
-        }, this.executorService);
-    }
-
     public Optional<AssetActivity> computeActivity(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        Optional<WombatActivityResolver> resolver = this.activityResolvers.get(asset);
-
+        Optional<WombatActivityResolver> resolver = this.activityResolver(asset);
         if (resolver.isEmpty())
-        {
-            logger.debug("Skipping asset {}: no activity resolver accepts asset-type {}", asset.identity(), asset.type());
             return Optional.empty();
-        }
-        return resolver.get().resolve(asset, range, filter);
-    }
-
-    public Optional<AssetEvaluation> computeImpact(Asset declared, ActivityData activity) throws WombatEvaluationException
-    {
-        Optional<AssetProfile> resolved = this.resolveProfile(declared);
-        Optional<AssetEvaluation> evaluation = this.computeEvaluation("impact", this.impactResolvers, withProfile(declared, resolved), activity);
-        if (evaluation.orElse(null) instanceof AssetImpact impact && resolved.orElse(null) instanceof InferredProfile inferred)
-            return Optional.of(impact.withProfileOrigin(inferred.origin(), inferred.warnings()));
-        return evaluation;
-    }
-
-    public Optional<AssetEvaluation> computeCost(Asset declared, ActivityData activity) throws WombatEvaluationException
-    {
-        return this.computeEvaluation("cost", this.costResolvers, withProfile(declared, this.resolveProfile(declared)), activity);
+        return resolver.get().resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, filter);
     }
 
     /**
-     * A failing factory or resolver throws unchecked exceptions, which would fail every asset's evaluation instead of this one's.
-     * {@link WombatProfileResolver#resolve(Asset)} throwing a checked exception, it cannot be called from {@link Optional#map}.
-     *
-     * @return the profile the asset's profile resolver resolves, empty when none accepts it
+     * Evaluates the impact of {@code activity} with {@code asset} as given: meant for a host evaluating an asset outside
+     * of its context, e.g. a simulated one. A profile left to infer is not inferred.
      */
-    @SuppressWarnings("checkstyle:IllegalCatch")
-    private Optional<AssetProfile> resolveProfile(Asset asset) throws WombatEvaluationException
+    public Optional<AssetEvaluation> computeImpact(Asset asset, ActivityData activity) throws WombatEvaluationException
     {
-        try {
-            Optional<WombatProfileResolver> resolver = this.profileResolvers.get(asset);
-            return resolver.isPresent() ? Optional.of(resolver.get().resolve(asset)) : Optional.empty();
-        }
-        catch (RuntimeException e) {
-            throw new WombatEvaluationException("Cannot resolve the profile of asset " + asset.identity().id() + ": " + e.getMessage(), e);
-        }
+        return evaluate("impact", this.impactResolver(asset), asset.identity(), ResolvedProfile.declared(asset.profile()), asset.settings(), activity);
     }
 
     /**
-     * A profile resolved for an asset that cannot take it fails the asset, rather than leaving it evaluated with its
-     * declared profile under the origin of the resolved one.
-     *
-     * @return {@code asset} with the {@code resolved} profile, or as is when none was
+     * Evaluates the cost of {@code activity} with {@code asset} as given: meant for a host evaluating an asset outside of
+     * its context, e.g. a simulated one. A profile left to infer is not inferred.
      */
-    @SuppressWarnings("checkstyle:IllegalCatch")
-    private static Asset withProfile(Asset asset, Optional<AssetProfile> resolved) throws WombatEvaluationException
+    public Optional<AssetEvaluation> computeCost(Asset asset, ActivityData activity) throws WombatEvaluationException
     {
-        try {
-            if (resolved.isEmpty())
-                return asset;
-            if (!(asset instanceof PatchableAsset patchable))
-                throw new WombatEvaluationException("Asset-type " + asset.type().name() + " cannot have its profile replaced by a resolved one");
-            return patchable.withProfile(resolved.get());
-        }
-        catch (RuntimeException e) {
-            throw new WombatEvaluationException("Cannot evaluate asset " + asset.identity().id() + " with its resolved profile: " + e.getMessage(), e);
-        }
+        return evaluate("cost", this.costResolver(asset), asset.identity(), ResolvedProfile.declared(asset.profile()), asset.settings(), activity);
     }
 
     @Override
@@ -249,36 +170,153 @@ public class AssetEvaluator implements AutoCloseable
         this.activityResolvers.close();
         this.impactResolvers.close();
         this.costResolvers.close();
-        this.profileResolvers.close();
     }
 
-    private Optional<AssetEvaluation> computeEvaluation(
-        String kind,
-        ProcessorPool<WombatEvaluationResolver> resolvers,
+    private void retain(Set<AssetIdentity> identities)
+    {
+        this.activityResolvers.retain(identities);
+        this.impactResolvers.retain(identities);
+        this.costResolvers.retain(identities);
+    }
+
+    /**
+     * Resolves the activity in one call, then evaluates each bucket with the profile the asset had over it: the impacts
+     * and costs of the buckets run in parallel.
+     * <p>
+     * Unchecked exceptions are caught too, as they would otherwise fail every asset's evaluation instead of this one's.
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private void runEvaluation(
         Asset asset,
-        ActivityData activity
-    ) throws WombatEvaluationException
+        TimeRange range,
+        AssetFilter filter,
+        Queue<AssetEvaluation> outputs,
+        Queue<AssetActivity> activities,
+        Set<AssetEvaluationFailure> failures
+    ) {
+        AssetIdentity identity = asset.identity();
+        Settings settings = asset.settings();
+        try {
+            Optional<WombatActivityResolver> resolver = this.activityResolver(asset);
+            if (resolver.isEmpty())
+                return;
+            Versioned<ResolvedProfile> profiles = this.profiles(asset, range);
+            Optional<AssetActivity> activity = resolver.get().resolve(identity, profiles.map(ResolvedProfile::profile), settings, range, filter);
+            if (activity.isEmpty())
+                return;
+            activities.add(activity.get());
+
+            List<CompletableFuture<Void>> futures = new ArrayList<>();
+            for (ActivityData data : activity.get().activity())
+            {
+                ResolvedProfile profile = profiles.at(data.range());
+                futures.add(this.runAsync(identity, () -> evaluate("impact", this.impactResolver(asset), identity, profile, settings, data), outputs, failures));
+                futures.add(this.runAsync(identity, () -> evaluate("cost", this.costResolver(asset), identity, profile, settings, data), outputs, failures));
+            }
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        }
+        catch (WombatActivityException | WombatEvaluationException | RuntimeException e) {
+            fail(identity, e, failures);
+        }
+    }
+
+    /**
+     * The profile each part of {@code range} is evaluated with: the one resolved then where the asset left it to infer,
+     * the one it declared elsewhere.
+     * <p>
+     * A failing history throws unchecked exceptions, wrapped to tell it is the history that failed.
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private Versioned<ResolvedProfile> profiles(Asset asset, TimeRange range) throws WombatEvaluationException
+    {
+        try {
+            VersionHistory history = this.services.versionHistory();
+            return history.inferred(asset, range).orElse(history.profiles(asset, range).map(ResolvedProfile::declared));
+        }
+        catch (RuntimeException e) {
+            throw new WombatEvaluationException("Cannot read the history of asset " + asset.identity().id() + ": " + e.getMessage(), e);
+        }
+    }
+
+    private Optional<WombatActivityResolver> activityResolver(Asset asset)
+    {
+        Optional<WombatActivityResolver> resolver = this.activityResolvers.get(asset);
+        if (resolver.isEmpty())
+            logger.debug("Skipping asset {}: no activity resolver accepts asset-type {}", asset.identity(), asset.type());
+        return resolver;
+    }
+
+    private Optional<WombatEvaluationResolver> impactResolver(Asset asset)
+    {
+        return evaluationResolver("impact", this.impactResolvers, asset);
+    }
+
+    private Optional<WombatEvaluationResolver> costResolver(Asset asset)
+    {
+        return evaluationResolver("cost", this.costResolvers, asset);
+    }
+
+    private static Optional<WombatEvaluationResolver> evaluationResolver(String kind, ProcessorPool<WombatEvaluationResolver> resolvers, Asset asset)
     {
         Optional<WombatEvaluationResolver> resolver = resolvers.get(asset);
-
         if (resolver.isEmpty() && !resolvers.supports(asset))
-        {
             logger.debug("Skipping {} of asset {}: no {}-resolver registered for asset-type {}", kind, asset.identity().id(), kind, asset.type().name());
-            return Optional.empty();
-        }
+        else if (resolver.isEmpty())
+            logger.warn("Skipping {} of asset {}: no {}-resolver accepts asset-type {}", kind, asset.identity().id(), kind, asset.type().name());
+        return resolver;
+    }
+
+    /**
+     * Unchecked exceptions are caught too, as they would otherwise fail every asset's evaluation instead of this one's.
+     */
+    @SuppressWarnings("checkstyle:IllegalCatch")
+    private CompletableFuture<Void> runAsync(AssetIdentity identity, EvaluationCall call, Queue<AssetEvaluation> outputs, Set<AssetEvaluationFailure> failures)
+    {
+        return CompletableFuture.runAsync(() -> {
+            try {
+                call.run().ifPresent(outputs::add);
+            }
+            catch (WombatEvaluationException | RuntimeException e) {
+                fail(identity, e, failures);
+            }
+        }, this.executorService);
+    }
+
+    private static void fail(AssetIdentity identity, Exception e, Set<AssetEvaluationFailure> failures)
+    {
+        logger.error("An error occurred while evaluating asset {}", identity, e);
+        // Never null, as the report sorts its failures by reason
+        failures.add(new AssetEvaluationFailure(identity, Objects.requireNonNullElseGet(e.getMessage(), e::toString)));
+    }
+
+    /**
+     * @param resolver the resolver of this {@code kind} serving the asset, empty when none does: nothing is evaluated then
+     * @param resolved the profile, declared or resolved, the asset is evaluated with over the activity's range
+     */
+    private static Optional<AssetEvaluation> evaluate(
+        String kind,
+        Optional<WombatEvaluationResolver> resolver,
+        AssetIdentity identity,
+        ResolvedProfile resolved,
+        Settings settings,
+        ActivityData activity
+    ) throws WombatEvaluationException {
         if (resolver.isEmpty())
-        {
-            logger.warn(
-                "Skipping {} of asset {}: no {}-resolver accepts asset-type {} with profile {}",
-                kind,
-                asset.identity().id(),
-                kind,
-                asset.type().name(),
-                asset.profile().getClass().getName()
-            );
             return Optional.empty();
+
+        Profile profile = resolved.profile();
+        String over = activity.range().start() + "/" + activity.range().end();
+        if (profile instanceof InferableProfile)
+            throw new WombatEvaluationException("Cannot evaluate the " + kind + " of asset " + identity.id() + " over " + over + ": its profile is not inferred");
+        if (!resolver.get().acceptProfile(profile))
+        {
+            throw new WombatEvaluationException(
+                "Cannot evaluate the " + kind + " of asset " + identity.id() + " over " + over
+                + ": its " + kind + "-resolver does not accept profile " + (profile == null ? "null" : profile.getClass().getSimpleName())
+            );
         }
-        return Optional.of(resolver.get().resolve(asset, activity));
+        AssetEvaluation evaluation = resolver.get().resolve(identity, profile, settings, activity);
+        return Optional.of(evaluation instanceof AssetImpact impact ? impact.withProfileOrigin(resolved.origin(), resolved.warnings()) : evaluation);
     }
 
     @FunctionalInterface

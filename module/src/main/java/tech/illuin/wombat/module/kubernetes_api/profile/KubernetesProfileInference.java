@@ -4,9 +4,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile.CPU;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile.RAM;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIBareServerProfile;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Container;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Node;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory.Pod;
@@ -31,13 +36,16 @@ import java.util.stream.Collectors;
  *     <li>the resource quotas of the polled namespaces;</li>
  *     <li>the resources requested by the containers of the polled namespaces, or else their limits.</li>
  * </ol>
- * Only nodes of a known provider and instance type make a cloud profile: every other source makes a bare server one,
- * quotas and containers sizing a slice of the cluster rather than its nodes.
+ * Only nodes of a known provider and instance type make a cloud profile, unless cloud instances are ruled out: every
+ * other source makes a bare server one, quotas and containers sizing a slice of the cluster rather than its nodes.
  * <p>
- * The location and lifespan are the ones set by the user, or else the world and {@link #DEFAULT_LIFESPAN}.
+ * The location and lifespan are the ones set by the user, or else the world and {@link #DEFAULT_LIFESPAN}. The profile
+ * is one of kubernetes-api's own, which another module reads through its family to make one of its own.
  */
 public class KubernetesProfileInference
 {
+    private final boolean cloudInstances;
+
     public static final Country DEFAULT_LOCATION = Country.WORLD;
     public static final Lifetime DEFAULT_LIFESPAN = Lifetime.ofYears(5);
     /** Memory assumed for a slice whose quota or containers only set CPU, the ratio of general-purpose instances. */
@@ -50,13 +58,29 @@ public class KubernetesProfileInference
     private static final List<String> MEMORY_QUOTA_KEYS = List.of("requests.memory", "memory", "limits.memory");
     private static final Set<String> TERMINATED_PHASES = Set.of("Succeeded", "Failed");
 
+    private static final double BYTES_PER_GB = 1024.0 * 1024.0 * 1024.0;
+
     private static final Logger logger = LoggerFactory.getLogger(KubernetesProfileInference.class);
+
+    public KubernetesProfileInference()
+    {
+        this(true);
+    }
+
+    /**
+     * @param cloudInstances false for a module whose nodes are bare servers whatever they run on, e.g. one reading
+     *                       hardware energy meters: nodes of a known instance type are then sized after their capacity
+     */
+    public KubernetesProfileInference(boolean cloudInstances)
+    {
+        this.cloudInstances = cloudInstances;
+    }
 
     /**
      * @param namespaces the polled namespaces, all of them when empty
      * @param hints the fields set by the user, which win over inferred ones
      */
-    public ServerProfile infer(ClusterInventory inventory, Set<String> namespaces, InferableServerProfile hints) throws ProfileInferenceException
+    public ResolvedProfile infer(ClusterInventory inventory, Set<String> namespaces, InferableServerProfile hints) throws ProfileInferenceException
     {
         Country location = hints.location() != null ? hints.location() : DEFAULT_LOCATION;
         Lifetime lifespan = hints.lifespan() != null ? hints.lifespan() : DEFAULT_LIFESPAN;
@@ -67,7 +91,7 @@ public class KubernetesProfileInference
         if (hints.lifespan() == null)
             defaults.add("No lifespan set, " + DEFAULT_LIFESPAN.asText() + " is assumed");
 
-        Optional<ServerProfile> profile = this.fromNodes(inventory, location, lifespan, defaults, failures);
+        Optional<ResolvedProfile> profile = this.fromNodes(inventory, location, lifespan, defaults, failures);
         if (profile.isEmpty())
             profile = this.fromQuotas(inventory, namespaces, location, lifespan, defaults, failures);
         if (profile.isEmpty())
@@ -76,7 +100,31 @@ public class KubernetesProfileInference
         return profile.orElseThrow(() -> new ProfileInferenceException("Cannot infer the server profile: " + String.join("; ", failures)));
     }
 
-    private Optional<ServerProfile> fromNodes(ClusterInventory inventory, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
+    /**
+     * Sizes a server after {@code resources}, rounded up to whole vCPUs and GB, its disks and GPUs being unknown. An even
+     * number of vCPUs is read as hyper-threaded cores, an odd one as single-threaded ones.
+     *
+     * @param nodeCount the number of nodes of this size, 1 when sized after a slice of the cluster
+     */
+    public static ResolvedProfile bareServer(
+        ResourceAmount resources,
+        Country location,
+        Lifetime lifespan,
+        int nodeCount,
+        ProfileOrigin origin,
+        List<String> warnings
+    ) {
+        int vcpu = Math.max(1, (int) Math.ceil(resources.cpuCores()));
+        int memory = Math.max(1, (int) Math.ceil(resources.memoryBytes() / BYTES_PER_GB));
+        CPU cpu = vcpu % 2 == 0 ? new CPU(1, vcpu / 2, 2, null) : new CPU(1, vcpu, 1, null);
+        return new ResolvedProfile(
+            new KubernetesAPIBareServerProfile(location, lifespan, cpu, new RAM(1, memory), null, null, null, nodeCount),
+            origin,
+            warnings
+        );
+    }
+
+    private Optional<ResolvedProfile> fromNodes(ClusterInventory inventory, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
     {
         try {
             List<Node> nodes = inventory.nodes();
@@ -96,19 +144,15 @@ public class KubernetesProfileInference
             List<String> warnings = new ArrayList<>(defaults);
             if (dominant.size() < kinds.size())
             {
-                logger.info("Nodes are of several kinds, inferring the profile of the most common one ({} out of {} nodes)", dominant.size(), kinds.size());
+                logger.debug("Nodes are of several kinds, inferring the profile of the most common one ({} out of {} nodes)", dominant.size(), kinds.size());
                 warnings.add("Nodes are of several kinds, only the most common one is profiled (" + dominant.size() + " out of " + kinds.size() + " nodes)");
             }
 
-            if (kind.isCloud())
+            if (kind.isCloud() && this.cloudInstances)
             {
-                logger.info("Inferred a {} {} profile in {} from {} node(s)", kind.provider(), kind.instanceType(), location.alpha3(), dominant.size());
-                return Optional.of(new InferredCloudServerProfile(
-                    kind.provider(),
-                    CloudInstanceId.of(kind.instanceType()),
-                    location,
-                    lifespan,
-                    dominant.size(),
+                logger.debug("Inferred a {} {} profile in {} from {} node(s)", kind.provider(), kind.instanceType(), location.alpha3(), dominant.size());
+                return Optional.of(new ResolvedProfile(
+                    new KubernetesAPICloudProfile(kind.provider(), CloudInstanceId.of(kind.instanceType()), location, lifespan, dominant.size()),
                     KubernetesProfileOrigin.NODES,
                     warnings
                 ));
@@ -119,10 +163,13 @@ public class KubernetesProfileInference
                 failures.add("nodes tell neither a known provider and instance type nor their capacity");
                 return Optional.empty();
             }
-            logger.info("Nodes are of no known provider and instance type, inferring a bare server of their capacity {} from {} node(s)", kind.capacity(), dominant.size());
-            warnings.add("Nodes are of no known provider and instance type, a server of their capacity is assumed");
+            logger.debug("Inferring a bare server of the nodes' capacity {} from {} node(s)", kind.capacity(), dominant.size());
+            warnings.add(kind.isCloud()
+                ? "Nodes are " + kind.instanceType() + " instances, a bare server of their capacity is assumed"
+                : "Nodes are of no known provider and instance type, a server of their capacity is assumed"
+            );
             warnings.add(UNKNOWN_DISKS);
-            return Optional.of(InferredBareServerProfile.of(kind.capacity(), location, lifespan, dominant.size(), KubernetesProfileOrigin.NODES, warnings));
+            return Optional.of(bareServer(kind.capacity(), location, lifespan, dominant.size(), KubernetesProfileOrigin.NODES, warnings));
         }
         catch (InventoryUnavailableException e) {
             failures.add("nodes unreadable (" + e.getMessage() + ")");
@@ -130,7 +177,7 @@ public class KubernetesProfileInference
         }
     }
 
-    private Optional<ServerProfile> fromQuotas(ClusterInventory inventory, Set<String> namespaces, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
+    private Optional<ResolvedProfile> fromQuotas(ClusterInventory inventory, Set<String> namespaces, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
     {
         if (namespaces.isEmpty())
         {
@@ -163,12 +210,12 @@ public class KubernetesProfileInference
         warnings.add("Sized after the resource quotas of namespaces " + String.join(", ", new TreeSet<>(namespaces)) + ": a slice of the cluster, not its nodes");
         if (!memoryUnbounded.isEmpty())
         {
-            logger.info("Some namespaces have no memory quota, assuming {} bytes per core for them", DEFAULT_MEMORY_BYTES_PER_CORE);
+            logger.debug("Some namespaces have no memory quota, assuming {} bytes per core for them", DEFAULT_MEMORY_BYTES_PER_CORE);
             warnings.add("No memory quota in namespaces " + String.join(", ", memoryUnbounded) + ", " + DEFAULT_MEMORY_PER_CORE_TEXT + " per core is assumed");
         }
         warnings.add(UNKNOWN_DISKS);
-        logger.info("Inferred a bare server profile of {} from the quotas of namespaces {}", total, namespaces);
-        return Optional.of(InferredBareServerProfile.of(total, location, lifespan, 1, KubernetesProfileOrigin.RESOURCE_QUOTAS, warnings));
+        logger.debug("Inferred a bare server profile of {} from the quotas of namespaces {}", total, namespaces);
+        return Optional.of(bareServer(total, location, lifespan, 1, KubernetesProfileOrigin.RESOURCE_QUOTAS, warnings));
     }
 
     /**
@@ -197,7 +244,7 @@ public class KubernetesProfileInference
             .min(Double::compare);
     }
 
-    private Optional<ServerProfile> fromContainers(ClusterInventory inventory, Set<String> namespaces, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
+    private Optional<ResolvedProfile> fromContainers(ClusterInventory inventory, Set<String> namespaces, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
     {
         try {
             List<Pod> pods = inventory.pods(namespaces).stream()
@@ -221,7 +268,7 @@ public class KubernetesProfileInference
         }
     }
 
-    private ServerProfile slice(ResourceAmount resources, Country location, Lifetime lifespan, KubernetesProfileOrigin origin, int podCount, List<String> defaults)
+    private ResolvedProfile slice(ResourceAmount resources, Country location, Lifetime lifespan, KubernetesProfileOrigin origin, int podCount, List<String> defaults)
     {
         List<String> warnings = new ArrayList<>(defaults);
         String sizedAfter = origin == KubernetesProfileOrigin.CONTAINER_REQUESTS ? "resource requests" : "resource limits, none requesting any";
@@ -233,8 +280,8 @@ public class KubernetesProfileInference
             warnings.add("No container sets its memory, " + DEFAULT_MEMORY_PER_CORE_TEXT + " per core is assumed");
         }
         warnings.add(UNKNOWN_DISKS);
-        logger.info("Inferred a bare server profile of {} from the {} of {} pod(s)", sized, origin, podCount);
-        return InferredBareServerProfile.of(sized, location, lifespan, 1, origin, warnings);
+        logger.debug("Inferred a bare server profile of {} from the {} of {} pod(s)", sized, origin, podCount);
+        return bareServer(sized, location, lifespan, 1, origin, warnings);
     }
 
     private static ResourceAmount sum(List<Pod> pods, Function<Container, ResourceAmount> resources)

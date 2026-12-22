@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -9,7 +10,7 @@ import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
@@ -24,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 class KubernetesAPIServerProfileTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
     private static final ValidatorFactory factory = Validation.byDefaultProvider()
         .configure()
@@ -112,7 +113,7 @@ class KubernetesAPIServerProfileTest
     @Test
     void aServerProfileRequiresItsCpuAndRam()
     {
-        KubernetesAPIBareServerProfile profile = new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), null, null, null, null, null);
+        KubernetesAPIBareServerProfile profile = new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), null, null, null, null, null, 1);
 
         assertEquals(Set.of("cpu", "ram"), violations(profile));
     }
@@ -133,11 +134,11 @@ class KubernetesAPIServerProfileTest
 
     private static KubernetesAPICloudProfile cloud()
     {
-        return new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), Country.FRANCE, Lifetime.ofYears(5));
+        return new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), Country.FRANCE, Lifetime.ofYears(5), 1);
     }
 
     private static KubernetesAPIBareServerProfile server(BareServerProfile.CPU cpu)
     {
-        return new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(4, 16), null, null, null);
+        return new KubernetesAPIBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), cpu, new BareServerProfile.RAM(4, 16), null, null, null, 1);
     }
 }

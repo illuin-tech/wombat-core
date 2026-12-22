@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.llm_openrouter.cost;
 
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
@@ -22,7 +24,7 @@ import tech.illuin.wombat.core.term.TermResolution.Match;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.core.term.Vocabulary;
 import tech.illuin.wombat.module.llm_metrics.cost.LLMSpendServiceCost;
-import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterProfile;
 
@@ -51,19 +53,19 @@ class LLMOpenRouterCostResolverTest
     private static final Currency USD = Currency.getInstance("USD");
     private static final TimeRange RANGE = new TimeRange(Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-01T01:00:00Z"));
 
-    private final LLMOpenRouterCostResolver resolver = new LLMOpenRouterCostResolver(new Prices(TermResolver.DIRECT));
+    private final LLMOpenRouterCostResolver resolver = new LLMOpenRouterCostResolver(new Prices(TermResolver.DIRECT), LLMOpenRouterModule.TYPE);
 
     @Test
     void accept_assetsWithAnLLMProfile()
     {
         assertTrue(this.resolver.accept(asset()));
-        assertFalse(this.resolver.accept(new LLMOpenRouterAsset(AssetIdentity.of("a", "env", LLMOpenRouterModule.TYPE), null, null, SecretKey.of("K"), null)));
+        assertFalse(this.resolver.accept(Asset.of(AssetIdentity.of("a", "env", LLMOpenRouterModule.TYPE), LLMOpenRouterModule.TYPE, new NotAnLLMProfile(), new LLMOpenRouterSettings(null, null, SecretKey.of("K")))));
     }
 
     @Test
     void resolve_pricesEachKindOfTokenAtItsPricePerMillion()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(SONNET, service(SONNET, TokenUsage.of(INPUT, 182_000).with(CACHED_INPUT, 120_000).with(OUTPUT, 9_400)))));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(SONNET, service(SONNET, TokenUsage.of(INPUT, 182_000).with(CACHED_INPUT, 120_000).with(OUTPUT, 9_400)))));
 
         /* 62,000 uncached input tokens at $3, 120,000 cached at $0.30 and 9,400 output at $15 per million */
         LLMOpenRouterServiceCost sonnet = (LLMOpenRouterServiceCost) cost.serviceCosts().getFirst();
@@ -80,7 +82,7 @@ class LLMOpenRouterCostResolverTest
     @Test
     void resolve_pricesCachedInputAsInput_whenTheModelHasNoCachePrice()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(QWEN, service(QWEN, TokenUsage.of(INPUT, 1_000_000).with(CACHED_INPUT, 500_000).with(OUTPUT, 1_000_000)))));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(QWEN, service(QWEN, TokenUsage.of(INPUT, 1_000_000).with(CACHED_INPUT, 500_000).with(OUTPUT, 1_000_000)))));
 
         /* 1,000,000 input tokens at $0.08 and 1,000,000 output at $0.28 per million */
         assertEquals(0.36, usd(cost.cost()), 1e-9);
@@ -89,7 +91,7 @@ class LLMOpenRouterCostResolverTest
     @Test
     void resolve_sumsTheServices_andLeavesOutTheModelsTheCatalogDoesNotPrice()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(
             SONNET, service(SONNET, TokenUsage.of(OUTPUT, 1_000_000)),
             QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1_000_000)),
             "openrouter/auto", service("openrouter/auto", TokenUsage.of(OUTPUT, 1_000_000)),
@@ -110,7 +112,7 @@ class LLMOpenRouterCostResolverTest
     @Test
     void resolve_pricesAVariantAtItsOwnPrice_andNeverAsItsModel()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(
             SONNET + ":batch", service(SONNET + ":batch", TokenUsage.of(OUTPUT, 1_000_000)),
             QWEN + ":batch", service(QWEN + ":batch", TokenUsage.of(OUTPUT, 1_000_000))
         )));
@@ -135,8 +137,8 @@ class LLMOpenRouterCostResolverTest
         });
         Map<String, LLMServiceActivity> services = Map.of("claude-sonnet-4-5", anthropic, "guessed", guessed);
 
-        AssetCost untranslated = (AssetCost) this.resolver.resolve(asset(), activity(services));
-        AssetCost translated = (AssetCost) new LLMOpenRouterCostResolver(translating).resolve(asset(), activity(services));
+        AssetCost untranslated = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(services));
+        AssetCost translated = (AssetCost) new LLMOpenRouterCostResolver(translating, LLMOpenRouterModule.TYPE).resolve(asset().identity(), asset().profile(), asset().settings(), activity(services));
 
         assertTrue(untranslated.serviceCosts().isEmpty());
         assertEquals(
@@ -162,7 +164,7 @@ class LLMOpenRouterCostResolverTest
             default -> TermResolver.DIRECT.resolve(term, target);
         });
 
-        AssetCost cost = (AssetCost) new LLMOpenRouterCostResolver(approximating).resolve(asset(), activity(Map.of("undated", undated, "offered", offered)));
+        AssetCost cost = (AssetCost) new LLMOpenRouterCostResolver(approximating, LLMOpenRouterModule.TYPE).resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of("undated", undated, "offered", offered)));
 
         assertEquals(List.of("undated"), cost.serviceCosts().stream().map(ServiceCost::serviceId).toList());
         assertEquals(
@@ -174,7 +176,7 @@ class LLMOpenRouterCostResolverTest
     @Test
     void resolve_hasNoCost_whenNoServiceIsPriced()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of("mistral/unknown", service("mistral/unknown", TokenUsage.of(OUTPUT, 1)))));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of("mistral/unknown", service("mistral/unknown", TokenUsage.of(OUTPUT, 1)))));
 
         assertEquals(Money.NONE, cost.cost());
         assertTrue(cost.serviceCosts().isEmpty());
@@ -190,11 +192,9 @@ class LLMOpenRouterCostResolverTest
         return new LLMActivityData(ActivityRegime.MEASURED, RANGE, services);
     }
 
-    private static LLMOpenRouterAsset asset()
+    private static Asset asset()
     {
-        return new LLMOpenRouterAsset(
-            AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), null, null, SecretKey.of("K"), new LLMOpenRouterProfile(FRANCE, null, null, null)
-        );
+        return Asset.of(AssetIdentity.of("openrouter", "prod", LLMOpenRouterModule.TYPE), LLMOpenRouterModule.TYPE, new LLMOpenRouterProfile(FRANCE, null, null, null), new LLMOpenRouterSettings(null, null, SecretKey.of("K")));
     }
 
     /* What OpenRouter billed is what the service cost: the list price only stands in for a spend not reported */
@@ -205,7 +205,7 @@ class LLMOpenRouterCostResolverTest
             ModelProviderId.of(VOCABULARY, "anthropic"), ModelId.of(VOCABULARY, SONNET), FRANCE, TokenUsage.of(OUTPUT, 1_000_000), 1, Money.of(12.5, "USD")
         );
 
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(SONNET, billed, QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1_000_000)))));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(SONNET, billed, QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1_000_000)))));
 
         assertEquals(12.5 + 0.28, usd(cost.cost()), 1e-9);
         assertInstanceOf(LLMSpendServiceCost.class, cost.serviceCosts().stream().filter(service -> service.serviceId().equals(SONNET)).findFirst().orElseThrow());
@@ -216,7 +216,7 @@ class LLMOpenRouterCostResolverTest
     @Test
     void resolve_keepsTheCurrenciesOfTheCostApart()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of(
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(
             "mixed/model", service("mixed/model", TokenUsage.of(INPUT, 1_000_000).with(OUTPUT, 1_000_000)),
             QWEN, service(QWEN, TokenUsage.of(OUTPUT, 1_000_000))
         )));
@@ -270,4 +270,7 @@ class LLMOpenRouterCostResolverTest
             return price(Money.of(perMillion, "USD"));
         }
     }
+
+    /** A profile the resolver cannot price: not an LLM one. */
+    private record NotAnLLMProfile() implements Profile {}
 }

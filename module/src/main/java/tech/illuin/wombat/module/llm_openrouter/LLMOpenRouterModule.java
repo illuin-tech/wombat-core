@@ -1,11 +1,11 @@
 package tech.illuin.wombat.module.llm_openrouter;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
@@ -42,13 +42,13 @@ public class LLMOpenRouterModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
-        return Optional.of(LLMOpenRouterAsset.class);
+        return Optional.of(LLMOpenRouterProfile.class);
     }
 
     @Override
-    public Optional<Class<? extends ModuleSettings>> settingsClass()
+    public Optional<Class<? extends Settings>> settingsClass()
     {
         return Optional.of(LLMOpenRouterSettings.class);
     }
@@ -63,10 +63,12 @@ public class LLMOpenRouterModule implements WombatModule
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
         return Optional.of((services, asset) -> {
-            LLMOpenRouterAsset openRouterAsset = (LLMOpenRouterAsset) asset;
+            LLMOpenRouterSettings settings = (LLMOpenRouterSettings) asset.settings();
+            if (settings.managementKey() == null)
+                throw new IllegalArgumentException("Asset " + asset.identity().id() + " sets no managementKey");
             return new LLMOpenRouterActivityResolver(OpenRouterClientConfig.create(
-                openRouterAsset.resolvedSettings(settings(services)),
-                services.secrets().requireAsync(openRouterAsset.managementKey().value())
+                settings.over(settings(services)),
+                services.secrets().requireAsync(settings.managementKey().value())
             ), services.terms());
         });
     }

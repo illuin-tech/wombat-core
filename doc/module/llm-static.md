@@ -30,7 +30,7 @@ The year is an average one: a model holds its volume over any 365-day year when 
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.llm-static` (`LLMStaticAsset`) with a static profile configuration (`LLMStaticProfile`).
+The module registers the asset type `tech.illuin.wombat-module.llm-static` with a static profile configuration (`LLMStaticProfile`).
 
 For cross-cutting data formats such as `Duration`, `Country`, `ModelProviderId`, `ModelId`, `ZoneId`, `ApplicabilityFilter`, `Curve`, and `Smoothing`, refer to the [Generic Type Glossary](../type-glossary.md).
 

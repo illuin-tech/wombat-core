@@ -8,12 +8,15 @@ import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.kubernetes.CPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ClusterInfo;
-import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticAsset;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticProfile;
 import tech.illuin.wombat.module.kubernetes_static.scenario.evaluator.CompositeScenarioEvaluator;
 import tech.illuin.wombat.module.kubernetes_static.scenario.evaluator.ScenarioEvaluator;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -44,17 +47,26 @@ public class KubernetesStaticActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KubernetesStaticAsset;
+        return asset.profile() instanceof KubernetesStaticProfile;
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter)
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<Profile> profile, Settings settings, TimeRange range, AssetFilter filter)
     {
-        KubernetesStaticAsset staticAsset = (KubernetesStaticAsset) asset;
-        KubernetesStaticProfile profile = staticAsset.profile();
-        Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(asset);
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<KubernetesStaticProfile> version : profile.as(KubernetesStaticProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
 
-        String assetId = asset.identity().id();
+    /**
+     * Resolves the activity over {@code range}, over which the asset declared {@code profile}.
+     */
+    private Optional<AssetActivity> resolve(AssetIdentity identity, KubernetesStaticProfile profile, TimeRange range, AssetFilter filter)
+    {
+        Set<String> serviceIds = filter == null ? Collections.emptySet() : filter.filterServiceIds(identity);
+
+        String assetId = identity.id();
         boolean kept = serviceIds.isEmpty() || serviceIds.contains(assetId);
         Map<String, Double> containerShares = kept ? Map.of(assetId, 1.0) : Map.of();
         Map<String, ClusterInfo> containerLocations = kept ? Map.of(assetId, new ClusterInfo(assetId, "default")) : Map.of();
@@ -86,7 +98,7 @@ public class KubernetesStaticActivityResolver implements WombatActivityResolver
             ));
         }
 
-        return Optional.of(new AssetActivity(asset.identity(), activities));
+        return Optional.of(new AssetActivity(identity, activities));
     }
 
     private static Duration resolveSamplingStep(Duration slotDuration)

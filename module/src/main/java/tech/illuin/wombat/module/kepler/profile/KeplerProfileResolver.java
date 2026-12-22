@@ -5,24 +5,26 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile.CPU;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile.GPU;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerBareServerProfile;
 import tech.illuin.wombat.module.kepler.KeplerInferredProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
-import tech.illuin.wombat.module.kubernetes_api.profile.InferredBareServerProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileInference;
-import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
 import tech.illuin.wombat.module.kubernetes_api.profile.ResourceAmount;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +38,8 @@ import static tech.illuin.wombat.module.service.prometheus.PrometheusVectors.mat
  * nodes after their capacity from kube-state-metrics, then Kepler tells their CPUs and GPUs. Without kube-state-metrics,
  * the nodes are sized after Kepler's CPUs alone, their memory assumed.
  * <p>
- * The profile is kept for {@code ttl}, so that evaluations do not each query Prometheus. A failed inference is not kept,
- * and is attempted again on the next evaluation.
+ * Inferred on each call. Its nodes are bare servers whatever they run on, Kepler reading hardware energy meters: nodes
+ * of a known cloud instance type are sized after their capacity too.
  */
 public final class KeplerProfileResolver implements WombatProfileResolver
 {
@@ -45,9 +47,6 @@ public final class KeplerProfileResolver implements WombatProfileResolver
     private final ClusterInventory inventory;
     private final String selector;
     private final KubernetesProfileInference inference;
-    private final Duration ttl;
-    private final Clock clock;
-    private Inferred inferred;
 
     private static final String CPU_INFO = "count by (node_name, model_name, physical_id, core_id) (kepler_node_cpu_info{%s})";
     private static final String GPU_INFO = "count by (node_name, gpu_name) (kepler_node_gpu_info{%s})";
@@ -60,88 +59,63 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      */
     public KeplerProfileResolver(PrometheusClient client, String selector)
     {
-        this(client, new KeplerClusterInventory(client, selector), selector, new KubernetesProfileInference(), KubernetesProfileResolver.DEFAULT_TTL, Clock.systemUTC());
+        this(client, new KeplerClusterInventory(client, selector), selector, new KubernetesProfileInference(false));
     }
 
     public KeplerProfileResolver(
         PrometheusClient client,
         ClusterInventory inventory,
         String selector,
-        KubernetesProfileInference inference,
-        Duration ttl,
-        Clock clock
+        KubernetesProfileInference inference
     ) {
         this.client = client;
         this.inventory = inventory;
         this.selector = selector;
         this.inference = inference;
-        this.ttl = ttl;
-        this.clock = clock;
     }
 
-    /**
-     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
-     * picked up once the asset is refreshed, which chooses its profile resolver again.
-     */
     @Override
     public boolean accept(Asset asset)
     {
-        return asset.profile() instanceof KeplerInferredProfile;
+        return asset.settings() instanceof KeplerSettings;
     }
 
     /**
-     * @return the inferred profile of an asset declaring a {@link KeplerInferredProfile}, the declared profile of an
-     * asset edited to declare one and not refreshed yet
+     * @param declared the {@link KeplerInferredProfile} the asset declares
+     * @return the profile inferred within the namespaces of {@code settings}
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public ResolvedProfile resolve(AssetIdentity identity, InferableProfile declared, Settings settings) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof KeplerInferredProfile hints))
-            return asset.profile();
-
-        Set<String> namespaces = ((KeplerAsset) asset).namespaces();
-        Instant now = this.clock.instant();
-        if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
-            return this.inferred.profile();
-
-        ServerProfile profile = this.infer(hints, namespaces);
-        this.inferred = new Inferred(hints, namespaces, profile, now.plus(this.ttl));
-        return profile;
+        return this.infer((KeplerInferredProfile) declared, ((KeplerSettings) settings).namespaces());
     }
 
-    private ServerProfile infer(KeplerInferredProfile hints, Set<String> namespaces) throws ProfileInferenceException
+    private ResolvedProfile infer(KeplerInferredProfile hints, Set<String> namespaces) throws ProfileInferenceException
     {
         Map<String, KeplerNodeHardware> nodes = this.readHardware();
         Optional<Map.Entry<KeplerNodeHardware, Long>> dominant = KeplerNodeHardware.dominant(nodes);
 
         try {
-            ServerProfile profile = this.inference.infer(this.inventory, namespaces, hints);
-            if (!(profile instanceof InferredBareServerProfile sized) || dominant.isEmpty())
-                return profile;
+            ResolvedProfile resolved = this.inference.infer(this.inventory, namespaces, hints);
+            // A bare server, the inference ruling out cloud instances
+            BareServerProfile sized = (BareServerProfile) resolved.profile();
+            if (dominant.isEmpty())
+                return kepler(sized, sized.cpu(), sized.gpu(), resolved.origin(), resolved.warnings());
 
             KeplerNodeHardware hardware = dominant.get().getKey();
-            List<String> warnings = new ArrayList<>(sized.warnings());
+            List<String> warnings = new ArrayList<>(resolved.warnings());
             warnings.addAll(mixedHardware(dominant.get().getValue(), nodes.size()));
             /* The most common capacity and the most common hardware may be of different nodes */
             if (hardware.processors() != sized.cpu().vcpu())
             {
-                logger.info("Not refining the inferred profile of {} vCPU with the hardware Kepler reads on most nodes: {}", sized.cpu().vcpu(), hardware);
+                logger.debug("Not refining the inferred profile of {} vCPU with the hardware Kepler reads on most nodes: {}", sized.cpu().vcpu(), hardware);
                 warnings.add("The CPUs Kepler reads on most nodes (" + hardware.processors() + " logical) are not those of the nodes profiled ("
                     + sized.cpu().vcpu() + " vCPU): the processors are sized after the nodes' capacity");
-                return new KeplerInferredServerProfile(sized.location(), sized.lifespan(), sized.cpu(), sized.ram(), null, sized.nodeCount(), sized.origin(), warnings);
+                return kepler(sized, sized.cpu(), null, resolved.origin(), warnings);
             }
 
-            logger.info("Refining the inferred profile with the hardware Kepler reads: {}", hardware);
-            return new KeplerInferredServerProfile(
-                sized.location(),
-                sized.lifespan(),
-                hardware.cpu(sized.cpu()),
-                sized.ram(),
-                hardware.gpu(),
-                sized.nodeCount(),
-                sized.origin(),
-                warnings
-            );
+            logger.debug("Refining the inferred profile with the hardware Kepler reads: {}", hardware);
+            return kepler(sized, hardware.cpu(sized.cpu()), hardware.gpu(), resolved.origin(), warnings);
         }
         catch (ProfileInferenceException e) {
             if (dominant.isEmpty())
@@ -154,7 +128,7 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      * Sized like a quota without memory in kubernetes-api's inference: the logical CPUs, at
      * KubernetesProfileInference.DEFAULT_MEMORY_BYTES_PER_CORE each.
      */
-    private ServerProfile fromKepler(KeplerInferredProfile hints, KeplerNodeHardware hardware, long nodeCount, int allNodes, String reason)
+    private ResolvedProfile fromKepler(KeplerInferredProfile hints, KeplerNodeHardware hardware, long nodeCount, int allNodes, String reason)
     {
         Country location = hints.location() != null ? hints.location() : KubernetesProfileInference.DEFAULT_LOCATION;
         Lifetime lifespan = hints.lifespan() != null ? hints.lifespan() : KubernetesProfileInference.DEFAULT_LIFESPAN;
@@ -167,21 +141,13 @@ public final class KeplerProfileResolver implements WombatProfileResolver
         warnings.add("Node capacity unknown, kube-state-metrics telling none: the CPUs Kepler reads are used, with 4 GiB of memory per logical CPU assumed");
         warnings.add(UNKNOWN_DISKS);
 
-        InferredBareServerProfile sized = InferredBareServerProfile.of(
+        ResolvedProfile resolved = KubernetesProfileInference.bareServer(
             new ResourceAmount(hardware.processors(), hardware.processors() * KubernetesProfileInference.DEFAULT_MEMORY_BYTES_PER_CORE),
             location, lifespan, (int) nodeCount, KeplerProfileOrigin.KEPLER_CPU_INFO, warnings
         );
-        logger.info("Inferred a bare server profile from the CPUs Kepler reads on {} node(s), the nodes' capacity being unknown ({}): {}", nodeCount, reason, hardware);
-        return new KeplerInferredServerProfile(
-            location,
-            lifespan,
-            hardware.cpu(sized.cpu()),
-            sized.ram(),
-            hardware.gpu(),
-            sized.nodeCount(),
-            sized.origin(),
-            sized.warnings()
-        );
+        BareServerProfile sized = (BareServerProfile) resolved.profile();
+        logger.debug("Inferred a bare server profile from the CPUs Kepler reads on {} node(s), the nodes' capacity being unknown ({}): {}", nodeCount, reason, hardware);
+        return kepler(sized, hardware.cpu(sized.cpu()), hardware.gpu(), resolved.origin(), resolved.warnings());
     }
 
     private Map<String, KeplerNodeHardware> readHardware() throws ProfileInferenceException
@@ -202,16 +168,15 @@ public final class KeplerProfileResolver implements WombatProfileResolver
         return List.of("Nodes' CPUs and GPUs are of several kinds, only the most common one is profiled (" + nodeCount + " out of " + allNodes + " nodes)");
     }
 
-    /* Keyed by the hints and namespaces the inference was made for, which an asset update may change. */
-    private record Inferred(
-        KeplerInferredProfile hints,
-        Set<String> namespaces,
-        ServerProfile profile,
-        Instant expiry
-    ) {
-        boolean matches(KeplerInferredProfile hints, Set<String> namespaces)
-        {
-            return this.hints.equals(hints) && this.namespaces.equals(namespaces);
-        }
+    /**
+     * @return {@code sized} as one of Kepler's own profiles, with the processors and GPUs given
+     */
+    private static ResolvedProfile kepler(BareServerProfile sized, CPU cpu, GPU gpu, ProfileOrigin origin, List<String> warnings)
+    {
+        return new ResolvedProfile(
+            new KeplerBareServerProfile(sized.location(), sized.lifespan(), cpu, sized.ram(), sized.ssd(), sized.hdd(), gpu, sized.nodeCount()),
+            origin,
+            warnings
+        );
     }
 }

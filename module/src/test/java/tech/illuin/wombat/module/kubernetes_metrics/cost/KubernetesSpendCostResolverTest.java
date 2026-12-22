@@ -29,14 +29,14 @@ class KubernetesSpendCostResolverTest
     private static final AssetType TYPE = AssetType.of("tech.illuin", "wombat-module", "kubernetes-api", ActivityRegime.MEASURED, ServiceFamily.KUBERNETES_CONTAINER);
     private static final TimeRange RANGE = new TimeRange(Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-01T01:00:00Z"));
 
-    private final KubernetesSpendCostResolver resolver = new KubernetesSpendCostResolver();
+    private final KubernetesSpendCostResolver resolver = new KubernetesSpendCostResolver(TYPE);
 
     @Test
     void resolve_pricesEachContainerAtItsSpend()
     {
         Map<String, Money> spend = Map.of("api", Money.of(0.12, "EUR"), "worker", Money.of(0.03, "USD"));
 
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(spend));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(spend));
 
         assertTrue(this.resolver.accept(asset()));
         assertEquals(Money.of(0.12, "EUR").plus(Money.of(0.03, "USD")), cost.cost());
@@ -47,7 +47,7 @@ class KubernetesSpendCostResolverTest
     @Test
     void resolve_hasNoCost_whenNoContainerReportsASpend()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(), activity(Map.of()));
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of()));
 
         assertEquals(Money.NONE, cost.cost());
         assertEquals(List.of("The sources of asset cluster report no spend: it has no cost"), cost.warnings());

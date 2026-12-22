@@ -11,18 +11,25 @@ import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
+import tech.illuin.wombat.module.llm_vertexai.LLMVertexAISettings;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleClient;
 import tech.illuin.wombat.module.llm_vertexai.connector.GoogleRegion;
 import tech.illuin.wombat.module.llm_vertexai.connector.model.GoogleQueryResponse;
+import tech.illuin.wombat.core.activity.commons.ActivityData;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.ArrayList;
+import java.util.List;
 
 import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
@@ -41,16 +48,28 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMVertexAIAsset;
+        return asset.settings() instanceof LLMVertexAISettings;
     }
 
+    /**
+     * Queries the usage in the scope of {@code settings} once per models the asset had over {@code range}, over the slots
+     * they applied to.
+     */
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<Profile> profile, Settings settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        LLMVertexAIAsset vertexAsset = (LLMVertexAIAsset) asset;
-        LLMVertexAIProfile profile = vertexAsset.profile();
+        requireBounded(identity, range);
+        String resourceName = ((LLMVertexAISettings) settings).resourceName();
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<LLMVertexAIProfile> version : profile.as(LLMVertexAIProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), resourceName, version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
 
-        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
+    private Optional<AssetActivity> resolve(AssetIdentity identity, LLMVertexAIProfile profile, String resourceName, TimeRange range, AssetFilter filter) throws WombatActivityException
+    {
+
+        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
         Set<String> models = new HashSet<>(profile.models());
         if (!filteredServiceIds.isEmpty())
         {
@@ -62,31 +81,29 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
                 return Optional.empty();
         }
 
-        requireBounded(asset, range);
-
         List<TimeRange> slots = range.split();
         if (slots.isEmpty())
             return Optional.empty();
 
-        Map<String, ModelUsage> usage = this.usage(vertexAsset, range, models);
+        Map<String, ModelUsage> usage = this.usage(identity, resourceName, range, models);
 
         List<ActivityData> activities = slots.stream()
-            .map(slot -> activity(vertexAsset, slot, usage, models))
+            .map(slot -> activity(profile, slot, usage, models))
             .flatMap(Optional::stream)
             .toList();
 
-        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(asset.identity(), activities));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
     }
 
-    private static void requireBounded(Asset asset, TimeRange range) throws WombatActivityException
+    private static void requireBounded(AssetIdentity identity, TimeRange range) throws WombatActivityException
     {
         if (range.start().equals(Instant.MIN) || range.end().equals(Instant.MAX))
-            throw new WombatActivityException("Google usage cannot be queried over an unbounded range for asset " + asset.identity().id());
+            throw new WombatActivityException("Google usage cannot be queried over an unbounded range for asset " + identity.id());
     }
 
-    private Map<String, ModelUsage> usage(LLMVertexAIAsset asset, TimeRange range, Set<String> models) throws WombatActivityException
+    private Map<String, ModelUsage> usage(AssetIdentity identity, String resourceName, TimeRange range, Set<String> models) throws WombatActivityException
     {
-        String assetId = asset.identity().id();
+        String assetId = identity.id();
         String filter = buildFilter(models);
         String period = range.resolution().toSeconds() + "s";
 
@@ -97,7 +114,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         try {
             do {
                 GoogleQueryResponse response = this.client.query(
-                    asset.resourceName(),
+                    resourceName,
                     filter,
                     range.start().toString(),
                     range.end().toString(),
@@ -191,9 +208,8 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
             .sum();
     }
 
-    private static Optional<ActivityData> activity(LLMVertexAIAsset asset, TimeRange slot, Map<String, ModelUsage> usage, Set<String> models)
+    private static Optional<ActivityData> activity(LLMVertexAIProfile profile, TimeRange slot, Map<String, ModelUsage> usage, Set<String> models)
     {
-        LLMVertexAIProfile profile = asset.profile();
         Map<String, LLMServiceActivity> services = new LinkedHashMap<>();
         Set<String> resolvedModels = models.isEmpty() ? usage.keySet() : models;
         resolvedModels.stream().sorted().forEach(model -> {
@@ -212,7 +228,7 @@ public class LLMVertexAIActivityResolver implements WombatActivityResolver
         });
         return services.isEmpty()
             ? Optional.empty()
-            : Optional.of(new LLMActivityData(asset.type().regime(), slot, services))
+            : Optional.of(new LLMActivityData(LLMVertexAIModule.TYPE.regime(), slot, services))
         ;
     }
 

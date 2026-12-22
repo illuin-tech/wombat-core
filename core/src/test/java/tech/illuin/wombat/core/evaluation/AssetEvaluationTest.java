@@ -1,7 +1,8 @@
 package tech.illuin.wombat.core.evaluation;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.evaluation.cost.commons.AssetCost;
@@ -16,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AssetEvaluationTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
 
     private static final AssetIdentity IDENTITY = AssetIdentity.of("chatbot", "prod", "tech.illuin.wombat-module.llm-static");
 
@@ -26,8 +27,8 @@ class AssetEvaluationTest
         JsonNode impact = this.objectMapper.valueToTree(new AssetImpact(IDENTITY, Footprint.sum(List.of()), List.of(), ImpactProvider.ECOLOGITS, null));
         JsonNode cost = this.objectMapper.valueToTree(new AssetCost(IDENTITY, Money.of(12.5, "EUR"), List.of(), null));
 
-        assertEquals("IMPACT", impact.get("type").asText());
-        assertEquals("COST", cost.get("type").asText());
+        assertEquals("IMPACT", impact.get("type").asString());
+        assertEquals("COST", cost.get("type").asString());
         assertEquals(12.5, cost.get("cost").get("EUR").asDouble());
     }
 
@@ -48,7 +49,7 @@ class AssetEvaluationTest
         assertEquals(List.of(), new AssetCost(IDENTITY, null, List.of(), null).warnings());
         assertEquals(Money.NONE, new AssetCost(IDENTITY, null, List.of(), null).cost());
         assertEquals(List.of(), impact.warnings());
-        assertEquals("Service a is left out of the cost", this.objectMapper.valueToTree(warned).get("warnings").get(0).asText());
+        assertEquals("Service a is left out of the cost", this.objectMapper.valueToTree(warned).get("warnings").get(0).asString());
         assertEquals(warned, this.objectMapper.readValue(this.objectMapper.writeValueAsString(warned), AssetCost.class));
     }
 }

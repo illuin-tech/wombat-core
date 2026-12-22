@@ -5,13 +5,13 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
-import tech.illuin.wombat.core.asset.PatchableAsset;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.source.AssetMonitor;
+import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Vocabulary;
@@ -57,16 +57,15 @@ public final class WombatCore implements AutoCloseable
 
         switch (module.type())
         {
-            case AssetType type when module.assetClass().isEmpty() ->
-                throw new IllegalArgumentException("Module " + type.name() + " defines an asset-type but no asset class");
-            case AssetType type when module.profileResolver().isPresent() && !PatchableAsset.class.isAssignableFrom(module.assetClass().get()) ->
-                throw new IllegalArgumentException(
-                    "Module " + type.name() + " provides a profile-resolver but its asset class " + module.assetClass().get().getSimpleName() + " is not a PatchableAsset"
-                );
-            case FamilyType type when module.assetClass().isPresent() ->
-                throw new IllegalArgumentException("Module " + type.name() + " serves family " + type.family() + " but declares an asset class");
+            case AssetType type when module.profileClass().isEmpty() ->
+                throw new IllegalArgumentException("Module " + type.name() + " defines an asset-type but no profile class");
+            case FamilyType type when module.profileClass().isPresent() ->
+                throw new IllegalArgumentException("Module " + type.name() + " serves family " + type.family() + " but declares a profile class");
             default -> {}
         }
+        // The monitor resolves profiles on the heartbeat of the assets it polls, the only ones that can be inferred
+        if (module.profileResolver().isPresent() && module.settingsClass().filter(Monitorable.class::isAssignableFrom).isEmpty())
+            throw new IllegalArgumentException("Module " + name + " provides a profile-resolver but its settings are not " + Monitorable.class.getSimpleName());
 
         Optional<Referential> referential = module.referential().map(factory -> factory.create(this.services));
         Optional<Vocabulary> vocabulary = referential.map(Referential::vocabulary);
@@ -97,10 +96,15 @@ public final class WombatCore implements AutoCloseable
                 factory -> monitor.register(module.type(), factory),
                 () -> logger.debug("Skipping monitor registration for module {}", module.type().name())
             );
+            module.profileResolver().ifPresent(factory -> monitor.registerProfileResolver(module.type(), factory));
         }
         return monitor;
     }
 
+    /**
+     * Each part of a range is resolved and evaluated with the profile its asset had then, which the
+     * {@link tech.illuin.wombat.core.context.VersionHistory} of the services tells.
+     */
     public AssetEvaluator createEvaluator()
     {
         logger.info("Creating wombat impact-calculator out of {} registered modules", this.modules.size());
@@ -111,7 +115,6 @@ public final class WombatCore implements AutoCloseable
             module.activityResolver().ifPresent(factory -> calculator.registerActivityResolver(module.type(), factory));
             module.impactResolver().ifPresent(factory -> calculator.registerImpactResolver(module.type(), factory));
             module.costResolver().ifPresent(factory -> calculator.registerCostResolver(module.type(), factory));
-            module.profileResolver().ifPresent(factory -> calculator.registerProfileResolver(module.type(), factory));
         }
 
         return calculator;

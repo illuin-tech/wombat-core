@@ -3,13 +3,10 @@ package tech.illuin.wombat.module.llm_anthropic.connector;
 import feign.Request;
 import feign.Response;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
-import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.secret.EnvironmentSecretResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport;
 
 import java.nio.charset.StandardCharsets;
@@ -19,7 +16,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
 
 class AnthropicClientConfigTest
 {
@@ -57,10 +53,7 @@ class AnthropicClientConfigTest
                 .build();
         };
 
-        LLMAnthropicAsset asset = new LLMAnthropicAsset(
-            AssetIdentity.of("claude", "prod", LLMAnthropicModule.TYPE), null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"),
-            new LLMAnthropicProfile(FRANCE, 500, null, null, null)
-        );
+        LLMAnthropicSettings asset = new LLMAnthropicSettings(null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"));
         EnvironmentSecretResolver secrets = new EnvironmentSecretResolver(Map.of(EnvironmentSecretResolver.PREFIX + "ANTHROPIC_ADMIN_KEY", "sk-ant-admin-test")::get);
         AnthropicAdminClient client = AnthropicClientConfig.create(asset, secrets, http);
 
@@ -94,7 +87,7 @@ class AnthropicClientConfigTest
     {
         AtomicReference<Request> captured = new AtomicReference<>();
         Map<String, String> environment = new HashMap<>(Map.of(EnvironmentSecretResolver.PREFIX + "ANTHROPIC_ADMIN_KEY", "sk-ant-admin-first"));
-        AnthropicAdminClient client = AnthropicClientConfig.create(asset(), new EnvironmentSecretResolver(environment::get), http(captured));
+        AnthropicAdminClient client = AnthropicClientConfig.create(settings(), new EnvironmentSecretResolver(environment::get), http(captured));
 
         usageReport(client);
         assertEquals(List.of("sk-ant-admin-first"), List.copyOf(captured.get().headers().get("x-api-key")));
@@ -109,7 +102,7 @@ class AnthropicClientConfigTest
     {
         AtomicReference<Request> captured = new AtomicReference<>();
         Map<String, String> environment = new HashMap<>(Map.of(EnvironmentSecretResolver.PREFIX + "ANTHROPIC_ADMIN_KEY", "sk-ant-admin-first"));
-        AnthropicAdminClient client = AnthropicClientConfig.create(asset(), new EnvironmentSecretResolver(environment::get), http(captured));
+        AnthropicAdminClient client = AnthropicClientConfig.create(settings(), new EnvironmentSecretResolver(environment::get), http(captured));
 
         environment.clear();
 
@@ -137,11 +130,8 @@ class AnthropicClientConfigTest
         };
     }
 
-    private static LLMAnthropicAsset asset()
+    private static LLMAnthropicSettings settings()
     {
-        return new LLMAnthropicAsset(
-            AssetIdentity.of("claude", "prod", LLMAnthropicModule.TYPE), null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"),
-            new LLMAnthropicProfile(FRANCE, 500, null, null, null)
-        );
+        return new LLMAnthropicSettings(null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"));
     }
 }

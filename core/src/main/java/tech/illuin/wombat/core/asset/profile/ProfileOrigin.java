@@ -4,15 +4,19 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * Where an evaluated profile comes from: {@link #DECLARED} by the user, or else what the module inferring it read it
- * from, each module defining its own origins (e.g. as an enum implementing this interface).
+ * from, each module defining its own origins (e.g. as an enum implementing this interface), {@link #INFERRED} when it
+ * tells none finer.
  * <p>
  * Origins are told apart by their {@link #name()}. They are serialized as a {@link Description}, so that whoever reads
- * an evaluation can show an origin without knowing the module defining it.
+ * an evaluation can show an origin without knowing the module defining it, and read back as a {@link RecordedOrigin}.
  */
 public interface ProfileOrigin
 {
     /** Declared by the user. */
-    ProfileOrigin DECLARED = Declared.DECLARED;
+    ProfileOrigin DECLARED = Core.DECLARED;
+
+    /** Inferred by the asset's module, which tells nothing finer. */
+    ProfileOrigin INFERRED = Core.INFERRED;
 
     String name();
 
@@ -37,15 +41,16 @@ public interface ProfileOrigin
      */
     record Description(String name, String label, String description) {}
 
-    enum Declared implements ProfileOrigin
+    enum Core implements ProfileOrigin
     {
-        DECLARED("Declared", "The server profile is the one declared on the asset"),
+        DECLARED("Declared", "The profile is the one declared on the asset"),
+        INFERRED("Inferred", "The profile is inferred by the asset's module"),
         ;
 
         private final String label;
         private final String description;
 
-        Declared(String label, String description)
+        Core(String label, String description)
         {
             this.label = label;
             this.description = description;

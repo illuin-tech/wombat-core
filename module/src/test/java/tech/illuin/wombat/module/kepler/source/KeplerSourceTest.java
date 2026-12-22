@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.kepler.source;
 
+import tech.illuin.wombat.core.asset.Asset;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
@@ -10,13 +11,13 @@ import org.mockito.ArgumentCaptor;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.source.Period;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.module.kepler.KeplerModule;
 import tech.illuin.wombat.module.kepler.KeplerBareServerProfile;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
@@ -46,8 +47,8 @@ import static tech.illuin.wombat.core.activity.commons.PowerComponent.MEMORY;
 import static tech.illuin.wombat.core.activity.commons.PowerComponent.PLATFORM;
 import static tech.illuin.wombat.core.activity.commons.PowerState.ACTIVE_ONLY;
 import static tech.illuin.wombat.core.activity.commons.PowerState.IDLE_ONLY;
-import static tech.illuin.wombat.module.kepler.KeplerAsset.PowerMode.REPORTED;
-import static tech.illuin.wombat.module.kepler.KeplerAsset.PowerMode.WITH_IDLE_SHARE;
+import static tech.illuin.wombat.module.kepler.KeplerSettings.PowerMode.REPORTED;
+import static tech.illuin.wombat.module.kepler.KeplerSettings.PowerMode.WITH_IDLE_SHARE;
 
 class KeplerSourceTest
 {
@@ -58,7 +59,7 @@ class KeplerSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
 
         KubernetesData worker = data.get("worker");
         assertEquals("shop", worker.namespace());
@@ -76,7 +77,7 @@ class KeplerSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED)));
 
         assertEquals(PowerDraw.of(PowerDraw.Part.of(CPU, ACTIVE_ONLY, 6.0)), data.get("worker").power());
         verify(client, never()).query(contains("kepler_node_cpu_idle_joules_total"));
@@ -95,7 +96,7 @@ class KeplerSourceTest
             series(150.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker")
         ));
 
-        KubernetesData worker = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
+        KubernetesData worker = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED))).get("worker");
 
         // core and uncore both belong to the CPU package
         assertEquals(PowerDraw.of(
@@ -117,7 +118,7 @@ class KeplerSourceTest
             series(150.0, "node_name", "n1", "pod_id", "p1", "container_name", "worker", "gpu", "0")
         ));
 
-        KubernetesData worker = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED, Set.of("psys"), null, Period.ZERO))).get("worker");
+        KubernetesData worker = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), REPORTED, Set.of("psys"), null, Period.ZERO))).get("worker");
 
         assertEquals(PowerDraw.of(PowerDraw.Part.of(PLATFORM, ACTIVE_ONLY, 9.0)), worker.power());
         verify(client, never()).query(contains("kepler_container_gpu_joules_total"));
@@ -128,7 +129,7 @@ class KeplerSourceTest
     {
         PrometheusClient client = cluster();
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of("shop"), WITH_IDLE_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of("shop"), WITH_IDLE_SHARE)));
 
         assertEquals(Set.of("worker", "sidecar"), data.keySet());
         assertEquals(6.0 + 12.0, data.get("worker").power().totalWatts(), 1e-9);
@@ -142,7 +143,7 @@ class KeplerSourceTest
             series(1, "pod_id", "p1", "pod_name", "busy-1", "pod_namespace", "shop")
         ));
 
-        Map<String, KubernetesData> data = byContainer(new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
+        Map<String, KubernetesData> data = byContainer(sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset(Set.of(), WITH_IDLE_SHARE)));
 
         assertEquals(Set.of("worker", "sidecar"), data.keySet());
     }
@@ -161,9 +162,9 @@ class KeplerSourceTest
     void source_selectsTheDeclaredZonesAndLabelsInEveryQuery() throws WombatSourceException
     {
         PrometheusClient client = cluster();
-        KeplerAsset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("package"), "cluster=\"paris\"", Period.ZERO);
+        Asset asset = asset(Set.of(), WITH_IDLE_SHARE, Set.of("package"), "cluster=\"paris\"", Period.ZERO);
 
-        new KeplerSource(client).source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
+        sample(new KeplerSource(client), HEARTBEAT, HEARTBEAT.minusSeconds(300), asset);
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, atLeastOnce()).query(queries.capture());
@@ -180,15 +181,15 @@ class KeplerSourceTest
         Request request = Request.create(Request.HttpMethod.GET, "/", Map.of(), null, StandardCharsets.UTF_8, null);
         when(client.query(anyString())).thenThrow(new FeignException.ServiceUnavailable("down", request, null, Map.of()));
         KeplerSource source = new KeplerSource(client);
-        KeplerAsset asset = asset(Set.of(), WITH_IDLE_SHARE);
+        Asset asset = asset(Set.of(), WITH_IDLE_SHARE);
 
-        assertThrows(WombatSourceException.class, () -> source.source(HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
+        assertThrows(WombatSourceException.class, () -> sample(source, HEARTBEAT, HEARTBEAT.minusSeconds(300), asset));
     }
 
     private static String powerQuery(Instant lastActivation, Period period) throws WombatSourceException
     {
         PrometheusClient client = cluster();
-        new KeplerSource(client).source(HEARTBEAT, lastActivation, asset(Set.of(), WITH_IDLE_SHARE, Set.of(), null, period));
+        sample(new KeplerSource(client), HEARTBEAT, lastActivation, asset(Set.of(), WITH_IDLE_SHARE, Set.of(), null, period));
 
         ArgumentCaptor<String> queries = ArgumentCaptor.forClass(String.class);
         verify(client, atLeastOnce()).query(queries.capture());
@@ -245,23 +246,25 @@ class KeplerSourceTest
         return new PrometheusQueryResponse.Result(metric, List.of(new TextNode("1764331200"), new TextNode(Double.toString(value))));
     }
 
-    private static KeplerAsset asset(Set<String> namespaces, KeplerAsset.PowerMode powerMode)
+    private static Asset asset(Set<String> namespaces, KeplerSettings.PowerMode powerMode)
     {
         return asset(namespaces, powerMode, Set.of(), null, Period.ZERO);
     }
 
-    private static KeplerAsset asset(Set<String> namespaces, KeplerAsset.PowerMode powerMode, Set<String> zones, String selector, Period period)
+    private static Asset asset(Set<String> namespaces, KeplerSettings.PowerMode powerMode, Set<String> zones, String selector, Period period)
     {
-        return new KeplerAsset(
-            AssetIdentity.of("cluster", "prod", KeplerModule.TYPE),
-            "http://prometheus", null, null, null, namespaces, selector, zones, powerMode, period,
-            new KeplerBareServerProfile(
+        return Asset.of(AssetIdentity.of("cluster", "prod", KeplerModule.TYPE), KeplerModule.TYPE, new KeplerBareServerProfile(
                 Country.FRANCE,
                 Lifetime.ofYears(5),
                 new BareServerProfile.CPU(2, 24, 2, null),
                 new BareServerProfile.RAM(8, 32),
-                null, null, null
-            )
-        );
+                null, null, null,
+                1
+            ), new KeplerSettings("http://prometheus", null, null, null, namespaces, selector, zones, powerMode, period));
+    }
+
+    private static List<MetricData> sample(KeplerSource source, Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    {
+        return source.source(asset.identity(), asset.profile(), asset.settings(), heartbeat, lastActivation);
     }
 }

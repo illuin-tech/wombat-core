@@ -2,7 +2,7 @@ package tech.illuin.wombat.module.openmodels;
 
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.ReferentialFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
@@ -43,7 +43,7 @@ public class OpenModelsModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends ModuleSettings>> settingsClass()
+    public Optional<Class<? extends Settings>> settingsClass()
     {
         return Optional.of(OpenModelsSettings.class);
     }

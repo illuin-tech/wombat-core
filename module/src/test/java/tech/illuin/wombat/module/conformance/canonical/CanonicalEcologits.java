@@ -1,8 +1,11 @@
 package tech.illuin.wombat.module.conformance.canonical;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tech.illuin.wombat.core.term.TermResolver;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
@@ -36,7 +39,8 @@ public final class CanonicalEcologits implements CanonicalEngine
     private final URI uri;
     private final HttpClient http;
     private final ObjectMapper mapper;
-    private final WombatEvaluationResolver resolver;
+    private final EcologitsClient client;
+    private final TermResolver terms;
     private final Map<Request, CanonicalImpacts> requests = new HashMap<>();
 
     /** Wombat sends a whole number of tokens per request and keeps floats: within 0.1% from 500 tokens per request. */
@@ -48,10 +52,10 @@ public final class CanonicalEcologits implements CanonicalEngine
         this.uri = uri;
         /* No h2c upgrade: the sidecars' servers drop the body of an upgraded POST */
         this.http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-        this.mapper = new ObjectMapper();
-        EcologitsClient client = EcologitsClientConfig.create(uri.toString(), null);
+        this.mapper = JsonMapper.builderWithJackson2Defaults().build();
+        this.client = EcologitsClientConfig.create(uri.toString(), null);
         /* Wombat estimates a model under the provider Ecologits lists it under */
-        this.resolver = new EcologitsEvaluationResolver(client, new InMemoryTermResolver().feed(List.of(new EcologitsReferential(client))));
+        this.terms = new InMemoryTermResolver().feed(List.of(new EcologitsReferential(this.client)));
     }
 
     @Override
@@ -61,9 +65,9 @@ public final class CanonicalEcologits implements CanonicalEngine
     }
 
     @Override
-    public WombatEvaluationResolver resolver()
+    public WombatEvaluationResolver resolver(AssetType type)
     {
-        return this.resolver;
+        return new EcologitsEvaluationResolver(this.client, this.terms, type);
     }
 
     @Override

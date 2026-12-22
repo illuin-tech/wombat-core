@@ -1,6 +1,6 @@
 package tech.illuin.wombat.core.evaluation.cost.commons;
 
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.AssetType;
 
 /**
@@ -13,7 +13,7 @@ public interface ServiceCost
 
     Money cost();
 
-    AssetProfile profile();
+    Profile profile();
 
     AssetType assetType();
 }

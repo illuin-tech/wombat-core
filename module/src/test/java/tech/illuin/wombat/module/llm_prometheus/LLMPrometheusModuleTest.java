@@ -1,5 +1,6 @@
 package tech.illuin.wombat.module.llm_prometheus;
 
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelId;
@@ -36,7 +37,8 @@ public class LLMPrometheusModuleTest
     void declaresThePrometheusLLMAssetType()
     {
         assertEquals(LLMPrometheusModule.TYPE, this.module.type());
-        assertEquals(Optional.of(LLMPrometheusAsset.class), this.module.assetClass());
+        assertEquals(Optional.of(LLMPrometheusProfile.class), this.module.profileClass());
+        assertEquals(Optional.of(LLMPrometheusSettings.class), this.module.settingsClass());
     }
 
     @Test
@@ -65,16 +67,13 @@ public class LLMPrometheusModuleTest
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            List.of()
+            Map.of(),
+            null
         );
     }
 
-    private static LLMPrometheusAsset asset(String username, String passwordEnv)
+    private static Asset asset(String username, String passwordEnv)
     {
-        return new LLMPrometheusAsset(
-            AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE),
-            "http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO,
-            new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q"))
-        );
+        return Asset.of(AssetIdentity.of("p", "env", LLMPrometheusModule.TYPE), LLMPrometheusModule.TYPE, new LLMPrometheusProfile(ModelProviderId.of("mistralai"), ModelId.of("m"), FRANCE, new LLMPrometheusProfile.DynamicProfile("q")), new LLMPrometheusSettings("http://prometheus", null, username, SecretKey.of(passwordEnv), Period.ZERO));
     }
 }

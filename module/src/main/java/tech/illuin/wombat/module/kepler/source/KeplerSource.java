@@ -7,6 +7,9 @@ import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.PowerState;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.Period;
@@ -14,7 +17,7 @@ import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 import tech.illuin.wombat.module.service.prometheus.model.PrometheusQueryResponse;
 
@@ -80,51 +83,58 @@ public class KeplerSource implements WombatSource
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KeplerAsset;
+        return asset.settings() instanceof KeplerSettings;
     }
 
     @Override
-    public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    public List<MetricData> source(
+        AssetIdentity identity,
+        Profile profile,
+        Settings declared,
+        Instant heartbeat,
+        Instant lastActivation
+    ) throws WombatSourceException
     {
-        KeplerAsset keplerAsset = (KeplerAsset) asset;
-        String window = window(heartbeat, lastActivation, keplerAsset.period()).toSeconds() + "s";
-        String zones = String.join("|", keplerAsset.zones().stream().sorted().toList());
-        String selector = keplerAsset.selector() == null || keplerAsset.selector().isBlank() ? "" : ", " + keplerAsset.selector();
+        KeplerSettings settings = (KeplerSettings) declared;
+        String window = window(heartbeat, lastActivation, settings.period()).toSeconds() + "s";
+        String zones = String.join("|", settings.zones().stream().sorted().toList());
+        String selector = settings.selector() == null || settings.selector().isBlank() ? "" : ", " + settings.selector();
 
-        logger.trace("Sampling Kepler metrics over {} for asset {}", window, asset.identity().id());
+        logger.trace("Sampling Kepler metrics over {} for asset {}", window, identity.id());
 
         Map<String, Pod> pods = new HashMap<>();
         Map<ContainerKey, Double> cpu;
         Map<ContainerKey, Map<PowerComponent, Double>> active;
         Map<String, Map<PowerComponent, Double>> idle;
         try {
-            for (PrometheusQueryResponse.Result result : results(this.query(PODS.formatted(selector, window), asset)))
+            for (PrometheusQueryResponse.Result result : results(this.query(PODS.formatted(selector, window), identity)))
                 pods.put(label(result, "pod_id"), new Pod(label(result, "pod_name"), label(result, "pod_namespace")));
-            cpu = byContainer(this.query(CPU.formatted(selector, window), asset));
-            active = byContainerComponent(this.query(POWER.formatted(zones, selector, window), asset), result -> ZONE_COMPONENTS.get(label(result, "zone")));
+            cpu = byContainer(this.query(CPU.formatted(selector, window), identity));
+            active = byContainerComponent(this.query(POWER.formatted(zones, selector, window), identity), result -> ZONE_COMPONENTS.get(label(result, "zone")));
             /* The platform's power holds the GPUs' */
-            if (!keplerAsset.zones().contains("psys"))
-                byContainerComponent(this.query(GPU.formatted(selector, window), asset), result -> PowerComponent.GPU)
+            if (!settings.zones().contains("psys"))
+                byContainerComponent(this.query(GPU.formatted(selector, window), identity), result -> PowerComponent.GPU)
                     .forEach((container, watts) -> active.computeIfAbsent(container, key -> new EnumMap<>(PowerComponent.class)).putAll(watts));
-            idle = keplerAsset.powerMode() == KeplerAsset.PowerMode.WITH_IDLE_SHARE
-                ? byNodeComponent(this.query(IDLE.formatted(zones, selector, window), asset))
+            idle = settings.powerMode() == KeplerSettings.PowerMode.WITH_IDLE_SHARE
+                ? byNodeComponent(this.query(IDLE.formatted(zones, selector, window), identity))
                 : Map.of();
         }
         catch (FeignException | MissingSecretException e) {
-            throw new WombatSourceException("Prometheus query failed for asset " + asset.identity().id() + ": " + e.getMessage(), e);
+            throw new WombatSourceException("Prometheus query failed for asset " + identity.id() + ": " + e.getMessage(), e);
         }
 
-        return this.outputToTarget(keplerAsset, pods, cpu, active, idle);
+        return this.outputToTarget(identity, settings, pods, cpu, active, idle);
     }
 
-    private PrometheusQueryResponse query(String query, Asset asset)
+    private PrometheusQueryResponse query(String query, AssetIdentity identity)
     {
-        logger.trace("Querying Prometheus for asset {}: {}", asset.identity().id(), query);
+        logger.trace("Querying Prometheus for asset {}: {}", identity.id(), query);
         return this.client.query(query);
     }
 
     private List<MetricData> outputToTarget(
-        KeplerAsset asset,
+        AssetIdentity identity,
+        KeplerSettings settings,
         Map<String, Pod> pods,
         Map<ContainerKey, Double> cpu,
         Map<ContainerKey, Map<PowerComponent, Double>> active,
@@ -140,7 +150,7 @@ public class KeplerSource implements WombatSource
         for (ContainerKey container : containers)
         {
             Pod pod = pods.get(container.podId());
-            if (pod == null || (!asset.namespaces().isEmpty() && !asset.namespaces().contains(pod.namespace())))
+            if (pod == null || (!settings.namespaces().isEmpty() && !settings.namespaces().contains(pod.namespace())))
                 continue;
 
             double cores = cpu.getOrDefault(container, 0.0);
@@ -152,7 +162,7 @@ public class KeplerSource implements WombatSource
 
             metricData.add(new KubernetesData(
                 container.name(),
-                asset.identity().id(),
+                identity.id(),
                 pod.namespace(),
                 pod.name(),
                 cores * NANOCORES_PER_CORE,
@@ -162,7 +172,7 @@ public class KeplerSource implements WombatSource
             ));
         }
 
-        logger.trace("Recording metrics for {} containers of asset {}", metricData.size(), asset.identity().id());
+        logger.trace("Recording metrics for {} containers of asset {}", metricData.size(), identity.id());
         return metricData;
     }
 

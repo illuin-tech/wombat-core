@@ -1,16 +1,14 @@
 package tech.illuin.wombat.module.llm_vertexai.connector;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
-import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.secret.EnvironmentSecretResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.secret.SecretKey;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIProfile;
+import tech.illuin.wombat.module.llm_vertexai.LLMVertexAISettings;
 
 import java.security.KeyPairGenerator;
 import java.net.InetSocketAddress;
@@ -30,7 +28,7 @@ public class GoogleClientConfigTest
     @Test
     void buildsAClientRelyingOnApplicationDefaultCredentials()
     {
-        GoogleClient client = GoogleClientConfig.create(asset("g", null), secrets(Map.of()));
+        GoogleClient client = GoogleClientConfig.create(settings("g", null), secrets(Map.of()));
 
         assertNotNull(client);
     }
@@ -38,7 +36,7 @@ public class GoogleClientConfigTest
     @Test
     void buildsAClientFromAServiceAccountKeyReadFromTheDeclaredVariable() throws Exception
     {
-        GoogleClient client = GoogleClientConfig.create(asset("g", "GOOGLE_SA_KEY"), secrets(Map.of(EnvironmentSecretResolver.PREFIX + "GOOGLE_SA_KEY", serviceAccountJson())));
+        GoogleClient client = GoogleClientConfig.create(settings("g", "GOOGLE_SA_KEY"), secrets(Map.of(EnvironmentSecretResolver.PREFIX + "GOOGLE_SA_KEY", serviceAccountJson())));
 
         assertNotNull(client);
     }
@@ -49,7 +47,7 @@ public class GoogleClientConfigTest
         SecretResolver secrets = secrets(Map.of());
 
         MissingSecretException e = assertThrows(MissingSecretException.class,
-            () -> GoogleClientConfig.create(asset("g", "GOOGLE_SA_KEY"), secrets));
+            () -> GoogleClientConfig.create(settings("g", "GOOGLE_SA_KEY"), secrets));
 
         assertEquals("GOOGLE_SA_KEY", e.key());
     }
@@ -59,7 +57,7 @@ public class GoogleClientConfigTest
     {
         SecretResolver secrets = secrets(Map.of(EnvironmentSecretResolver.PREFIX + "GOOGLE_SA_KEY", "not json"));
 
-        assertThrows(IllegalStateException.class, () -> GoogleClientConfig.create(asset("g", "GOOGLE_SA_KEY"), secrets));
+        assertThrows(IllegalStateException.class, () -> GoogleClientConfig.create(settings("g", "GOOGLE_SA_KEY"), secrets));
     }
 
     @Test
@@ -81,12 +79,11 @@ public class GoogleClientConfigTest
         });
         proxy.start();
         try {
-            ObjectMapper mapper = new ObjectMapper();
+            ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
             var json = mapper.readTree(serviceAccountJson());
-            ((com.fasterxml.jackson.databind.node.ObjectNode) json).put("token_uri", "http://oauth.invalid/token");
-            LLMVertexAIAsset base = asset("g", "GOOGLE_SA_KEY");
-            LLMVertexAIAsset proxied = new LLMVertexAIAsset(base.identity(), "http://monitoring.invalid", base.resourceName(),
-                base.credentialsKey(), "http://127.0.0.1:" + proxy.getAddress().getPort(), base.profile());
+            ((tools.jackson.databind.node.ObjectNode) json).put("token_uri", "http://oauth.invalid/token");
+            LLMVertexAISettings base = settings("g", "GOOGLE_SA_KEY");
+            LLMVertexAISettings proxied = new LLMVertexAISettings("http://monitoring.invalid", base.resourceName(), base.credentialsKey(), "http://127.0.0.1:" + proxy.getAddress().getPort());
             GoogleClient client = GoogleClientConfig.create(proxied, secrets(Map.of(EnvironmentSecretResolver.PREFIX + "GOOGLE_SA_KEY", mapper.writeValueAsString(json))));
 
             assertEquals(List.of(), client.query("projects/my-project", "f", "start", "end", "3600s", null).timeSeries());
@@ -101,10 +98,10 @@ public class GoogleClientConfigTest
     @Test
     void rejectsInvalidProxyUrls()
     {
-        LLMVertexAIAsset base = asset("g", null);
+        LLMVertexAISettings base = settings("g", null);
         for (String url : List.of("http://localhost", "https://localhost:8080", "http://user:pass@localhost:8080", "http://localhost:8080/path"))
         {
-            LLMVertexAIAsset invalid = new LLMVertexAIAsset(base.identity(), base.googleUrl(), base.resourceName(), null, url, base.profile());
+            LLMVertexAISettings invalid = new LLMVertexAISettings(base.googleUrl(), base.resourceName(), null, url);
             assertThrows(IllegalStateException.class, () -> GoogleClientConfig.create(invalid, secrets(Map.of())), url);
         }
     }
@@ -114,10 +111,9 @@ public class GoogleClientConfigTest
         return new EnvironmentSecretResolver(environment::get);
     }
 
-    private static LLMVertexAIAsset asset(String id, String credentialsKey)
+    private static LLMVertexAISettings settings(String id, String credentialsKey)
     {
-        return new LLMVertexAIAsset(AssetIdentity.of(id, "env", LLMVertexAIModule.TYPE), "https://monitoring.googleapis.com", "projects/my-project", SecretKey.of(credentialsKey),
-            new LLMVertexAIProfile(500, List.of("gemini-2.5-flash")));
+        return new LLMVertexAISettings("https://monitoring.googleapis.com", "projects/my-project", SecretKey.of(credentialsKey));
     }
 
     private static String serviceAccountJson() throws Exception
@@ -127,7 +123,7 @@ public class GoogleClientConfigTest
         String body = Base64.getMimeEncoder(64, "\n".getBytes()).encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
         String pem = "-----BEGIN PRIVATE KEY-----\n" + body + "\n-----END PRIVATE KEY-----\n";
 
-        return new ObjectMapper().writeValueAsString(Map.of(
+        return JsonMapper.builderWithJackson2Defaults().build().writeValueAsString(Map.of(
             "type", "service_account",
             "project_id", "my-project",
             "private_key_id", "key-id",

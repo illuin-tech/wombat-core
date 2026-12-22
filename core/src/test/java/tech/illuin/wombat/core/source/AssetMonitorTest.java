@@ -1,18 +1,26 @@
 package tech.illuin.wombat.core.source;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.activity.commons.TimeRange;
+import tech.illuin.wombat.core.asset.SparseVersioned;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.Environment;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
 import tech.illuin.wombat.core.context.ResolvedContext;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
+import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.module.MetricResolvers;
+import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.source.data.MetricData;
@@ -23,6 +31,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -45,7 +54,8 @@ class AssetMonitorTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        List.of()
+        Map.of(),
+        null
     );
 
     public static void main(String[] args) throws Exception
@@ -64,10 +74,10 @@ class AssetMonitorTest
     void sameSourceTasksAreRunSimultaneously() throws InterruptedException
     {
         ConcurrentCheckingSource source = new ConcurrentCheckingSource(30);
-        TestAsset a1 = new TestAsset("a1", TYPE_LLM, Period.ONE_SECOND);
-        TestAsset a2 = new TestAsset("a2", TYPE_LLM, Period.ONE_SECOND);
-        TestAsset a3 = new TestAsset("a3", TYPE_LLM, Period.ONE_SECOND);
-        TestAsset a4 = new TestAsset("a4", TYPE_LLM, Period.ONE_SECOND);
+        Asset a1 = testAsset("a1", TYPE_LLM, Period.ONE_SECOND);
+        Asset a2 = testAsset("a2", TYPE_LLM, Period.ONE_SECOND);
+        Asset a3 = testAsset("a3", TYPE_LLM, Period.ONE_SECOND);
+        Asset a4 = testAsset("a4", TYPE_LLM, Period.ONE_SECOND);
 
         try (AssetMonitor monitor = new AssetMonitor(contextOf(a1, a2, a3, a4), SERVICES, noopPersister()))
         {
@@ -89,7 +99,7 @@ class AssetMonitorTest
         AtomicInteger activeConcurrentSources = new AtomicInteger(0);
         AtomicInteger maxConcurrentSources = new AtomicInteger(0);
 
-        WombatSource sourceA = (heartbeat, lastActivation, asset) -> {
+        WombatSource sourceA = (identity, profile, settings, heartbeat, lastActivation) -> {
             int current = activeConcurrentSources.incrementAndGet();
             maxConcurrentSources.accumulateAndGet(current, Math::max);
             latchAStarted.countDown();
@@ -105,7 +115,7 @@ class AssetMonitorTest
             return Collections.emptyList();
         };
 
-        WombatSource sourceB = (heartbeat, lastActivation, asset) -> {
+        WombatSource sourceB = (identity, profile, settings, heartbeat, lastActivation) -> {
             int current = activeConcurrentSources.incrementAndGet();
             maxConcurrentSources.accumulateAndGet(current, Math::max);
             latchBStarted.countDown();
@@ -121,8 +131,8 @@ class AssetMonitorTest
             return Collections.emptyList();
         };
 
-        TestAsset a1 = new TestAsset("a1", TYPE_LLM, Period.ONE_SECOND);
-        TestAsset a2 = new TestAsset("a2", TYPE_K8S, Period.ONE_SECOND);
+        Asset a1 = testAsset("a1", TYPE_LLM, Period.ONE_SECOND);
+        Asset a2 = testAsset("a2", TYPE_K8S, Period.ONE_SECOND);
 
         try (AssetMonitor monitor = new AssetMonitor(contextOf(a1, a2), SERVICES, noopPersister()))
         {
@@ -140,18 +150,18 @@ class AssetMonitorTest
         List<String> processed = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean threw = new AtomicBoolean(false);
 
-        WombatSource source = (heartbeat, lastActivation, asset) -> {
-            if ("error-asset".equals(asset.identity().id()))
+        WombatSource source = (identity, profile, settings, heartbeat, lastActivation) -> {
+            if ("error-asset".equals(identity.id()))
             {
                 threw.set(true);
                 throw new WombatSourceException("Simulated failure");
             }
-            processed.add(asset.identity().id());
+            processed.add(identity.id());
             return Collections.emptyList();
         };
 
-        TestAsset errorAsset = new TestAsset("error-asset", TYPE_LLM, Period.ONE_SECOND);
-        TestAsset nextAsset = new TestAsset("next-asset", TYPE_LLM, Period.ONE_SECOND);
+        Asset errorAsset = testAsset("error-asset", TYPE_LLM, Period.ONE_SECOND);
+        Asset nextAsset = testAsset("next-asset", TYPE_LLM, Period.ONE_SECOND);
 
         try (AssetMonitor monitor = new AssetMonitor(contextOf(errorAsset, nextAsset), SERVICES, noopPersister()))
         {
@@ -166,7 +176,7 @@ class AssetMonitorTest
     @Test
     void removedAssetsHaveTheirSourceClosed() throws InterruptedException
     {
-        List<Asset> assets = new CopyOnWriteArrayList<>(List.of(new SettingAsset("a1", "v1")));
+        List<Asset> assets = new CopyOnWriteArrayList<>(List.of(settingAsset("a1", "v1")));
         RecordingSource source = new RecordingSource();
 
         try (AssetMonitor monitor = new AssetMonitor(contextOf(assets), SERVICES, noopPersister()))
@@ -184,7 +194,7 @@ class AssetMonitorTest
     @Test
     void assetsWhoseSettingsChangeKeepTheirSource() throws InterruptedException
     {
-        List<Asset> assets = new CopyOnWriteArrayList<>(List.of(new SettingAsset("a1", "v1")));
+        List<Asset> assets = new CopyOnWriteArrayList<>(List.of(settingAsset("a1", "v1")));
         AtomicInteger created = new AtomicInteger();
         RecordingSource source = new RecordingSource();
 
@@ -197,12 +207,12 @@ class AssetMonitorTest
             monitor.trigger();
             assertNotNull(source.sampled.poll(2, TimeUnit.SECONDS));
 
-            SettingAsset changed = new SettingAsset("a1", "v2");
+            Asset changed = settingAsset("a1", "v2");
             assets.set(0, changed);
             monitor.trigger();
 
-            // The source is kept, but it is handed the asset as it currently is.
-            assertSame(changed, source.sampled.poll(2, TimeUnit.SECONDS));
+            // The source is kept, but it is handed the settings the asset currently has.
+            assertSame(changed.settings(), source.sampled.poll(2, TimeUnit.SECONDS));
             assertEquals(1, created.get());
         }
     }
@@ -210,7 +220,7 @@ class AssetMonitorTest
     @Test
     void refreshedAssetsHaveTheirSourceRebuilt() throws InterruptedException
     {
-        SettingAsset a1 = new SettingAsset("a1", "v1");
+        Asset a1 = settingAsset("a1", "v1");
         BlockingQueue<RecordingSource> created = new LinkedBlockingQueue<>();
 
         try (AssetMonitor monitor = new AssetMonitor(contextOf(a1), SERVICES, noopPersister()))
@@ -233,6 +243,102 @@ class AssetMonitorTest
             assertNotNull(second);
             assertNotNull(second.sampled.poll(2, TimeUnit.SECONDS));
         }
+    }
+
+    @Test
+    void assetsLeavingTheirProfileToInfer_haveItResolvedAndSubmitted_thenTheirSourcePolledWithIt() throws InterruptedException
+    {
+        List<String> calls = new CopyOnWriteArrayList<>();
+        RecordingHistory history = new RecordingHistory(calls);
+        ResolvedProfile resolved = new ResolvedProfile(new TestProfile("resolved"), null, List.of());
+        BlockingQueue<Profile> polledWith = new LinkedBlockingQueue<>();
+
+        try (AssetMonitor monitor = new AssetMonitor(contextOf(inferableAsset("a1")), services(history), noopPersister()))
+        {
+            monitor.register(TYPE_LLM, profileRecording(calls, polledWith));
+            monitor.registerProfileResolver(TYPE_LLM, (services, asset) -> (identity, declared, settings) -> {
+                calls.add("resolve");
+                return resolved;
+            });
+            monitor.trigger();
+
+            assertEquals(resolved.profile(), polledWith.poll(2, TimeUnit.SECONDS));
+            assertEquals(resolved, history.submitted.poll(0, TimeUnit.SECONDS));
+            assertEquals(List.of("resolve", "submit", "source"), calls);
+        }
+    }
+
+    @Test
+    void assetsLeavingTheirProfileToInfer_arePolledWithTheDeclaredProfile_whenNoProfileResolverAcceptsThem() throws InterruptedException
+    {
+        List<String> calls = new CopyOnWriteArrayList<>();
+        RecordingHistory history = new RecordingHistory(calls);
+        BlockingQueue<Profile> polledWith = new LinkedBlockingQueue<>();
+        Asset asset = inferableAsset("a1");
+
+        try (AssetMonitor monitor = new AssetMonitor(contextOf(asset), services(history), noopPersister()))
+        {
+            monitor.register(TYPE_LLM, profileRecording(calls, polledWith));
+            monitor.trigger();
+
+            assertEquals(asset.profile(), polledWith.poll(2, TimeUnit.SECONDS));
+            assertEquals(List.of("source"), calls);
+        }
+    }
+
+    @Test
+    void assetsLeavingTheirProfileToInfer_arePolledWithTheDeclaredProfile_whenTheirResolverFails() throws InterruptedException
+    {
+        List<String> calls = new CopyOnWriteArrayList<>();
+        RecordingHistory history = new RecordingHistory(calls);
+        BlockingQueue<Profile> polledWith = new LinkedBlockingQueue<>();
+        Asset asset = inferableAsset("a1");
+
+        try (AssetMonitor monitor = new AssetMonitor(contextOf(asset), services(history), noopPersister()))
+        {
+            monitor.register(TYPE_LLM, profileRecording(calls, polledWith));
+            monitor.registerProfileResolver(TYPE_LLM, (services, candidate) -> (identity, declared, settings) -> {
+                throw new WombatEvaluationException("forbidden to list nodes");
+            });
+            monitor.trigger();
+
+            assertEquals(asset.profile(), polledWith.poll(2, TimeUnit.SECONDS));
+            assertEquals(List.of("source"), calls);
+        }
+    }
+
+    @Test
+    void assetsDeclaringTheirProfile_areNeverResolved() throws InterruptedException
+    {
+        List<String> calls = new CopyOnWriteArrayList<>();
+        BlockingQueue<Profile> polledWith = new LinkedBlockingQueue<>();
+
+        try (AssetMonitor monitor = new AssetMonitor(contextOf(settingAsset("a1", "v1")), services(new RecordingHistory(calls)), noopPersister()))
+        {
+            monitor.register(TYPE_LLM, profileRecording(calls, polledWith));
+            monitor.registerProfileResolver(TYPE_LLM, (services, asset) -> (identity, declared, settings) -> {
+                calls.add("resolve");
+                return new ResolvedProfile(declared, null, List.of());
+            });
+            monitor.trigger();
+
+            assertEquals(PROFILE, polledWith.poll(2, TimeUnit.SECONDS));
+            assertEquals(List.of("source"), calls);
+        }
+    }
+
+    private static ProcessorFactory<WombatSource> profileRecording(List<String> calls, BlockingQueue<Profile> polledWith)
+    {
+        return (services, asset) -> (identity, profile, settings, heartbeat, lastActivation) -> {
+            calls.add("source");
+            polledWith.add(profile);
+            return List.of();
+        };
+    }
+
+    private static WombatServices services(VersionHistory history)
+    {
+        return new WombatServices(SERVICES.secrets(), SERVICES.metrics(), SERVICES.terms(), SERVICES.settings(), history);
     }
 
     private static WombatContextProvider contextOf(List<Asset> assets)
@@ -263,13 +369,13 @@ class AssetMonitorTest
         }
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivation)
         {
             int current = this.currentConcurrent.incrementAndGet();
             this.maxConcurrent.accumulateAndGet(current, Math::max);
             try {
                 Thread.sleep(this.sleepMs);
-                this.processed.add(asset.identity().id());
+                this.processed.add(identity.id());
             }
             catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -283,13 +389,13 @@ class AssetMonitorTest
 
     private static final class RecordingSource implements WombatSource, AutoCloseable
     {
-        private final BlockingQueue<Asset> sampled = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Settings> sampled = new LinkedBlockingQueue<>();
         private final CountDownLatch closed = new CountDownLatch(1);
 
         @Override
-        public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset)
+        public List<MetricData> source(AssetIdentity identity, Profile profile, Settings settings, Instant heartbeat, Instant lastActivation)
         {
-            this.sampled.add(asset);
+            this.sampled.add(settings);
             return Collections.emptyList();
         }
 
@@ -301,45 +407,52 @@ class AssetMonitorTest
     }
 
     /** Triggered on every heartbeat; {@code setting} stands for any property of the asset that is not part of its identity. */
-    private record SettingAsset(String assetId, String setting) implements Asset, Monitorable
+    /** {@code setting} stands for any setting of the asset, which is not part of its identity. */
+    private static Asset settingAsset(String id, String setting)
     {
-        @Override
-        public AssetIdentity identity()
+        return Asset.of(AssetIdentity.of(id, "env", TYPE_LLM), TYPE_LLM, PROFILE, new TestSettings(setting, Period.ZERO));
+    }
+
+    private static Asset testAsset(String id, AssetType type, Period period)
+    {
+        return Asset.of(AssetIdentity.of(id, "env", type), type, PROFILE, new TestSettings("v1", period));
+    }
+
+    private static Asset inferableAsset(String id)
+    {
+        return Asset.of(AssetIdentity.of(id, "env", TYPE_LLM), TYPE_LLM, new TestInferable("hints"), new TestSettings("v1", Period.ZERO));
+    }
+
+    private record TestSettings(String setting, Period period) implements Settings, Monitorable {}
+
+    private record TestInferable(String hints) implements InferableProfile {}
+
+    private record TestProfile(String name) implements Profile {}
+
+    /** Records what it is submitted, which is all the monitor does with a history. */
+    private static final class RecordingHistory implements VersionHistory
+    {
+        private final List<String> calls;
+        private final BlockingQueue<ResolvedProfile> submitted = new LinkedBlockingQueue<>();
+
+        RecordingHistory(List<String> calls)
         {
-            return AssetIdentity.of(this.assetId, "env", this.type());
+            this.calls = calls;
         }
 
         @Override
-        public AssetType type()
+        public SparseVersioned<ResolvedProfile> inferred(Asset asset, TimeRange range)
         {
-            return TYPE_LLM;
+            return SparseVersioned.empty();
         }
 
         @Override
-        public AssetProfile profile()
+        public void submit(Asset asset, ResolvedProfile resolved, Instant at)
         {
-            return null;
-        }
-
-        @Override
-        public Period period()
-        {
-            return Period.ZERO;
+            this.calls.add("submit");
+            this.submitted.add(resolved);
         }
     }
 
-    private record TestAsset(String assetId, AssetType type, Period period) implements Asset, Monitorable
-    {
-        @Override
-        public AssetIdentity identity()
-        {
-            return AssetIdentity.of(this.assetId, "env", this.type());
-        }
-
-        @Override
-        public AssetProfile profile()
-        {
-            return null;
-        }
-    }
+    private static final Profile PROFILE = new Profile() {};
 }

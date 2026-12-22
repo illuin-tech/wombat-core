@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api.connector;
 
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIInferredProfile;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -7,7 +9,7 @@ import tech.illuin.wombat.core.secret.EnvironmentSecretResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIModule;
 
 import java.util.HashMap;
@@ -121,9 +123,9 @@ class KubernetesClientSupplierTest
         assertTrue(client.getHttpClient().isClosed());
     }
 
-    private static KubernetesAPIAsset asset(Optional<String> context)
+    private static Asset asset(Optional<String> context)
     {
-        return new KubernetesAPIAsset(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), SecretKey.of("KUBECONFIG_TEST"), null, context, Optional.empty(), Period.ZERO, null);
+        return Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, KubernetesAPIInferredProfile.DEFAULT, new KubernetesAPISettings(SecretKey.of("KUBECONFIG_TEST"), null, context, Optional.empty(), Period.ZERO));
     }
 
     private void rotate(String kubeconfig)
@@ -139,7 +141,7 @@ class KubernetesClientSupplierTest
     private KubernetesClientSupplier clients(Optional<String> context)
     {
         return KubernetesClientConfig.create(
-            new KubernetesAPIAsset(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), SecretKey.of("KUBECONFIG_TEST"), null, context, Optional.empty(), Period.ZERO, null),
+            Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, KubernetesAPIInferredProfile.DEFAULT, new KubernetesAPISettings(SecretKey.of("KUBECONFIG_TEST"), null, context, Optional.empty(), Period.ZERO)),
             new EnvironmentSecretResolver(this.environment::get)
         );
     }
