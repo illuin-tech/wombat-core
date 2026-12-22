@@ -1,9 +1,10 @@
 package tech.illuin.wombat.module.kubernetes_static;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.dataformat.yaml.YAMLMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
@@ -27,12 +28,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 class KubernetesStaticProfileTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().findAndAddModules().build();
     /** Reads configuration files as the app does: kebab-case, from the naming strategy alone. */
-    private final ObjectMapper yamlMapper = YAMLMapper.builder().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build();
+    private final ObjectMapper yamlMapper = YAMLMapper.builder().configureForJackson2().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build();
 
     @Test
-    void deserializesFromJsonWithCamelCaseProperties() throws JsonProcessingException
+    void deserializesFromJsonWithCamelCaseProperties() throws JacksonException
     {
         String json = """
             {
@@ -66,7 +67,7 @@ class KubernetesStaticProfileTest
     }
 
     @Test
-    void deserializesFromKebabCaseYaml() throws JsonProcessingException
+    void deserializesFromKebabCaseYaml() throws JacksonException
     {
         String json = """
             {
@@ -95,7 +96,7 @@ class KubernetesStaticProfileTest
     }
 
     @Test
-    void deserializesNodeCountFromJsonAndKebabCaseYaml() throws JsonProcessingException
+    void deserializesNodeCountFromJsonAndKebabCaseYaml() throws JacksonException
     {
         String camelCaseJson = """
             {
@@ -139,7 +140,7 @@ class KubernetesStaticProfileTest
     }
 
     @Test
-    void defaultsZoneIdToUtcWhenOmittedInJson() throws JsonProcessingException
+    void defaultsZoneIdToUtcWhenOmittedInJson() throws JacksonException
     {
         String json = """
             {
@@ -174,7 +175,7 @@ class KubernetesStaticProfileTest
     }
 
     @Test
-    void deserializesMultipleScenariosPolymorphically() throws JsonProcessingException
+    void deserializesMultipleScenariosPolymorphically() throws JacksonException
     {
         String json = """
             {
@@ -217,7 +218,7 @@ class KubernetesStaticProfileTest
     }
 
     @Test
-    void serializesAndDeserializesRoundTrip() throws JsonProcessingException
+    void serializesAndDeserializesRoundTrip() throws JacksonException
     {
         KubernetesStaticProfile profile = new KubernetesStaticProfile(
             ServerProviderId.of("aws"),

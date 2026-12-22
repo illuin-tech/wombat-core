@@ -1,6 +1,7 @@
 package tech.illuin.wombat.core.activity.kubernetes;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 class CPUUsageTest
 {
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
 
     @Test
     void factories_createExpectedTypes()

@@ -5,7 +5,7 @@ import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 
 @JsonClassDescription("Bare servers backing the cluster's nodes, specified component by component")

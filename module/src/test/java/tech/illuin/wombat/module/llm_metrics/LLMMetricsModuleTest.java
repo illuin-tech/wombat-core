@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.llm_metrics;
 
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
@@ -14,7 +16,7 @@ import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.term.TermResolver;
 
 import java.time.Instant;
-import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,7 +34,7 @@ class LLMMetricsModuleTest
     void servesTheLLMFamilyWithoutAnAssetType()
     {
         assertEquals(ServiceFamily.LLM, this.module.type().family());
-        assertTrue(this.module.assetClass().isEmpty());
+        assertTrue(this.module.profileClass().isEmpty());
         assertTrue(this.module.source().isEmpty());
     }
 
@@ -40,13 +42,15 @@ class LLMMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         LLMMetricResolver metrics = mock(LLMMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, List.of());
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, Map.of())
+            ;
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("llm", "env", "tech.illuin.wombat-module.llm-prometheus"));
+        when(asset.type()).thenReturn(LLMPrometheusModule.TYPE);
 
         WombatActivityResolver resolver = this.module.activityResolver().orElseThrow().create(services, asset);
 
-        assertTrue(resolver.resolve(asset, new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(3_600)), null).isEmpty());
+        assertTrue(resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), new TimeRange(Instant.EPOCH, Instant.EPOCH.plusSeconds(3_600)), null).isEmpty());
         verify(metrics).serviceActivitiesPerBucket(any(), eq("llm"));
     }
 }

@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.kubernetes_static.scenario;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.module.kubernetes_static.scenario.tools.ApplicabilityFilter;
 
@@ -15,10 +16,10 @@ import static org.junit.jupiter.api.Assertions.*;
 
 public class ScenarioSerializationTest
 {
-    private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().findAndAddModules().build();
 
     @Test
-    void deserializesConstantScenario() throws JsonProcessingException
+    void deserializesConstantScenario() throws JacksonException
     {
         String json = """
             {
@@ -42,7 +43,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void deserializesUserActivityScenario() throws JsonProcessingException
+    void deserializesUserActivityScenario() throws JacksonException
     {
         String json = """
             {
@@ -70,7 +71,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void deserializesBatchActivityScenario() throws JsonProcessingException
+    void deserializesBatchActivityScenario() throws JacksonException
     {
         String json = """
             {
@@ -98,7 +99,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void roundTripSerializationForScenarios() throws JsonProcessingException
+    void roundTripSerializationForScenarios() throws JacksonException
     {
         ConstantScenario constant = new ConstantScenario(
             0.30,
@@ -136,7 +137,7 @@ public class ScenarioSerializationTest
     }
 
     @Test
-    void defaultValuesAreAssignedWhenPropertiesAreOmitted() throws JsonProcessingException
+    void defaultValuesAreAssignedWhenPropertiesAreOmitted() throws JacksonException
     {
         String userJson = """
             {

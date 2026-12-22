@@ -19,7 +19,7 @@ Use this module when:
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` (`KubernetesAPIAsset`) with an associated server profile (`KubernetesAPIServerProfile`), declared by the user or [inferred from the cluster](#inferred).
+The module registers the asset type `tech.illuin.wombat-module.kubernetes-api` with an associated server profile (`KubernetesAPIServerProfile`), declared by the user or [inferred from the cluster](#inferred). Its settings are `KubernetesAPISettings`.
 
 For cross-cutting data formats such as `Period`, `Duration`, `Lifetime`, `Country`, `ServerProviderId`, `CloudInstanceId` and `SecretKey`, refer to the [Generic Type Glossary](../type-glossary.md).
 
@@ -32,16 +32,17 @@ With an empty `namespaces` whitelist, pod metrics are listed cluster-wide: the k
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment (e.g. `production`, `staging`).
-auth: # required - How the cluster's API is reached.
-  type: "kubeconfig" # required - Auth type: `kubeconfig`, or `service-account` (see Service account).
-  key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents, resolved by the configured secret resolver.
-  context: "prod-cluster-ctx" # optional (default: active context) - Kubeconfig context name to target.
-namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
-  - "payments-api"
-  - "payments-worker"
-read-timeout: "PT10S" # optional (default: client default) - HTTP read timeout for Kubernetes API requests.
-period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `30s`, `1m`, `5m`, `1h`).
-profile: # optional (default: inferred from the cluster) - Server hardware profile configuration, a cloud instance type, a bare server specification or an inferred one (see Profile Types).
+settings:
+  auth: # required - How the cluster's API is reached.
+    type: "kubeconfig" # required - Auth type: `kubeconfig`, or `service-account` (see Service account).
+    key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents, resolved by the configured secret resolver.
+    context: "prod-cluster-ctx" # optional (default: active context) - Kubeconfig context name to target.
+  namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
+    - "payments-api"
+    - "payments-worker"
+  read-timeout: "PT10S" # optional (default: client default) - HTTP read timeout for Kubernetes API requests.
+  period: "5m" # optional (default: monitor default) - Polling interval for metric sampling (e.g. `30s`, `1m`, `5m`, `1h`).
+profile: # required (`type: inferred` to infer it from the cluster) - Server hardware profile configuration, a cloud instance type, a bare server specification or an inferred one (see Profile Types).
   type: "cloud" # optional (default: `cloud`) - Profile type: `cloud` for a provider's instance type, `server` for a bare server specification, `inferred` to read it from the cluster.
   provider: "aws" # required - Infrastructure provider, a `ServerProviderId` term (Boavizta knows `aws`, `azure`, `gcp`, `ovhcloud`, `scaleway`).
   instance-type: "m5.2xlarge" # required - Machine or virtual instance specification, a `CloudInstanceId` term (e.g. `m5.xlarge`, `n2-standard-4`).
@@ -56,11 +57,12 @@ When Wombat runs in the cluster it polls, e.g. a [worker](https://github.com/ill
 ```yaml
 id: "k8s-local-cluster" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-auth: # required - How the cluster's API is reached.
-  type: "service-account" # required - Polls the cluster Wombat runs in, with its pod's ServiceAccount: no other property.
-namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
-  - "payments-api"
-profile: # optional (default: inferred from the cluster) - Server hardware profile configuration.
+settings:
+  auth: # required - How the cluster's API is reached.
+    type: "service-account" # required - Polls the cluster Wombat runs in, with its pod's ServiceAccount: no other property.
+  namespaces: # optional (default: empty) - Whitelist of Kubernetes namespaces to poll (polls all namespaces if empty or omitted).
+    - "payments-api"
+profile: # required (`type: inferred` to infer it from the cluster) - Server hardware profile configuration.
   provider: "aws" # required - Infrastructure provider.
   instance-type: "m5.2xlarge" # required - Machine or virtual instance specification.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
@@ -73,7 +75,7 @@ profile: # optional (default: inferred from the cluster) - Server hardware profi
 
 ## Profile Types
 
-The `profile.type` property selects how the nodes' hardware is described. Profiles without a `type` are `cloud` ones, and an omitted `profile` is an `inferred` one.
+The `profile.type` property selects how the nodes' hardware is described. Profiles without a `type` are `cloud` ones. The `profile` itself is required: `type: inferred` alone infers all of it.
 
 ### `cloud`
 
@@ -86,9 +88,10 @@ The nodes are bare servers, specified component by component: on-premises machin
 ```yaml
 id: "k8s-onprem-cluster" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-auth: # required - How the cluster's API is reached.
-  type: "kubeconfig" # required - Auth type.
-  key: "secrets.kubernetes.onprem" # required - Secret holding the kubeconfig contents.
+settings:
+  auth: # required - How the cluster's API is reached.
+    type: "kubeconfig" # required - Auth type.
+    key: "secrets.kubernetes.onprem" # required - Secret holding the kubeconfig contents.
 profile: # required - Server hardware profile configuration.
   type: "server" # required - Selects the bare server specification.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
@@ -121,10 +124,11 @@ The nodes' hardware is read from the cluster, through the asset's kubeconfig (or
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
 environment-id: "production" # required - Identifier of the target environment.
-auth: # required - How the cluster's API is reached.
-  type: "kubeconfig" # required - Auth type.
-  key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents.
-profile: # optional - Omitting it entirely is the same as `type: inferred` with no other property.
+settings:
+  auth: # required - How the cluster's API is reached.
+    type: "kubeconfig" # required - Auth type.
+    key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents.
+profile: # required - With `type: inferred` and no other property, the whole profile is inferred.
   type: "inferred" # required - Selects the inferred profile.
   location: "FRA" # optional (default: `XXX`, the world average) - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # optional (default: `5y`) - Expected operational lifespan of server hardware.
@@ -143,7 +147,8 @@ The profile is read from the first of these sources the kubeconfig can read:
 - **Slices.** Quotas and containers size a slice of the cluster, not its nodes, as a single server. When they set CPU but no memory, 4 GiB per core is assumed. Their disks being unknown, Boavizta's default (one 1 TB SSD) applies.
 - **What is assumed.** Each evaluation tells where its profile comes from (`profileOrigin`, named `DECLARED` for a declared profile, else after this module's `KubernetesProfileOrigin`: `NODES`, `RESOURCE_QUOTAS`, `CONTAINER_REQUESTS` or `CONTAINER_LIMITS`, with its label and description) and what the inference had to assume (`warnings`), both shown on the impact dashboard.
 - **Failures.** When no source can be read, the asset is left out of the evaluation, with the reason of each source, e.g. `Cannot infer the server profile: nodes unreadable (forbidden to list nodes); no CPU quota in namespace payments; pods unreadable (forbidden to list pods)`. The impact API lists such assets in its `status.metadata.failures`.
-- **Distributed setups.** The profile is inferred where the asset is evaluated, i.e. by the aggregator, which has no kubeconfig: assets polled by workers need a declared profile.
+- **Over time.** The profile is recorded in the core's neutral form (`wombat.server.v1`) by a host keeping the profiles inferred over time (see the README, Component lifecycle), so that each period is evaluated with the hardware inferred then, rather than as the cluster is now.
+- **Distributed setups.** The aggregator has no kubeconfig: with the Wombat app, a worker infers the profile of the clusters it polls and sends it to the aggregator, which evaluates them with what it recorded. A host evaluating an asset it does not reach, and keeping no recordings of it, needs a declared profile.
 
 All of these permissions are read-only. The built-in `view` ClusterRole, bound in the polled namespaces, covers the quotas and the containers; reading the nodes needs a ClusterRole of its own:
 
@@ -178,10 +183,11 @@ A minimal configuration monitoring a single local or standard Kubernetes cluster
 ```yaml
 id: "k8s-prod-cluster-01"
 environment-id: "production"
-auth:
-  type: "kubeconfig"
-  key: "secrets.kubernetes.prod"
-period: "5m"
+settings:
+  auth:
+    type: "kubeconfig"
+    key: "secrets.kubernetes.prod"
+  period: "5m"
 profile:
   provider: "aws"
   instance-type: "m5.2xlarge"
@@ -194,10 +200,14 @@ Without a `profile`, the nodes' hardware is [inferred from the cluster](#inferre
 ```yaml
 id: "k8s-prod-cluster-01"
 environment-id: "production"
-auth:
-  type: "kubeconfig"
-  key: "secrets.kubernetes.prod"
-period: "5m"
+settings:
+  auth:
+    type: "kubeconfig"
+    key: "secrets.kubernetes.prod"
+  period: "5m"
+
+profile: # required - `type: inferred` alone infers all of it from the cluster.
+  type: "inferred"
 ```
 
 ## Advanced Setup
@@ -215,14 +225,15 @@ The scenario below demonstrates:
 # Asset 1: AWS EKS Payments Service Cluster
 id: "k8s-aws-fra-payments"
 environment-id: "production-eu"
-auth:
-  type: "kubeconfig"
-  key: "secrets.kubernetes.enterprise"
-  context: "arn:aws:eks:eu-west-3:123456789012:cluster/prod-fra-payments"
-namespaces:
-  - "payments-api"
-read-timeout: "PT10S"
-period: "1m"
+settings:
+  auth:
+    type: "kubeconfig"
+    key: "secrets.kubernetes.enterprise"
+    context: "arn:aws:eks:eu-west-3:123456789012:cluster/prod-fra-payments"
+  namespaces:
+    - "payments-api"
+  read-timeout: "PT10S"
+  period: "1m"
 profile:
   provider: "aws"
   instance-type: "c5.2xlarge"
@@ -234,12 +245,13 @@ profile:
 # Asset 2: GCP GKE Analytics & Batch Cluster
 id: "k8s-gcp-deu-analytics"
 environment-id: "production-eu"
-auth:
-  type: "kubeconfig"
-  key: "secrets.kubernetes.enterprise"
-  context: "gke_enterprise-analytics_europe-west3_prod-batch-cluster"
-read-timeout: "PT15S"
-period: "2m"
+settings:
+  auth:
+    type: "kubeconfig"
+    key: "secrets.kubernetes.enterprise"
+    context: "gke_enterprise-analytics_europe-west3_prod-batch-cluster"
+  read-timeout: "PT15S"
+  period: "2m"
 profile:
   provider: "gcp"
   instance-type: "n2-highcpu-16"

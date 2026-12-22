@@ -1,7 +1,7 @@
 package tech.illuin.wombat.core.module;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.type.ModuleType;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
@@ -35,18 +35,18 @@ public interface WombatModule
     }
 
     /**
-     * @return the class the assets of the module's {@code AssetType} are read as; empty for a {@code FamilyType}, which
+     * @return the class the profiles of the module's {@code AssetType} are read as; empty for a {@code FamilyType}, which
      *         defines no asset
      */
-    default Optional<Class<? extends Asset>> assetClass()
+    default Optional<Class<? extends Profile>> profileClass()
     {
         return Optional.empty();
     }
 
     /**
-     * @return the class of the module's own {@link ModuleSettings}, empty when it has none
+     * @return the class of the module's {@link Settings}, its own and those of each of its assets; empty when it has none
      */
-    default Optional<Class<? extends ModuleSettings>> settingsClass()
+    default Optional<Class<? extends Settings>> settingsClass()
     {
         return Optional.empty();
     }
@@ -59,8 +59,6 @@ public interface WombatModule
     {
         return Optional.empty();
     }
-
-    default void close() {}
 
     default Optional<ProcessorFactory<WombatSource>> source()
     {
@@ -86,4 +84,6 @@ public interface WombatModule
     {
         return Optional.empty();
     }
+
+    default void close() {}
 }

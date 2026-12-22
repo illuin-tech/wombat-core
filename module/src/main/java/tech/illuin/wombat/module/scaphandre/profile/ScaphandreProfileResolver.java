@@ -1,14 +1,16 @@
 package tech.illuin.wombat.module.scaphandre.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileInference;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
-import tech.illuin.wombat.module.scaphandre.ScaphandreAsset;
 import tech.illuin.wombat.module.scaphandre.ScaphandreInferredProfile;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 
@@ -49,13 +51,13 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
     }
 
     /**
-     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
-     * picked up once the asset is refreshed, which chooses its profile resolver again.
+     * Serves every asset of its module, whatever profile it declares now: a version of the asset may have declared one
+     * left to infer, which is inferred as the cluster is now. A declared profile is returned as is.
      */
     @Override
     public boolean accept(Asset asset)
     {
-        return asset.profile() instanceof ScaphandreInferredProfile;
+        return asset.settings() instanceof ScaphandreSettings;
     }
 
     /**
@@ -63,12 +65,21 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof ScaphandreInferredProfile hints))
-            return asset.profile();
+        return this.infer(declared, (ScaphandreSettings) settings);
+    }
 
-        Set<String> namespaces = ((ScaphandreAsset) asset).namespaces();
+    /**
+     * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
+     * host's history.
+     */
+    private synchronized Profile infer(Profile declared, ScaphandreSettings settings) throws ProfileInferenceException
+    {
+        if (!(declared instanceof ScaphandreInferredProfile hints))
+            return declared;
+
+        Set<String> namespaces = settings.namespaces();
         Instant now = this.clock.instant();
         if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
             return this.inferred.profile();

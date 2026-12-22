@@ -3,7 +3,7 @@ package tech.illuin.wombat.core.evaluation.impact.kubernetes;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.asset.type.AssetType;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.impact.commons.Footprint;
 import tech.illuin.wombat.core.evaluation.impact.commons.ServiceImpact;
 

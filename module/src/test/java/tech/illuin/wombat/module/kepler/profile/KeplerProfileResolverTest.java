@@ -1,13 +1,16 @@
 package tech.illuin.wombat.module.kepler.profile;
 
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
+import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.source.Period;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
 import tech.illuin.wombat.module.kepler.KeplerBareServerProfile;
 import tech.illuin.wombat.module.kepler.KeplerInferredProfile;
 import tech.illuin.wombat.module.kepler.KeplerModule;
@@ -47,11 +50,11 @@ class KeplerProfileResolverTest
     private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-11-28T12:00:00Z"));
 
     @Test
-    void resolve_sizesTheNodesAfterTheirCapacityAndTellsTheirHardwareFromKepler() throws ProfileInferenceException
+    void resolve_sizesTheNodesAfterTheirCapacityAndTellsTheirHardwareFromKepler() throws WombatEvaluationException
     {
         PrometheusClient client = prometheus(capacity(), cpuInfo("n1", 2, 24, 2, "Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz"));
 
-        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, this.resolver(client).resolve(asset(new KeplerInferredProfile(Country.FRANCE, null))));
+        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, ProfileResolution.resolveNow(this.resolver(client), asset(new KeplerInferredProfile(Country.FRANCE, null))));
 
         assertEquals(new BareServerProfile.CPU(2, 24, 2, "Intel Xeon Gold 6342"), profile.cpu());
         assertEquals(new BareServerProfile.RAM(1, 256), profile.ram());
@@ -64,11 +67,11 @@ class KeplerProfileResolverTest
 
     /* The 96-vCPU node is profiled from its capacity, but Kepler reads a 16-thread CPU: not the same node */
     @Test
-    void resolve_keepsTheCapacitysProcessorsWhenKeplerReadsOtherNodes() throws ProfileInferenceException
+    void resolve_keepsTheCapacitysProcessorsWhenKeplerReadsOtherNodes() throws WombatEvaluationException
     {
         PrometheusClient client = prometheus(capacity(), cpuInfo("n2", 1, 8, 2, "AMD EPYC 7543 32-Core Processor"));
 
-        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, this.resolver(client).resolve(asset(KeplerInferredProfile.DEFAULT)));
+        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, ProfileResolution.resolveNow(this.resolver(client), asset(KeplerInferredProfile.DEFAULT)));
 
         assertEquals(new BareServerProfile.CPU(1, 48, 2, null), profile.cpu());
         assertEquals(new BareServerProfile.RAM(1, 256), profile.ram());
@@ -77,11 +80,11 @@ class KeplerProfileResolverTest
     }
 
     @Test
-    void resolve_assumesTheMemoryWithoutKubeStateMetrics() throws ProfileInferenceException
+    void resolve_assumesTheMemoryWithoutKubeStateMetrics() throws WombatEvaluationException
     {
         PrometheusClient client = prometheus(vector(), cpuInfo("n1", 1, 8, 2, "AMD EPYC 7543 32-Core Processor"));
 
-        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, this.resolver(client).resolve(asset(KeplerInferredProfile.DEFAULT)));
+        KeplerInferredServerProfile profile = assertInstanceOf(KeplerInferredServerProfile.class, ProfileResolution.resolveNow(this.resolver(client), asset(KeplerInferredProfile.DEFAULT)));
 
         assertEquals(new BareServerProfile.CPU(1, 8, 2, "AMD EPYC 7543"), profile.cpu());
         // 16 logical CPUs at 4 GiB each
@@ -94,35 +97,35 @@ class KeplerProfileResolverTest
     void resolve_failsWhenNeitherKubeStateMetricsNorKeplerTellTheNodes()
     {
         KeplerProfileResolver resolver = this.resolver(prometheus(vector(), vector()));
-        KeplerAsset asset = asset(KeplerInferredProfile.DEFAULT);
+        Asset asset = asset(KeplerInferredProfile.DEFAULT);
 
-        ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> resolver.resolve(asset));
+        ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(resolver, asset));
         assertTrue(e.getMessage().contains("no CPU reported by Kepler"), e.getMessage());
     }
 
     @Test
-    void resolve_keepsTheInferredProfileForItsTtl() throws ProfileInferenceException
+    void resolve_keepsTheInferredProfileForItsTtl() throws WombatEvaluationException
     {
         PrometheusClient client = prometheus(capacity(), cpuInfo("n1", 2, 24, 2, "Intel Xeon Gold 6342"));
         KeplerProfileResolver resolver = this.resolver(client);
-        KeplerAsset asset = asset(KeplerInferredProfile.DEFAULT);
+        Asset asset = asset(KeplerInferredProfile.DEFAULT);
 
-        AssetProfile first = resolver.resolve(asset);
-        assertSame(first, resolver.resolve(asset));
+        Profile first = ProfileResolution.resolveNow(resolver, asset);
+        assertSame(first, ProfileResolution.resolveNow(resolver, asset));
         verify(client, times(1)).query(contains("kepler_node_cpu_info"));
 
         this.now.set(this.now.get().plus(Duration.ofHours(2)));
-        resolver.resolve(asset);
+        ProfileResolution.resolveNow(resolver, asset);
         verify(client, times(2)).query(contains("kepler_node_cpu_info"));
     }
 
     @Test
-    void resolve_returnsADeclaredProfileAsIs() throws ProfileInferenceException
+    void resolve_returnsADeclaredProfileAsIs() throws WombatEvaluationException
     {
         PrometheusClient client = mock(PrometheusClient.class);
         KeplerServerProfile declared = new KeplerBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null);
 
-        assertSame(declared, this.resolver(client).resolve(asset(declared)));
+        assertSame(declared, ProfileResolution.resolveNow(this.resolver(client), asset(declared)));
         verifyNoInteractions(client);
     }
 
@@ -169,11 +172,8 @@ class KeplerProfileResolverTest
         );
     }
 
-    private static KeplerAsset asset(KeplerServerProfile profile)
+    private static Asset asset(KeplerServerProfile profile)
     {
-        return new KeplerAsset(
-            AssetIdentity.of("cluster", "prod", KeplerModule.TYPE),
-            "http://prometheus", null, null, null, null, null, null, null, Period.ZERO, profile
-        );
+        return Asset.of(AssetIdentity.of("cluster", "prod", KeplerModule.TYPE), KeplerModule.TYPE, profile, new KeplerSettings("http://prometheus", null, null, null, null, null, null, null, Period.ZERO));
     }
 }

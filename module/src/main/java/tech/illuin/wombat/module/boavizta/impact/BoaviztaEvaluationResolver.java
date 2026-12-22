@@ -7,7 +7,9 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.PowerComponent;
 import tech.illuin.wombat.core.activity.commons.PowerDraw;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.type.AssetType;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaImpactResponse;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaInstanceConfigResponse;
@@ -23,15 +25,16 @@ import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesImpact;
 import tech.illuin.wombat.core.activity.kubernetes.KubernetesActivityData;
 import tech.illuin.wombat.core.activity.kubernetes.NanocoresCPUUsage;
 import tech.illuin.wombat.core.activity.kubernetes.RelativeCPUUsage;
-import tech.illuin.wombat.core.asset.profile.BareServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
 import tech.illuin.wombat.core.asset.profile.ProfileOrigin;
-import tech.illuin.wombat.core.asset.profile.CloudServerProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.ServerSpecification;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Duration;
 import java.util.*;
@@ -40,6 +43,7 @@ import java.util.stream.Collectors;
 public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 {
     private final BoaviztaClient client;
+    private final AssetType type;
     private final TermResolver terms;
 
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
@@ -51,22 +55,23 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     private static final Logger logger = LoggerFactory.getLogger(BoaviztaEvaluationResolver.class);
 
-    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms)
+    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms, AssetType type)
     {
+        this.type = type;
         this.client = client;
         this.terms = terms;
     }
 
     @Override
-    public boolean accept(Asset asset)
+    public boolean acceptProfile(Profile profile)
     {
-        return asset.profile() instanceof ServerProfile;
+        return profile instanceof ServerProfile;
     }
 
     @Override
-    public AssetEvaluation resolve(Asset asset, ActivityData activity) throws WombatEvaluationException
+    public AssetEvaluation resolve(AssetIdentity identity, Profile evaluated, Settings settings, ActivityData activity) throws WombatEvaluationException
     {
-        ServerProfile profile = (ServerProfile) asset.profile();
+        ServerProfile profile = (ServerProfile) evaluated;
         KubernetesActivityData kubernetesActivityData = (KubernetesActivityData) activity;
 
         BoaviztaImpactResponse impactResponse;
@@ -92,9 +97,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             nodeCount = profile.nodeCount();
             logger.info("Relative CPU load {}% over {} node(s)", loadPercent, nodeCount);
 
-            impactResponse = measuredOn.isPresent()
-                ? this.requestImpactFromPower(measuredOn.get(), power, nodeCount)
-                : scale(this.requestImpactFromPercentage(profile, loadPercent), nodeCount);
+            impactResponse = measuredOn
+                .map(bareServerProfile -> this.requestImpactFromPower(bareServerProfile, power, nodeCount))
+                .orElseGet(() -> scale(this.requestImpactFromPercentage(profile, loadPercent), nodeCount));
         }
         else if (kubernetesActivityData.cpuUsage() instanceof NanocoresCPUUsage(double nanocores))
         {
@@ -103,9 +108,9 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             nodeCount = specification.nodesRequired(cpuUsageCore);
             logger.debug("Used CPU load {} ({} node(s) required)", cpuUsageCore, nodeCount);
 
-            impactResponse = measuredOn.isPresent()
-                ? this.requestImpactFromPower(measuredOn.get(), power, nodeCount)
-                : this.computeImpact(profile, specification, nanocores);
+            impactResponse = measuredOn
+                .map(bareServerProfile -> this.requestImpactFromPower(bareServerProfile, power, nodeCount))
+                .orElseGet(() -> this.computeImpact(profile, specification, nanocores));
         }
         else
             throw new WombatEvaluationException("Unsupported CPUUsage type: " + (kubernetesActivityData.cpuUsage() != null ? kubernetesActivityData.cpuUsage().getClass() : "null"));
@@ -118,7 +123,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         List<ServiceImpact> serviceImpacts = includedShares.stream()
             .map(share -> new KubernetesImpact(
                 share.serviceId(),
-                asset.type(),
+                type,
                 profile,
                 share.share(),
                 this.convert(impactResponse, share.share(), kubernetesActivityData.range(), profile.lifespan().asHours()),
@@ -136,7 +141,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         Footprint globalFootprint = this.resolveGlobalFootprint(impactResponse, includedShares, kubernetesActivityData.range(), profile.lifespan().asHours());
 
         return new AssetImpact(
-            asset.identity(),
+            identity,
             globalFootprint,
             serviceImpacts,
             ImpactProvider.BOAVIZTA,

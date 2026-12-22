@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import tech.illuin.wombat.core.activity.commons.Country;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 
 /*
@@ -17,7 +17,7 @@ import tech.illuin.wombat.core.asset.profile.Lifetime;
     @JsonSubTypes.Type(value = ScaphandreBareServerProfile.class, name = "server"),
     @JsonSubTypes.Type(value = ScaphandreInferredProfile.class, name = "inferred")
 })
-public sealed interface ScaphandreServerProfile extends AssetProfile permits ScaphandreBareServerProfile, ScaphandreInferredProfile
+public sealed interface ScaphandreServerProfile extends Profile permits ScaphandreBareServerProfile, ScaphandreInferredProfile
 {
     /**
      * @return the country hosting the nodes, null when left to infer

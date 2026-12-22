@@ -34,7 +34,7 @@ class LLMSpendCostResolverTest
     private static final AssetType TYPE = AssetType.of("tech.illuin", "wombat-module", "llm-openrouter", ActivityRegime.MEASURED, ServiceFamily.LLM);
     private static final TimeRange RANGE = new TimeRange(Instant.parse("2026-12-01T00:00:00Z"), Instant.parse("2026-12-01T01:00:00Z"));
 
-    private final LLMSpendCostResolver resolver = new LLMSpendCostResolver();
+    private final LLMSpendCostResolver resolver = new LLMSpendCostResolver(TYPE);
 
     @Test
     void accept_theAssetsOfTheLLMFamily()
@@ -46,7 +46,7 @@ class LLMSpendCostResolverTest
     @Test
     void resolve_pricesEachServiceAtItsSpend_keepingTheCurrenciesApart_andWarnsOfOneWithNone()
     {
-        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE), activity(Map.of(
+        AssetCost cost = (AssetCost) this.resolver.resolve(asset(TYPE).identity(), asset(TYPE).profile(), asset(TYPE).settings(), activity(Map.of(
             "sonnet", service(Money.of(1.5, "USD")),
             "mistral", service(Money.of(0.5, "EUR").plus(Money.of(0.25, "USD"))),
             "free", service(Money.of(0, "USD")),

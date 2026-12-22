@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.llm_anthropic.activity;
 
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicModule;
@@ -14,7 +16,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicProfile;
 import tech.illuin.wombat.module.llm_anthropic.connector.AnthropicAdminClient;
 import tech.illuin.wombat.module.llm_anthropic.connector.model.AnthropicUsageReport;
@@ -48,10 +50,7 @@ class LLMAnthropicActivityResolverTest
     private static final TimeRange THREE_HOURS = new TimeRange(START, START.plusSeconds(3 * 3600));
 
     private final AnthropicAdminClient client = mock(AnthropicAdminClient.class);
-    private final LLMAnthropicAsset asset = new LLMAnthropicAsset(
-        AssetIdentity.of("claude", "prod", LLMAnthropicModule.TYPE), null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY"),
-        new LLMAnthropicProfile(FRANCE, 500, List.of("claude-opus-5-5"), null, null)
-    );
+    private final Asset asset = Asset.of(AssetIdentity.of("claude", "prod", LLMAnthropicModule.TYPE), LLMAnthropicModule.TYPE, new LLMAnthropicProfile(FRANCE, 500, List.of("claude-opus-5-5"), null, null), new LLMAnthropicSettings(null, null, SecretKey.of("ANTHROPIC_ADMIN_KEY")));
     private final LLMAnthropicActivityResolver resolver = new LLMAnthropicActivityResolver(this.client);
 
     @Test
@@ -59,7 +58,7 @@ class LLMAnthropicActivityResolverTest
     {
         this.stubTwoPages();
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         LLMServiceActivity opus = data.services().get("claude-opus-5-5");
         assertEquals(ModelProviderId.of("anthropic:anthropic"), opus.provider());
@@ -77,7 +76,7 @@ class LLMAnthropicActivityResolverTest
         this.stubTwoPages();
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("claude", Set.of("claude-haiku-5-5")))));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, filter).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, filter).orElseThrow().activity().getFirst();
 
         assertEquals(Set.of("claude-haiku-5-5"), data.services().keySet());
     }
@@ -91,7 +90,7 @@ class LLMAnthropicActivityResolverTest
             false, null
         ));
 
-        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset, THREE_HOURS, null).orElseThrow().activity().getFirst();
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null).orElseThrow().activity().getFirst();
 
         assertEquals(TokenUsage.of(INPUT, 550).with(CACHED_INPUT, 400).with(OUTPUT, 50), data.services().get("claude-opus-5-5").tokens());
     }
@@ -101,7 +100,7 @@ class LLMAnthropicActivityResolverTest
     {
         this.stubEmpty();
 
-        this.resolver.resolve(this.asset, new TimeRange(START, START.plusSeconds(3600)), null);
+        this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(3600)), null);
 
         verify(this.client).usageReport(
             "2026-10-01T00:00:00Z",
@@ -120,8 +119,8 @@ class LLMAnthropicActivityResolverTest
     {
         this.stubEmpty();
 
-        this.resolver.resolve(this.asset, new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofDays(1)), null);
-        this.resolver.resolve(this.asset, new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofHours(6)), null);
+        this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofDays(1)), null);
+        this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plus(Duration.ofDays(2)), Duration.ofHours(6)), null);
 
         verify(this.client).usageReport(any(), any(), eq("1d"), eq(31), any(), any(), any(), any());
         verify(this.client).usageReport(any(), any(), eq("1h"), eq(168), any(), any(), any(), any());
@@ -132,7 +131,7 @@ class LLMAnthropicActivityResolverTest
     {
         this.stubTwoPages();
 
-        AssetActivity activity = this.resolver.resolve(this.asset, new TimeRange(START, START.plusSeconds(3 * 3600), Duration.ofHours(1)), null).orElseThrow();
+        AssetActivity activity = this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(3 * 3600), Duration.ofHours(1)), null).orElseThrow();
 
         assertEquals(this.asset.identity(), activity.assetIdentity());
         assertEquals(3, activity.activity().size());
@@ -150,7 +149,7 @@ class LLMAnthropicActivityResolverTest
     {
         when(this.client.usageReport(any(), any(), any(), anyInt(), any(), any(), any(), any())).thenReturn(new AnthropicUsageReport(List.of(new Bucket(H0, H1, List.of())), false, null));
 
-        assertTrue(this.resolver.resolve(this.asset, new TimeRange(START, START.plusSeconds(60)), null).isEmpty());
+        assertTrue(this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(60)), null).isEmpty());
     }
 
     @Test
@@ -159,7 +158,7 @@ class LLMAnthropicActivityResolverTest
         when(this.client.usageReport(any(), any(), any(), anyInt(), any(), any(), any(), any()))
             .thenThrow(new MissingSecretException("ANTHROPIC_ADMIN_KEY"));
 
-        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset, THREE_HOURS, null));
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), THREE_HOURS, null));
 
         assertInstanceOf(MissingSecretException.class, e.getCause());
     }

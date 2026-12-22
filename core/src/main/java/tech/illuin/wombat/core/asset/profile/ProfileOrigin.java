@@ -39,6 +39,7 @@ public interface ProfileOrigin
 
     enum Declared implements ProfileOrigin
     {
+        //FIXME: this is not necessarily a server profile
         DECLARED("Declared", "The server profile is the one declared on the asset"),
         ;
 

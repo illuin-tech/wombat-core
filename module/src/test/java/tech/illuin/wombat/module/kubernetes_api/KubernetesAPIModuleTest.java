@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api;
 
+import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.module.ProfileResolution;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -22,13 +24,11 @@ import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolve
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
 import tech.illuin.wombat.module.kubernetes_api.source.KubernetesAPISource;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -80,15 +80,16 @@ public class KubernetesAPIModuleTest
     }
 
     @Test
-    void providesAProfileResolverRejectingADeclaredProfile() throws Exception
+    void providesAProfileResolverServingADeclaredProfile_whichItKeeps() throws Exception
     {
         KubernetesAPICloudProfile declared = new KubernetesAPICloudProfile(ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5));
 
         try (KubernetesProfileResolver resolver = (KubernetesProfileResolver) this.module.profileResolver().orElseThrow().create(services(Map.of()), asset(declared)))
         {
-            assertFalse(resolver.accept(asset(declared)));
-            // Handed one anyway, e.g. after an edit not refreshed yet, it keeps it without a cluster, hence without a kubeconfig
-            assertSame(declared, resolver.resolve(asset(declared)));
+            // It serves the asset whatever it declares now: one of its versions may have left its profile to infer
+            assertTrue(resolver.accept(asset(declared)));
+            // A declared profile is kept without a cluster, hence without a kubeconfig
+            assertSame(declared, ProfileResolution.resolveNow(resolver, asset(declared)));
         }
     }
 
@@ -100,7 +101,7 @@ public class KubernetesAPIModuleTest
         {
             assertTrue(resolver.accept(asset()));
 
-            ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> resolver.resolve(asset()));
+            ProfileInferenceException e = assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(resolver, asset()));
             assertTrue(e.getMessage().startsWith("Cannot infer the server profile: nodes unreadable (cannot connect to the cluster"), e.getMessage());
             assertTrue(e.getMessage().contains("quotas of namespace default unreadable"), e.getMessage());
             assertTrue(e.getMessage().contains("pods unreadable"), e.getMessage());
@@ -123,20 +124,17 @@ public class KubernetesAPIModuleTest
             new EnvironmentSecretResolver(secrets::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            List.of()
+            Map.of()
         );
     }
 
-    private static KubernetesAPIAsset asset()
+    private static Asset asset()
     {
-        return asset(null);
+        return asset(KubernetesAPIInferredProfile.DEFAULT);
     }
 
-    private static KubernetesAPIAsset asset(KubernetesAPIServerProfile profile)
+    private static Asset asset(KubernetesAPIServerProfile profile)
     {
-        return new KubernetesAPIAsset(
-            AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE),
-            SecretKey.of("KUBECONFIG_TEST"), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO, profile
-        );
+        return Asset.of(AssetIdentity.of("k", "env", KubernetesAPIModule.TYPE), KubernetesAPIModule.TYPE, profile, new KubernetesAPISettings(SecretKey.of("KUBECONFIG_TEST"), Set.of("default"), Optional.empty(), Optional.empty(), Period.ZERO));
     }
 }

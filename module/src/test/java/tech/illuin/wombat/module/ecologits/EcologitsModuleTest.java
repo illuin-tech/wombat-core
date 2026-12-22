@@ -7,7 +7,7 @@ import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
 import tech.illuin.wombat.core.evaluation.impact.kubernetes.KubernetesMetricResolver;
 import tech.illuin.wombat.core.evaluation.impact.llm.LLMMetricResolver;
 import tech.illuin.wombat.core.module.MetricResolvers;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.secret.SecretResolver;
@@ -15,6 +15,7 @@ import tech.illuin.wombat.core.term.TermResolver;
 import tech.illuin.wombat.module.ecologits.impact.EcologitsEvaluationResolver;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,7 +32,7 @@ class EcologitsModuleTest
     void servesTheLLMFamilyWithoutAnAssetType()
     {
         assertEquals(ServiceFamily.LLM, this.module.type().family());
-        assertTrue(this.module.assetClass().isEmpty());
+        assertTrue(this.module.profileClass().isEmpty());
         assertEquals(Optional.of(EcologitsSettings.class), this.module.settingsClass());
     }
 
@@ -40,14 +41,14 @@ class EcologitsModuleTest
     {
         // Building the client does not dial the API.
         ProcessorFactory<WombatEvaluationResolver> factory = this.module.impactResolver().orElseThrow();
-        assertInstanceOf(EcologitsEvaluationResolver.class, factory.create(services(List.of()), mock(Asset.class)));
+        assertInstanceOf(EcologitsEvaluationResolver.class, factory.create(services(Map.of()), mock(Asset.class)));
     }
 
     @Test
     void buildsItsClientFromTheSettingsInTheServices()
     {
         ProcessorFactory<WombatEvaluationResolver> factory = this.module.impactResolver().orElseThrow();
-        WombatServices services = services(List.of(new EcologitsSettings("http://ecologits:5000/", "http://proxy.example.com")));
+        WombatServices services = services(Map.of(EcologitsModule.TYPE.name(), new EcologitsSettings("http://ecologits:5000/", "http://proxy.example.com")));
 
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> factory.create(services, mock(Asset.class)));
         assertTrue(e.getMessage().contains("http://proxy.example.com"), e.getMessage());
@@ -58,7 +59,6 @@ class EcologitsModuleTest
     {
         // The literal, as documented: the client appends its own versioned path.
         assertEquals("https://api.ecologits.ai/", EcologitsSettings.DEFAULT.uri());
-        assertEquals(EcologitsModule.TYPE, EcologitsSettings.DEFAULT.type());
     }
 
     @Test
@@ -68,7 +68,7 @@ class EcologitsModuleTest
         assertThrows(NullPointerException.class, () -> new EcologitsSettings(null, "http://proxy.example.com:3128"));
     }
 
-    private static WombatServices services(List<ModuleSettings> settings)
+    private static WombatServices services(Map<String, Settings> settings)
     {
         return new WombatServices(
             SecretResolver.standard(),

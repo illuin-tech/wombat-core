@@ -13,6 +13,8 @@ import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
@@ -20,7 +22,7 @@ import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.term.TermResolution;
 import tech.illuin.wombat.core.term.TermResolver;
-import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterAsset;
+import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterSettings;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterModule;
 import tech.illuin.wombat.module.llm_openrouter.LLMOpenRouterProfile;
 import tech.illuin.wombat.module.llm_openrouter.catalog.OpenRouterCatalog;
@@ -29,6 +31,8 @@ import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsQuery;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsQuery.Filter;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsResponse;
 import tech.illuin.wombat.module.llm_openrouter.connector.model.AnalyticsResponse.Row;
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -82,16 +86,25 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof LLMOpenRouterAsset;
+        return asset.settings() instanceof LLMOpenRouterSettings;
     }
 
     @Override
-    public Optional<AssetActivity> resolve(Asset asset, TimeRange range, AssetFilter filter) throws WombatActivityException
+    public Optional<AssetActivity> resolve(AssetIdentity identity, Versioned<Profile> profile, Settings settings, TimeRange range, AssetFilter filter) throws WombatActivityException
     {
-        LLMOpenRouterAsset openRouterAsset = (LLMOpenRouterAsset) asset;
-        LLMOpenRouterProfile profile = openRouterAsset.profile();
+        List<ActivityData> activities = new ArrayList<>();
+        for (Versioned.Version<LLMOpenRouterProfile> version : profile.as(LLMOpenRouterProfile.class).over(range).toList())
+            this.resolve(identity, version.value(), version.range(), filter).ifPresent(activity -> activities.addAll(activity.activity()));
+        return activities.isEmpty() ? Optional.empty() : Optional.of(new AssetActivity(identity, activities));
+    }
+
+    /**
+     * Resolves the activity over {@code range}, over which the asset declared {@code profile}.
+     */
+    private Optional<AssetActivity> resolve(AssetIdentity identity, LLMOpenRouterProfile profile, TimeRange range, AssetFilter filter) throws WombatActivityException
+    {
         BucketWidth width = BucketWidth.of(range);
-        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(asset);
+        Set<String> filteredServiceIds = filter == null ? Set.of() : filter.filterServiceIds(identity);
         Set<String> profileModels = new LinkedHashSet<>();
         for (ModelId model : profile.models())
         {
@@ -99,7 +112,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
             if (resolution.isPresent())
                 profileModels.add(resolution.get().term().key());
             else
-                logger.warn("OpenRouter lists no model {} of asset {}, the model is left out", model, asset.identity().id());
+                logger.warn("OpenRouter lists no model {} of asset {}, the model is left out", model, identity.id());
         }
         /* A profile whose models OpenRouter lists none of has nothing to query, rather than every model */
         if (!profile.models().isEmpty() && profileModels.isEmpty())
@@ -111,7 +124,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
         if (permaslugs.isEmpty() && !(profileModels.isEmpty() && filteredServiceIds.isEmpty()))
             return Optional.empty();
 
-        Map<String, Map<Long, Traffic>> traffic = this.traffic(openRouterAsset, permaslugs, range, width);
+        Map<String, Map<Long, Traffic>> traffic = this.traffic(identity, profile, permaslugs, range, width);
 
         List<TimeRange> slots = range.split();
         long rangeStart = toEpochMs(range.start());
@@ -135,7 +148,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
 
         return activities.isEmpty()
             ? Optional.empty()
-            : Optional.of(new AssetActivity(asset.identity(), activities));
+            : Optional.of(new AssetActivity(identity, activities));
     }
 
     private static Optional<ActivityData> resolveSlot(LLMOpenRouterProfile profile, TimeRange range, Map<Long, Map<String, Traffic>> trafficPerSlot)
@@ -160,9 +173,9 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
     /**
      * @return the traffic of each model, by the start of its buckets in epoch milliseconds
      */
-    private Map<String, Map<Long, Traffic>> traffic(LLMOpenRouterAsset asset, Set<String> models, TimeRange range, BucketWidth width) throws WombatActivityException
+    private Map<String, Map<Long, Traffic>> traffic(AssetIdentity identity, LLMOpenRouterProfile profile, Set<String> models, TimeRange range, BucketWidth width) throws WombatActivityException
     {
-        String assetId = asset.identity().id();
+        String assetId = identity.id();
         logger.debug("Fetching OpenRouter analytics for asset {} over [{}, {}) with {} buckets", assetId, range.start(), range.end(), width.granularity);
 
         Map<String, Map<Long, Traffic>> traffic = new TreeMap<>();
@@ -170,7 +183,7 @@ public class LLMOpenRouterActivityResolver implements WombatActivityResolver
             for (Instant start = range.start(); start.isBefore(range.end()); start = start.plus(MAX_WINDOW))
             {
                 Instant end = start.plus(MAX_WINDOW).isBefore(range.end()) ? start.plus(MAX_WINDOW) : range.end();
-                for (Row row : this.rows(asset.profile(), models, start, end, width))
+                for (Row row : this.rows(profile, models, start, end, width))
                 {
                     if (row.model() == null || row.bucket() == null)
                         continue;

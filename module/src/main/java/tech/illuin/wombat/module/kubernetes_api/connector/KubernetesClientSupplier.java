@@ -2,7 +2,7 @@ package tech.illuin.wombat.module.kubernetes_api.connector;
 
 import io.fabric8.kubernetes.client.KubernetesClient;
 import tech.illuin.wombat.core.secret.Secret;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.core.asset.Asset;
 
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -13,15 +13,15 @@ import java.util.function.Supplier;
  */
 public final class KubernetesClientSupplier implements Supplier<KubernetesClient>, AutoCloseable
 {
-    private final KubernetesAPIAsset properties;
+    private final Asset asset;
     /* null for a ServiceAccount client */
     private final Secret kubeconfig;
     private String builtFrom;
     private KubernetesClient client;
 
-    public KubernetesClientSupplier(KubernetesAPIAsset properties, Secret kubeconfig)
+    public KubernetesClientSupplier(Asset asset, Secret kubeconfig)
     {
-        this.properties = Objects.requireNonNull(properties, "properties cannot be null");
+        this.asset = Objects.requireNonNull(asset, "asset cannot be null");
         this.kubeconfig = Objects.requireNonNull(kubeconfig, "kubeconfig cannot be null");
         /* Built upfront, so an unusable kubeconfig fails the source's creation rather than its first poll. */
         this.get();
@@ -30,7 +30,7 @@ public final class KubernetesClientSupplier implements Supplier<KubernetesClient
     /** Hands out {@code client}, authenticated by its pod's ServiceAccount, which never needs rebuilding. */
     public KubernetesClientSupplier(KubernetesClient client)
     {
-        this.properties = null;
+        this.asset = null;
         this.kubeconfig = null;
         this.client = Objects.requireNonNull(client, "client cannot be null");
     }
@@ -49,7 +49,7 @@ public final class KubernetesClientSupplier implements Supplier<KubernetesClient
         String kubeconfig = this.kubeconfig.fetch();
         if (!kubeconfig.equals(this.builtFrom))
         {
-            KubernetesClient rotated = KubernetesClientConfig.create(this.properties, kubeconfig);
+            KubernetesClient rotated = KubernetesClientConfig.create(this.asset, kubeconfig);
             if (this.client != null)
                 this.client.close();
             this.client = rotated;

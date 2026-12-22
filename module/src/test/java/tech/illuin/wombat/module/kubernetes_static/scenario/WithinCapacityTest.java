@@ -1,5 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_static.scenario;
 
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -10,7 +12,7 @@ import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.term.ServerProviderId;
-import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticAsset;
+
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticModule;
 import tech.illuin.wombat.module.kubernetes_static.KubernetesStaticProfile;
 
@@ -40,7 +42,7 @@ class WithinCapacityTest
     @Test
     void acceptsLoadsUpToFullCapacity()
     {
-        Set<ConstraintViolation<KubernetesStaticAsset>> violations = validator.validate(asset(
+        Set<ConstraintViolation<Asset>> violations = validator.validate(asset(
             new ConstantScenario(1.0),
             /* 0.9 with ±10%: 0.99 at most */
             new UserActivityScenario(0.1, 0.9, LocalTime.of(9, 0), LocalTime.of(18, 0), UserActivityScenario.CurveShape.BELL, 0.1),
@@ -53,7 +55,7 @@ class WithinCapacityTest
     @Test
     void rejectsALoadAboveFullCapacity()
     {
-        Set<ConstraintViolation<KubernetesStaticAsset>> violations = validator.validate(asset(new ConstantScenario(1.2)));
+        Set<ConstraintViolation<Asset>> violations = validator.validate(asset(new ConstantScenario(1.2)));
 
         assertEquals(Set.of("profile.scenarios[0].load", "profile.scenarios[0]"), paths(violations));
     }
@@ -61,7 +63,7 @@ class WithinCapacityTest
     @Test
     void rejectsAPeakThatJitterPushesAboveFullCapacity()
     {
-        Set<ConstraintViolation<KubernetesStaticAsset>> violations = validator.validate(asset(
+        Set<ConstraintViolation<Asset>> violations = validator.validate(asset(
             new ConstantScenario(0.1),
             /* 0.95 with ±10%: up to 1.045 */
             new UserActivityScenario(0.1, 0.95, LocalTime.of(9, 0), LocalTime.of(18, 0), UserActivityScenario.CurveShape.BELL, 0.1),
@@ -81,18 +83,15 @@ class WithinCapacityTest
         assertEquals(0.5, new BatchActivityScenario(0.5, 0.2, LocalTime.of(2, 0), Duration.ofHours(2), 0.0, BatchActivityScenario.SmoothingMode.NONE).maxLoad(), 1e-12);
     }
 
-    private static Set<String> paths(Set<ConstraintViolation<KubernetesStaticAsset>> violations)
+    private static Set<String> paths(Set<ConstraintViolation<Asset>> violations)
     {
         return violations.stream()
             .map(violation -> violation.getPropertyPath().toString())
             .collect(Collectors.toSet());
     }
 
-    private static KubernetesStaticAsset asset(Scenario... scenarios)
+    private static Asset asset(Scenario... scenarios)
     {
-        return new KubernetesStaticAsset(
-            AssetIdentity.of("k8s-capacity", "env-test", KubernetesStaticModule.TYPE),
-            new KubernetesStaticProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.2xlarge"), Country.FRANCE, Lifetime.ofYears(4), 1, ZoneOffset.UTC, List.of(scenarios))
-        );
+        return Asset.of(AssetIdentity.of("k8s-capacity", "env-test", KubernetesStaticModule.TYPE), KubernetesStaticModule.TYPE, new KubernetesStaticProfile(ServerProviderId.of("aws"), CloudInstanceId.of("c5.2xlarge"), Country.FRANCE, Lifetime.ofYears(4), 1, ZoneOffset.UTC, List.of(scenarios)), Settings.NONE);
     }
 }

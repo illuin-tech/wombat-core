@@ -73,12 +73,12 @@ public class AssetMonitor implements AutoCloseable
         for (Environment environment : context.environments())
         {
             environment.assets().stream()
-                .filter(asset -> asset instanceof Monitorable)
+                .filter(asset -> asset.settings() instanceof Monitorable)
                 .filter(this.sources::supports)
                 .forEach(asset -> {
                     Instant lastActivated = this.lastActivation.computeIfAbsent(asset.identity(), id -> Instant.MIN);
 
-                    Monitorable monitorable = (Monitorable) asset;
+                    Monitorable monitorable = (Monitorable) asset.settings();
                     Period period = monitorable.period() != null ? monitorable.period() : Period.ZERO;
                     if (!lastActivated.plus(period.asDuration()).isBefore(heartbeat))
                     {
@@ -134,7 +134,7 @@ public class AssetMonitor implements AutoCloseable
 
         try {
             logger.debug("Monitor triggered for asset {}", asset.identity().id());
-            List<MetricData> data = source.get().source(heartbeat, lastActivation, asset);
+            List<MetricData> data = source.get().source(asset.identity(), asset.profile(), asset.settings(), heartbeat, lastActivation);
             this.persister.persist(asset.identity(), asset.type(), data);
         }
         catch (WombatSourceException | WombatPersistenceException e) {

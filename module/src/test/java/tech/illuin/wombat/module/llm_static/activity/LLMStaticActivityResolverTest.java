@@ -1,5 +1,8 @@
 package tech.illuin.wombat.module.llm_static.activity;
 
+import tech.illuin.wombat.core.asset.Versioned;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.Asset;
 import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
@@ -13,7 +16,7 @@ import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
-import tech.illuin.wombat.module.llm_static.LLMStaticAsset;
+
 import tech.illuin.wombat.module.llm_static.LLMStaticProfile;
 import tech.illuin.wombat.module.llm_static.scenario.BatchActivityScenario;
 import tech.illuin.wombat.module.llm_static.scenario.ConstantScenario;
@@ -55,7 +58,7 @@ class LLMStaticActivityResolverTest
         LLMStaticProfile.ModelConfig m1 = model(ModelProviderId.of("mistralai"), "mistral-large-latest", 31_536_000, 500, new ConstantScenario());
         LLMStaticProfile.ModelConfig m2 = model(ModelProviderId.of("openai"), "gpt-4o", 63_072_000, 1000, new ConstantScenario());
 
-        Optional<AssetActivity> activityOpt = this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null);
+        Optional<AssetActivity> activityOpt = this.resolver.resolve(asset("llm-asset", m1, m2).identity(), Versioned.of(asset("llm-asset", m1, m2).profile()), asset("llm-asset", m1, m2).settings(), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null);
         assertTrue(activityOpt.isPresent());
         LLMActivityData llmActivity = assertInstanceOf(LLMActivityData.class, activityOpt.get().activity().getFirst());
         assertEquals(2, llmActivity.services().size());
@@ -82,7 +85,7 @@ class LLMStaticActivityResolverTest
         );
         LLMStaticProfile.ModelConfig plain = model(ModelProviderId.of("openai"), "gpt-4o", 31_536_000, 500, new ConstantScenario());
 
-        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
+        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", prompted, plain).identity(), Versioned.of(asset("llm-asset", prompted, plain).profile()), asset("llm-asset", prompted, plain).settings(), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), null)
             .orElseThrow().activity().getFirst();
 
         assertEquals(TokenUsage.of(INPUT, 500_000).with(CACHED_INPUT, 400_000).with(OUTPUT, 50_000), llmActivity.services().get("wombat:mistral-large-latest").tokens());
@@ -96,7 +99,7 @@ class LLMStaticActivityResolverTest
         LLMStaticProfile.ModelConfig m2 = model(ModelProviderId.of("openai"), "gpt-4o", 63_072_000, 1000, new ConstantScenario());
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("env-test", Set.of(new AssetFilter.Asset("llm-asset", Set.of("mistral-large-latest")))));
 
-        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", m1, m2), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), filter)
+        LLMActivityData llmActivity = (LLMActivityData) this.resolver.resolve(asset("llm-asset", m1, m2).identity(), Versioned.of(asset("llm-asset", m1, m2).profile()), asset("llm-asset", m1, m2).settings(), new TimeRange(Instant.ofEpochSecond(0), Instant.ofEpochSecond(100)), filter)
             .orElseThrow().activity().getFirst();
 
         assertEquals(Set.of("wombat:mistral-large-latest"), llmActivity.services().keySet());
@@ -107,7 +110,7 @@ class LLMStaticActivityResolverTest
     @Test
     void resolvesConstantTrafficAcrossTimeSlots()
     {
-        LLMStaticAsset asset = asset("llm-constant", model(31_536_000, 200, new ConstantScenario()));
+        Asset asset = asset("llm-constant", model(31_536_000, 200, new ConstantScenario()));
         Instant start = Instant.parse("2026-11-01T00:00:00Z");
 
         List<LLMActivityData> slots = this.slots(asset, new TimeRange(start, start.plus(Duration.ofHours(2)), Duration.ofHours(1)));
@@ -124,7 +127,7 @@ class LLMStaticActivityResolverTest
     @Test
     void holdsTheAnnualVolumeOverA365DayYear()
     {
-        LLMStaticAsset asset = asset("llm-volume", model(1_000_000, 800, new ConstantScenario()));
+        Asset asset = asset("llm-volume", model(1_000_000, 800, new ConstantScenario()));
 
         for (Duration resolution : RESOLUTIONS)
             assertTotals(1_000_000, 800, this.totals(asset, new TimeRange(YEAR_2026, YEAR_2027, resolution)), "at " + resolution);
@@ -135,7 +138,7 @@ class LLMStaticActivityResolverTest
     @Test
     void holdsALowAnnualVolumeAtHourlyResolution()
     {
-        LLMStaticAsset asset = asset("llm-low-volume", model(1_000, 500, new UserActivityScenario(1.0, LocalTime.of(9, 0), LocalTime.of(18, 0), UserActivityScenario.CurveShape.BELL)));
+        Asset asset = asset("llm-low-volume", model(1_000, 500, new UserActivityScenario(1.0, LocalTime.of(9, 0), LocalTime.of(18, 0), UserActivityScenario.CurveShape.BELL)));
 
         assertTotals(1_000, 500, this.totals(asset, new TimeRange(YEAR_2026, YEAR_2027, Duration.ofHours(1))), "at PT1H");
     }
@@ -144,7 +147,7 @@ class LLMStaticActivityResolverTest
     @Test
     void holdsOneMoreDayOverALeapYear()
     {
-        LLMStaticAsset asset = asset("llm-leap-year", model(1_000_000, 800, new ConstantScenario()));
+        Asset asset = asset("llm-leap-year", model(1_000_000, 800, new ConstantScenario()));
         Totals totals = this.totals(asset, new TimeRange(Instant.parse("2028-01-01T00:00:00Z"), Instant.parse("2029-01-01T00:00:00Z"), Duration.ofDays(1)));
 
         assertEquals(1_000_000 * 366.0 / 365.0, totals.requests(), 1_000_000 * EXACT);
@@ -155,7 +158,7 @@ class LLMStaticActivityResolverTest
     void spreadsTheVolumeOverTheApplicableDays()
     {
         ConstantScenario weekdays = new ConstantScenario(1.0, new ApplicabilityFilter(WEEKDAYS, Set.of()));
-        LLMStaticAsset asset = asset("llm-weekdays", model(1_000_000, 800, weekdays));
+        Asset asset = asset("llm-weekdays", model(1_000_000, 800, weekdays));
         Totals year = this.totals(asset, new TimeRange(YEAR_2026, YEAR_2027, Duration.ofDays(1)));
 
         /* 2026 holds 261 weekdays, an average 365-day year 365 × 5 / 7 */
@@ -168,7 +171,7 @@ class LLMStaticActivityResolverTest
     void holdsTheWholeVolumeInTheApplicableMonths()
     {
         ConstantScenario january = new ConstantScenario(1.0, new ApplicabilityFilter(Set.of(), Set.of(Month.JANUARY)));
-        LLMStaticAsset asset = asset("llm-january", model(1_000_000, 800, january));
+        Asset asset = asset("llm-january", model(1_000_000, 800, january));
 
         assertTotals(1_000_000, 800, this.totals(asset, new TimeRange(YEAR_2026, Instant.parse("2026-02-01T00:00:00Z"), Duration.ofDays(1))), "over January");
     }
@@ -176,7 +179,7 @@ class LLMStaticActivityResolverTest
     @Test
     void holdsTheSameTotalsAtEveryResolution()
     {
-        LLMStaticAsset asset = asset("llm-resolutions", officeWeek());
+        Asset asset = asset("llm-resolutions", officeWeek());
         /* 20 days, which 1 h, 1 d and 5 d all split whole */
         TimeRange range = new TimeRange(Instant.parse("2026-11-02T00:00:00Z"), Instant.parse("2026-11-22T00:00:00Z"));
 
@@ -194,7 +197,7 @@ class LLMStaticActivityResolverTest
     @Test
     void followsTheScenariosLevels()
     {
-        LLMStaticAsset asset = asset("llm-levels", officeWeek());
+        Asset asset = asset("llm-levels", officeWeek());
         List<LLMActivityData> monday = this.slots(asset, new TimeRange(Instant.parse("2026-11-02T00:00:00Z"), Instant.parse("2026-11-03T00:00:00Z"), Duration.ofHours(1)));
 
         double night = monday.get(3).requestCount();
@@ -218,7 +221,7 @@ class LLMStaticActivityResolverTest
     void holdsTheAnnualVolumeOfABatch()
     {
         BatchActivityScenario batch = new BatchActivityScenario(1.0, LocalTime.of(2, 0), Duration.ofHours(3), BatchActivityScenario.SmoothingMode.SMOOTH_STEP);
-        LLMStaticAsset asset = asset("llm-batch", model(50_000, 1_200, batch));
+        Asset asset = asset("llm-batch", model(50_000, 1_200, batch));
 
         assertTotals(50_000, 1_200, this.totals(asset, new TimeRange(YEAR_2026, YEAR_2027, Duration.ofDays(1))), "at P1D");
         List<LLMActivityData> day = this.slots(asset, new TimeRange(Instant.parse("2026-11-02T00:00:00Z"), Instant.parse("2026-11-03T00:00:00Z"), Duration.ofHours(1)));
@@ -229,12 +232,12 @@ class LLMStaticActivityResolverTest
     @Test
     void resolvesNoRequestForAFlatShape()
     {
-        LLMStaticAsset asset = asset("llm-flat", model(1_000_000, 800, new ConstantScenario(0.0)));
+        Asset asset = asset("llm-flat", model(1_000_000, 800, new ConstantScenario(0.0)));
 
         assertEquals(0.0, this.totals(asset, new TimeRange(YEAR_2026, YEAR_2027, Duration.ofDays(1))).requests());
     }
 
-    private Totals totals(LLMStaticAsset asset, TimeRange range)
+    private Totals totals(Asset asset, TimeRange range)
     {
         List<LLMActivityData> slots = this.slots(asset, range);
         return new Totals(
@@ -244,9 +247,9 @@ class LLMStaticActivityResolverTest
         );
     }
 
-    private List<LLMActivityData> slots(LLMStaticAsset asset, TimeRange range)
+    private List<LLMActivityData> slots(Asset asset, TimeRange range)
     {
-        return this.resolver.resolve(asset, range, null).orElseThrow().activity().stream()
+        return this.resolver.resolve(asset.identity(), Versioned.of(asset.profile()), asset.settings(), range, null).orElseThrow().activity().stream()
             .map(a -> (LLMActivityData) a)
             .toList();
     }
@@ -258,9 +261,9 @@ class LLMStaticActivityResolverTest
         assertEquals((double) requestPerYear * outputTokenPerRequest, totals.tokens(), 0.5 * totals.slots() + 1.0, "tokens " + context);
     }
 
-    private static LLMStaticAsset asset(String id, LLMStaticProfile.ModelConfig... models)
+    private static Asset asset(String id, LLMStaticProfile.ModelConfig... models)
     {
-        return new LLMStaticAsset(AssetIdentity.of(id, "env-test", LLMStaticModule.TYPE), new LLMStaticProfile(ZoneOffset.UTC, List.of(models)));
+        return Asset.of(AssetIdentity.of(id, "env-test", LLMStaticModule.TYPE), LLMStaticModule.TYPE, new LLMStaticProfile(ZoneOffset.UTC, List.of(models)), Settings.NONE);
     }
 
     private static LLMStaticProfile.ModelConfig model(long requestPerYear, int outputTokenPerRequest, Scenario... scenarios)

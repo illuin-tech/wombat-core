@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.llm_anthropic;
 
 import tech.illuin.wombat.core.activity.WombatActivityResolver;
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.term.ModelProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
@@ -43,9 +44,15 @@ public class LLMAnthropicModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
-        return Optional.of(LLMAnthropicAsset.class);
+        return Optional.of(LLMAnthropicProfile.class);
+    }
+
+    @Override
+    public Optional<Class<? extends Settings>> settingsClass()
+    {
+        return Optional.of(LLMAnthropicSettings.class);
     }
 
     @Override
@@ -58,7 +65,7 @@ public class LLMAnthropicModule implements WombatModule
     public Optional<ProcessorFactory<WombatActivityResolver>> activityResolver()
     {
         return Optional.of((services, asset) -> new LLMAnthropicActivityResolver(
-            AnthropicClientConfig.create((LLMAnthropicAsset) asset, services.secrets())
+            AnthropicClientConfig.create((LLMAnthropicSettings) asset.settings(), services.secrets())
         ));
     }
 }

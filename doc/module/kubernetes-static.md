@@ -23,7 +23,7 @@ Loads are fractions of one node's capacity, from `0.0` to `1.0`. A scenario that
 
 ## Configuration Specification
 
-The module registers the asset type `tech.illuin.wombat-module.kubernetes-static` (`KubernetesStaticAsset`) with a profile configuration (`KubernetesStaticProfile`).
+The module registers the asset type `tech.illuin.wombat-module.kubernetes-static` with a profile configuration (`KubernetesStaticProfile`).
 
 For cross-cutting data formats such as `Duration`, `Lifetime`, `Country`, `ServerProviderId`, `CloudInstanceId`, `ZoneId`, `ApplicabilityFilter`, `Curve`, and `Smoothing`, refer to the [Generic Type Glossary](../type-glossary.md).
 

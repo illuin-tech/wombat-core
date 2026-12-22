@@ -4,7 +4,7 @@ import feign.Client;
 import feign.Feign;
 import feign.jackson.JacksonDecoder;
 import tech.illuin.wombat.core.secret.SecretResolver;
-import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicAsset;
+import tech.illuin.wombat.module.llm_anthropic.LLMAnthropicSettings;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -12,7 +12,7 @@ import java.net.URI;
 
 public class AnthropicClientConfig
 {
-    public static AnthropicAdminClient create(LLMAnthropicAsset properties, SecretResolver secrets)
+    public static AnthropicAdminClient create(LLMAnthropicSettings properties, SecretResolver secrets)
     {
         return create(properties, secrets, null);
     }
@@ -21,7 +21,7 @@ public class AnthropicClientConfig
      * @param client the HTTP client to use, {@code null} for Feign's default (or a proxied one when the asset sets a
      *               proxy-url); exposed so tests can capture requests without a network
      */
-    public static AnthropicAdminClient create(LLMAnthropicAsset properties, SecretResolver secrets, Client client)
+    public static AnthropicAdminClient create(LLMAnthropicSettings properties, SecretResolver secrets, Client client)
     {
         Feign.Builder builder = Feign.builder()
             .decoder(new JacksonDecoder())

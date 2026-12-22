@@ -26,6 +26,7 @@ import tech.illuin.wombat.module.conformance.canonical.CanonicalImpacts;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -78,7 +79,7 @@ public final class ConformanceCore
     {
         try (WombatCore core = this.core(asset); AssetEvaluator evaluator = core.createEvaluator())
         {
-            List<ActivityData> activity = evaluator.computeActivity(asset, new TimeRange(range.start(), range.end(), HOUR), null)
+            List<ActivityData> activity = evaluator.computeActivity(asset, asset.profile(), new TimeRange(range.start(), range.end(), HOUR), null)
                 .map(AssetActivity::activity)
                 .orElseThrow(() -> new IllegalStateException("no activity was resolved for asset " + asset.identity().id()))
             ;
@@ -91,7 +92,7 @@ public final class ConformanceCore
         Context context = new Context(List.of(new Environment(ENVIRONMENT, List.of(asset))));
         return new WombatCore(
             () -> context,
-            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, List.of()),
+            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of()),
             (identity, type, metrics) -> {},
             List.of(this.module, new EngineModule(this.engine))
         );
@@ -109,7 +110,7 @@ public final class ConformanceCore
         @Override
         public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
         {
-            return Optional.of((services, asset) -> this.engine.resolver());
+            return Optional.of((services, asset) -> this.engine.resolver(asset.type()));
         }
     }
 

@@ -5,7 +5,7 @@ import feign.Client;
 import feign.jackson.JacksonDecoder;
 import tech.illuin.wombat.core.secret.Secret;
 import tech.illuin.wombat.core.secret.SecretResolver;
-import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIAsset;
+import tech.illuin.wombat.module.llm_vertexai.LLMVertexAISettings;
 
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -13,12 +13,12 @@ import java.net.URI;
 
 public class GoogleClientConfig
 {
-    public static GoogleClient create(LLMVertexAIAsset properties, SecretResolver secrets)
+    public static GoogleClient create(LLMVertexAISettings properties, SecretResolver secrets)
     {
         return create(properties, secrets, null);
     }
 
-    public static GoogleClient create(LLMVertexAIAsset properties, SecretResolver secrets, Client client)
+    public static GoogleClient create(LLMVertexAISettings properties, SecretResolver secrets, Client client)
     {
         Secret serviceAccountKey = properties.usesServiceAccountKey()
             ? secrets.requireAsync(properties.credentialsKey().value())

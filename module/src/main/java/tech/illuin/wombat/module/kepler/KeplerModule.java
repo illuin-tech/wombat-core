@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.kepler;
 
-import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
@@ -40,16 +41,22 @@ public class KeplerModule implements WombatModule
     }
 
     @Override
-    public Optional<Class<? extends Asset>> assetClass()
+    public Optional<Class<? extends Profile>> profileClass()
     {
-        return Optional.of(KeplerAsset.class);
+        return Optional.of(KeplerServerProfile.class);
+    }
+
+    @Override
+    public Optional<Class<? extends Settings>> settingsClass()
+    {
+        return Optional.of(KeplerSettings.class);
     }
 
     @Override
     public Optional<ProcessorFactory<WombatSource>> source()
     {
         return Optional.of((services, asset) -> new KeplerSource(
-            PrometheusClientConfig.create((KeplerAsset) asset, services.secrets())
+            PrometheusClientConfig.create((KeplerSettings) asset.settings(), services.secrets())
         ));
     }
 
@@ -60,8 +67,8 @@ public class KeplerModule implements WombatModule
     public Optional<ProcessorFactory<WombatProfileResolver>> profileResolver()
     {
         return Optional.of((services, asset) -> new KeplerProfileResolver(
-            PrometheusClientConfig.create((KeplerAsset) asset, services.secrets()),
-            ((KeplerAsset) asset).selector()
+            PrometheusClientConfig.create((KeplerSettings) asset.settings(), services.secrets()),
+            ((KeplerSettings) asset.settings()).selector()
         ));
     }
 }

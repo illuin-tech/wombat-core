@@ -1,15 +1,17 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
  * Infers the server profile of a Kubernetes asset declaring an {@link InferableServerProfile}, and keeps it for
@@ -21,37 +23,32 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
     public static final Duration DEFAULT_TTL = Duration.ofHours(1);
 
     private final ClusterInventory inventory;
-    private final Function<Asset, Set<String>> namespaces;
     private final KubernetesProfileInference inference;
     private final Duration ttl;
     private final Clock clock;
     private Inferred inferred;
 
-    /**
-     * @param namespaces the namespaces an asset polls, all of them when empty
-     */
-    public KubernetesProfileResolver(ClusterInventory inventory, Function<Asset, Set<String>> namespaces)
+    public KubernetesProfileResolver(ClusterInventory inventory)
     {
-        this(inventory, namespaces, new KubernetesProfileInference(), DEFAULT_TTL, Clock.systemUTC());
+        this(inventory, new KubernetesProfileInference(), DEFAULT_TTL, Clock.systemUTC());
     }
 
-    public KubernetesProfileResolver(ClusterInventory inventory, Function<Asset, Set<String>> namespaces, KubernetesProfileInference inference, Duration ttl, Clock clock)
+    public KubernetesProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference, Duration ttl, Clock clock)
     {
         this.inventory = inventory;
-        this.namespaces = namespaces;
         this.inference = inference;
         this.ttl = ttl;
         this.clock = clock;
     }
 
     /**
-     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
-     * picked up once the asset is refreshed, which chooses its profile resolver again.
+     * Serves every asset of its module, whatever profile it declares now: a version of the asset may have declared one
+     * left to infer, which is inferred as the cluster is now. A declared profile is returned as is.
      */
     @Override
     public boolean accept(Asset asset)
     {
-        return asset.profile() instanceof InferableServerProfile;
+        return asset.settings() instanceof KubernetesAPISettings;
     }
 
     /**
@@ -59,12 +56,21 @@ public final class KubernetesProfileResolver implements WombatProfileResolver, A
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof InferableServerProfile hints))
-            return asset.profile();
+        return this.infer(declared, (KubernetesAPISettings) settings);
+    }
 
-        Set<String> polled = this.namespaces.apply(asset);
+    /**
+     * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
+     * host's history.
+     */
+    private synchronized Profile infer(Profile declared, KubernetesAPISettings settings) throws ProfileInferenceException
+    {
+        if (!(declared instanceof InferableServerProfile hints))
+            return declared;
+
+        Set<String> polled = settings.namespaces();
         Instant now = this.clock.instant();
 
         if (this.inferred != null && this.inferred.matches(hints, polled) && now.isBefore(this.inferred.expiry()))

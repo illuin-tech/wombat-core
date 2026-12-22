@@ -1,4 +1,4 @@
-package tech.illuin.wombat.core.asset.profile;
+package tech.illuin.wombat.core.asset.profile.kubernetes;
 
 import com.fasterxml.jackson.annotation.JsonClassDescription;
 import com.fasterxml.jackson.annotation.JsonProperty;

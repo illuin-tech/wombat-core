@@ -1,17 +1,16 @@
 package tech.illuin.wombat.module;
 
 import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.databind.BeanDescription;
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
-import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.jsontype.NamedType;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
-import jakarta.validation.Valid;
+import tools.jackson.databind.BeanDescription;
+import tools.jackson.databind.JavaType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.introspect.BeanPropertyDefinition;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.dataformat.yaml.YAMLMapper;
+import tools.jackson.dataformat.yaml.YAMLWriteFeature;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
@@ -21,13 +20,14 @@ import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
-import tech.illuin.wombat.core.module.ModuleSettings;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.core.source.Period;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
-import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusAsset;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusProfile;
+import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusSettings;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -61,13 +61,16 @@ class AssetConfigurationTest
     private static final List<WombatModule> ALL_MODULES = StreamSupport.stream(ServiceLoader.load(WombatModule.class).spliterator(), false).toList();
     /* The modules defining an asset-type: family modules define none */
     private static final List<WombatModule> MODULES = ALL_MODULES.stream()
-        .filter(module -> module.assetClass().isPresent())
+        .filter(module -> module.profileClass().isPresent())
         .toList();
     private static final List<WombatModule> CONFIGURABLE_MODULES = ALL_MODULES.stream()
         .filter(module -> module.settingsClass().isPresent())
         .toList();
-    private static final ObjectMapper YAML = register(YAMLMapper.builder().findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).build());
-    private static final ObjectMapper JSON = register(JsonMapper.builder().findAndAddModules().build());
+    /* Type ids as properties, as users write them: the asset reader goes through a tree, which has no YAML tags */
+    private static final ObjectMapper YAML = YAMLMapper.builder().configureForJackson2().disable(YAMLWriteFeature.USE_NATIVE_TYPE_ID)
+        .findAndAddModules().propertyNamingStrategy(PropertyNamingStrategies.KEBAB_CASE).addModule(AssetJson.all()).build();
+    private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().findAndAddModules().addModule(AssetJson.all()).build();
+    private static final Kebab KEBAB = new Kebab();
     private static final Path DOCS = Path.of("..", "doc", "module");
     private static final Pattern YAML_BLOCK = Pattern.compile("```yaml\\n(.*?)```", Pattern.DOTALL);
     /** Types serialized as a single value, which have no properties of their own. */
@@ -83,7 +86,7 @@ class AssetConfigurationTest
         List<String> mismatches = new ArrayList<>();
         Set<Class<?>> visited = new HashSet<>();
         for (WombatModule module : MODULES)
-            collectMismatches(JSON.constructType(module.assetClass().orElseThrow()), visited, mismatches);
+            collectMismatches(JSON.constructType(module.profileClass().orElseThrow()), visited, mismatches);
         for (WombatModule module : CONFIGURABLE_MODULES)
             collectMismatches(JSON.constructType(module.settingsClass().orElseThrow()), visited, mismatches);
 
@@ -92,8 +95,8 @@ class AssetConfigurationTest
     }
 
     /**
-     * Every documented asset is read without losing any of its keys: unknown keys are otherwise silently ignored, at the
-     * root of an asset because its identity is unwrapped, and anywhere in the app which disables failing on them.
+     * Every documented asset is read without losing any of its keys: unknown keys are otherwise silently ignored, as the
+     * app disables failing on them.
      */
     @Test
     void docs_areReadWithoutIgnoringAnyKey() throws IOException
@@ -111,37 +114,24 @@ class AssetConfigurationTest
         }
     }
 
-    /** Every family module is documented, and the settings of those having some are read without losing any key. */
+    /** Every module is documented, and the module settings documented are read without losing any key. */
     @Test
     void settingsDocs_areReadWithoutIgnoringAnyKey() throws IOException
     {
+        int documented = 0;
         for (WombatModule module : ALL_MODULES)
         {
             String name = module.type().name();
             Path doc = DOCS.resolve(name.substring(name.lastIndexOf('.') + 1) + ".md");
             assertTrue(Files.exists(doc), "module " + name + " has no " + doc);
-        }
-
-        assertFalse(CONFIGURABLE_MODULES.isEmpty(), "no module has settings");
-        for (WombatModule module : CONFIGURABLE_MODULES)
-        {
-            String name = module.type().name();
-            JsonNode source = readSettings(DOCS.resolve(name.substring(name.lastIndexOf('.') + 1) + ".md"), name);
-            ModuleSettings settings = YAML.treeToValue(source, ModuleSettings.class);
-
-            assertInstanceOf(module.settingsClass().orElseThrow(), settings);
+            if (module.settingsClass().isEmpty() || !Files.readString(doc).contains("\n## Settings\n"))
+                continue;
+            JsonNode source = readSettings(doc);
+            Settings settings = YAML.treeToValue(source, module.settingsClass().get());
             assertKeysRead(source, YAML.valueToTree(settings), name);
+            documented++;
         }
-    }
-
-    @Test
-    void assets_cascadeValidationToTheirProfile() throws NoSuchFieldException
-    {
-        for (WombatModule module : MODULES)
-        {
-            Class<?> asset = module.assetClass().orElseThrow();
-            assertTrue(asset.getDeclaredField("profile").isAnnotationPresent(Valid.class), asset.getSimpleName() + ".profile is not @Valid");
-        }
+        assertTrue(documented > 0, "no module settings are documented");
     }
 
     /** Every documented asset meets its constraints, profile included, as the app validates what its API receives. */
@@ -178,42 +168,39 @@ class AssetConfigurationTest
         }
     }
 
+    /** Rows persisted before 0.15, once the settings-block migration moved their settings under {@code settings}. */
     @Test
     void persisted_readsKebabCaseAssetsFromBefore015() throws IOException
     {
-        KubernetesAPIAsset kubernetes = assertInstanceOf(KubernetesAPIAsset.class, JSON.readValue("""
+        Asset kubernetes = JSON.readValue("""
             {
               "type": "tech.illuin.wombat-module.kubernetes-api",
               "id": "k8s",
               "environment-id": "env",
-              "config-path": "/etc/kubeconfig",
-              "read-timeout": "PT10S",
-              "profile": {"provider": "aws", "instance-type": "m5.large", "location": "FRA", "lifespan": "5y"}
+              "profile": {"provider": "aws", "instance-type": "m5.large", "location": "FRA", "lifespan": "5y"},
+              "settings": {"config-path": "/etc/kubeconfig", "read-timeout": "PT10S"}
             }
-            """, Asset.class));
-
+            """, Asset.class);
+        KubernetesAPISettings kubernetesSettings = assertInstanceOf(KubernetesAPISettings.class, kubernetes.settings());
         assertEquals("env", kubernetes.identity().environmentId());
-        assertNull(kubernetes.auth());
-        assertEquals(Duration.ofSeconds(10), kubernetes.readTimeout().orElseThrow());
+        assertNull(kubernetesSettings.auth());
+        assertEquals(Duration.ofSeconds(10), kubernetesSettings.readTimeout().orElseThrow());
         assertEquals(CloudInstanceId.of("m5.large"), assertInstanceOf(KubernetesAPICloudProfile.class, kubernetes.profile()).instanceType());
 
-        LLMPrometheusAsset prometheus = assertInstanceOf(LLMPrometheusAsset.class, JSON.readValue("""
+        Asset prometheus = JSON.readValue("""
             {
               "type": "tech.illuin.wombat-module.llm-prometheus",
               "id": "prom",
               "environment-id": "env",
-              "prometheus-url": "http://prometheus",
-              "proxy-url": "http://proxy:8080",
-              "username": "wombat",
-              "password-key": "PROM_PASSWORD",
-              "profile": {"provider": "mistralai", "model": "m", "location": "FRA", "dynamic-profile": {"query": "q"}}
+              "profile": {"provider": "mistralai", "model": "m", "location": "FRA", "dynamic-profile": {"query": "q"}},
+              "settings": {"prometheus-url": "http://prometheus", "proxy-url": "http://proxy:8080", "username": "wombat", "password-key": "PROM_PASSWORD"}
             }
-            """, Asset.class));
-
-        assertEquals("http://prometheus", prometheus.prometheusUrl());
-        assertEquals("http://proxy:8080", prometheus.proxyUrl());
-        assertEquals(SecretKey.of("PROM_PASSWORD"), prometheus.passwordKey());
-        assertEquals("q", prometheus.profile().dynamicProfile().query());
+            """, Asset.class);
+        LLMPrometheusSettings prometheusSettings = assertInstanceOf(LLMPrometheusSettings.class, prometheus.settings());
+        assertEquals("http://prometheus", prometheusSettings.prometheusUrl());
+        assertEquals("http://proxy:8080", prometheusSettings.proxyUrl());
+        assertEquals(SecretKey.of("PROM_PASSWORD"), prometheusSettings.passwordKey());
+        assertEquals("q", assertInstanceOf(LLMPrometheusProfile.class, prometheus.profile()).dynamicProfile().query());
     }
 
     private static void collectMismatches(JavaType type, Set<Class<?>> visited, List<String> mismatches)
@@ -239,7 +226,7 @@ class AssetConfigurationTest
             .collect(Collectors.toMap(BeanPropertyDefinition::getInternalName, BeanPropertyDefinition::getName));
         for (BeanPropertyDefinition property : properties(JSON, type))
         {
-            String expected = PropertyNamingStrategies.KebabCaseStrategy.INSTANCE.translate(property.getName());
+            String expected = KEBAB.of(property.getName());
             String actual = yamlNames.get(property.getInternalName());
             if (!expected.equals(actual))
                 mismatches.add(raw.getSimpleName() + "." + property.getInternalName() + " is '" + actual + "' in YAML, expected '" + expected + "'");
@@ -250,13 +237,13 @@ class AssetConfigurationTest
 
     private static List<BeanPropertyDefinition> properties(ObjectMapper mapper, JavaType type)
     {
-        BeanDescription description = mapper.getSerializationConfig().introspect(mapper.constructType(type.getRawClass()));
+        BeanDescription description = mapper._serializationContext().introspectBeanDescription(mapper.constructType(type.getRawClass()));
         return description.findProperties();
     }
 
     /**
-     * @return the documented assets by asset-type, from the YAML blocks of {@code doc/module/*.md} starting with an
-     *         {@code id}, the asset-type being named after the file
+     * @return the documented assets by asset-type, from the documents holding an {@code id} in the YAML blocks of
+     *         {@code doc/module/*.md}, the asset-type being named after the file
      */
     private static Map<String, List<JsonNode>> documentedAssets() throws IOException
     {
@@ -279,11 +266,14 @@ class AssetConfigurationTest
             Matcher matcher = YAML_BLOCK.matcher(Files.readString(doc));
             while (matcher.find())
             {
-                if (!matcher.group(1).startsWith("id:"))
-                    continue;
-                ObjectNode asset = (ObjectNode) YAML.readTree(matcher.group(1));
-                asset.put("type", type);
-                assets.add(asset);
+                for (String document : matcher.group(1).split("(?m)^---$"))
+                {
+                    if (document.lines().noneMatch(line -> line.startsWith("id:")))
+                        continue;
+                    ObjectNode asset = (ObjectNode) YAML.readTree(document);
+                    asset.put("type", type);
+                    assets.add(asset);
+                }
             }
             assertFalse(assets.isEmpty(), "no asset documented in " + doc);
             return assets;
@@ -296,18 +286,14 @@ class AssetConfigurationTest
     /**
      * @return the settings documented in {@code doc}, from the first YAML block of its "Settings" section
      */
-    private static JsonNode readSettings(Path doc, String type) throws IOException
+    private static JsonNode readSettings(Path doc) throws IOException
     {
         String content = Files.readString(doc);
         int section = content.indexOf("\n## Settings\n");
-        if (section < 0)
-            throw new IllegalStateException("no settings documented in " + doc);
         Matcher matcher = YAML_BLOCK.matcher(content);
-        if (!matcher.find(section))
+        if (section < 0 || !matcher.find(section))
             throw new IllegalStateException("no settings documented in " + doc);
-        ObjectNode settings = (ObjectNode) YAML.readTree(matcher.group(1));
-        settings.put("type", type);
-        return settings;
+        return YAML.readTree(matcher.group(1));
     }
 
     private static void assertKeysRead(JsonNode source, JsonNode read, String path)
@@ -326,10 +312,13 @@ class AssetConfigurationTest
         }
     }
 
-    private static <M extends ObjectMapper> M register(M mapper)
+
+    /* The translation the YAML mapper applies, which Jackson 3 keeps protected */
+    private static final class Kebab extends PropertyNamingStrategies.KebabCaseStrategy
     {
-        MODULES.forEach(module -> mapper.registerSubtypes(new NamedType(module.assetClass().orElseThrow(), module.type().name())));
-        CONFIGURABLE_MODULES.forEach(module -> mapper.registerSubtypes(new NamedType(module.settingsClass().orElseThrow(), module.type().name())));
-        return mapper;
+        String of(String name)
+        {
+            return this.translate(name);
+        }
     }
 }

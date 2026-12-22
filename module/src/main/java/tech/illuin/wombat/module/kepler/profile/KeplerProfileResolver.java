@@ -5,12 +5,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.AssetProfile;
+import tech.illuin.wombat.module.kepler.KeplerSettings;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.asset.profile.Lifetime;
-import tech.illuin.wombat.core.asset.profile.ServerProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.core.secret.MissingSecretException;
-import tech.illuin.wombat.module.kepler.KeplerAsset;
 import tech.illuin.wombat.module.kepler.KeplerInferredProfile;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
 import tech.illuin.wombat.module.kubernetes_api.profile.InferredBareServerProfile;
@@ -80,13 +82,13 @@ public final class KeplerProfileResolver implements WombatProfileResolver
     }
 
     /**
-     * Serves the assets whose profile is left to infer. An edit switching an asset to or from a declared profile is
-     * picked up once the asset is refreshed, which chooses its profile resolver again.
+     * Serves every asset of its module, whatever profile it declares now: a version of the asset may have declared one
+     * left to infer, which is inferred as the cluster is now. A declared profile is returned as is.
      */
     @Override
     public boolean accept(Asset asset)
     {
-        return asset.profile() instanceof KeplerInferredProfile;
+        return asset.settings() instanceof KeplerSettings;
     }
 
     /**
@@ -94,12 +96,21 @@ public final class KeplerProfileResolver implements WombatProfileResolver
      * asset edited to declare one and not refreshed yet
      */
     @Override
-    public synchronized AssetProfile resolve(Asset asset) throws ProfileInferenceException
+    public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws ProfileInferenceException
     {
-        if (!(asset.profile() instanceof KeplerInferredProfile hints))
-            return asset.profile();
+        return this.infer(declared, (KeplerSettings) settings);
+    }
 
-        Set<String> namespaces = ((KeplerAsset) asset).namespaces();
+    /**
+     * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
+     * host's history.
+     */
+    private synchronized Profile infer(Profile declared, KeplerSettings settings) throws ProfileInferenceException
+    {
+        if (!(declared instanceof KeplerInferredProfile hints))
+            return declared;
+
+        Set<String> namespaces = settings.namespaces();
         Instant now = this.clock.instant();
         if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
             return this.inferred.profile();

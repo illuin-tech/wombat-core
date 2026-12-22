@@ -1,7 +1,8 @@
 package tech.illuin.wombat.module.ecologits.connector;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import feign.Request;
 import feign.Response;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class EcologitsClientConfigTest
 
         Request request = captured.get();
         assertEquals("https://api.ecologits.ai/v1beta/estimations", request.url());
-        JsonNode body = new ObjectMapper().readTree(request.body());
+        JsonNode body = JsonMapper.builderWithJackson2Defaults().build().readTree(request.body());
         assertEquals("gpt-4o", body.path("model_name").asText());
         assertEquals(300, body.path("output_token_count").asLong());
 

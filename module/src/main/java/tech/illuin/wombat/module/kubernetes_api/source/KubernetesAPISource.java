@@ -8,12 +8,15 @@ import io.fabric8.kubernetes.client.KubernetesClientException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.Asset;
+import tech.illuin.wombat.core.asset.AssetIdentity;
+import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.module.Settings;
 import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.source.WombatSource;
 import tech.illuin.wombat.core.source.WombatSourceException;
 import tech.illuin.wombat.core.source.data.KubernetesData;
 import tech.illuin.wombat.core.source.data.MetricData;
-import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIAsset;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.module.kubernetes_api.connector.KubernetesClientSupplier;
 
 import java.math.BigDecimal;
@@ -39,15 +42,21 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
     @Override
     public boolean accept(Asset asset)
     {
-        return asset instanceof KubernetesAPIAsset;
+        return asset.settings() instanceof KubernetesAPISettings;
     }
 
     @Override
-    public List<MetricData> source(Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException
+    public List<MetricData> source(
+        AssetIdentity identity,
+        Profile profile,
+        Settings declared,
+        Instant heartbeat,
+        Instant lastActivation
+    ) throws WombatSourceException
     {
-        KubernetesAPIAsset kubernetesAsset = (KubernetesAPIAsset) asset;
+        KubernetesAPISettings settings = (KubernetesAPISettings) declared;
 
-        logger.trace("Persisting pods usages for kubernetes config {}", asset.identity().id());
+        logger.trace("Persisting pods usages for kubernetes config {}", identity.id());
 
         KubernetesClient client;
         try {
@@ -55,16 +64,16 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
         }
         /* The kubeconfig was unbound, or rotated to one that cannot be read or lacks the asset's context. */
         catch (MissingSecretException | IllegalArgumentException e) {
-            throw new WombatSourceException("Cannot build a Kubernetes client for asset " + asset.identity().id() + ": " + e.getMessage(), e);
+            throw new WombatSourceException("Cannot build a Kubernetes client for asset " + identity.id() + ": " + e.getMessage(), e);
         }
 
         try {
-            return this.outputToTarget(this.fetchPodMetrics(client, kubernetesAsset), kubernetesAsset);
+            return this.outputToTarget(this.fetchPodMetrics(client, identity, settings), identity, settings);
         }
         catch (KubernetesClientException e) {
             if (e.getCode() == HttpURLConnection.HTTP_FORBIDDEN)
-                throw new WombatSourceException("Cannot list pod metrics cluster-wide for asset " + asset.identity().id() + ": restrict namespaces to the ones its kubeconfig can read", e);
-            throw new WombatSourceException("Cannot list pod metrics for asset " + asset.identity().id() + ": " + e.getMessage(), e);
+                throw new WombatSourceException("Cannot list pod metrics cluster-wide for asset " + identity.id() + ": restrict namespaces to the ones its kubeconfig can read", e);
+            throw new WombatSourceException("Cannot list pod metrics for asset " + identity.id() + ": " + e.getMessage(), e);
         }
     }
 
@@ -74,29 +83,29 @@ public class KubernetesAPISource implements WombatSource, AutoCloseable
         this.clients.close();
     }
 
-    private List<PodMetrics> fetchPodMetrics(KubernetesClient client, KubernetesAPIAsset asset)
+    private List<PodMetrics> fetchPodMetrics(KubernetesClient client, AssetIdentity identity, KubernetesAPISettings settings)
     {
-        if (asset.namespaces().isEmpty())
+        if (settings.namespaces().isEmpty())
             return client.top().pods().metrics().getItems();
 
         List<PodMetrics> podMetricsList = new ArrayList<>();
-        for (String namespace : asset.namespaces())
+        for (String namespace : settings.namespaces())
         {
             try {
                 podMetricsList.addAll(client.top().pods().metrics(namespace).getItems());
             }
             catch (KubernetesClientException e) {
-                logger.warn("Cannot list pod metrics in namespace {} for asset {}, skipping it: {}", namespace, asset.identity().id(), e.getMessage());
+                logger.warn("Cannot list pod metrics in namespace {} for asset {}, skipping it: {}", namespace, identity.id(), e.getMessage());
             }
         }
         return podMetricsList;
     }
 
-    private List<MetricData> outputToTarget(List<PodMetrics> podMetricsList, KubernetesAPIAsset properties)
+    private List<MetricData> outputToTarget(List<PodMetrics> podMetricsList, AssetIdentity identity, KubernetesAPISettings settings)
     {
-        String clusterId = properties.identity().id();
+        String clusterId = identity.id();
 
-        logger.trace("Recording metrics for {} pods in {} {}", podMetricsList.size(), clusterId, properties.namespaces());
+        logger.trace("Recording metrics for {} pods in {} {}", podMetricsList.size(), clusterId, settings.namespaces());
         List<MetricData> metricData = new ArrayList<>();
         for (PodMetrics podMetrics : podMetricsList)
         {
