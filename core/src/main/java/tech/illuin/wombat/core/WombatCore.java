@@ -5,13 +5,13 @@ import org.slf4j.LoggerFactory;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.FamilyType;
 import tech.illuin.wombat.core.asset.type.ModuleType;
-import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
 import tech.illuin.wombat.core.evaluation.AssetEvaluator;
 import tech.illuin.wombat.core.module.ProcessorFactory;
 import tech.illuin.wombat.core.module.WombatModule;
 import tech.illuin.wombat.core.module.WombatServices;
 import tech.illuin.wombat.core.source.AssetMonitor;
+import tech.illuin.wombat.core.source.Monitorable;
 import tech.illuin.wombat.core.source.persistence.WombatMetricPersister;
 import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Vocabulary;
@@ -63,6 +63,9 @@ public final class WombatCore implements AutoCloseable
                 throw new IllegalArgumentException("Module " + type.name() + " serves family " + type.family() + " but declares a profile class");
             default -> {}
         }
+        // The monitor resolves profiles on the heartbeat of the assets it polls, the only ones that can be inferred
+        if (module.profileResolver().isPresent() && module.settingsClass().filter(Monitorable.class::isAssignableFrom).isEmpty())
+            throw new IllegalArgumentException("Module " + name + " provides a profile-resolver but its settings are not " + Monitorable.class.getSimpleName());
 
         Optional<Referential> referential = module.referential().map(factory -> factory.create(this.services));
         Optional<Vocabulary> vocabulary = referential.map(Referential::vocabulary);
@@ -93,30 +96,25 @@ public final class WombatCore implements AutoCloseable
                 factory -> monitor.register(module.type(), factory),
                 () -> logger.debug("Skipping monitor registration for module {}", module.type().name())
             );
+            module.profileResolver().ifPresent(factory -> monitor.registerProfileResolver(module.type(), factory));
         }
         return monitor;
     }
 
+    /**
+     * Each part of a range is resolved and evaluated with the profile its asset had then, which the
+     * {@link tech.illuin.wombat.core.context.VersionHistory} of the services tells.
+     */
     public AssetEvaluator createEvaluator()
     {
-        return this.createEvaluator(VersionHistory.CURRENT);
-    }
-
-    /**
-     * @param versionHistory the versions assets had over time, so that each part of a range is resolved and evaluated
-     *                       with the profile and the configuration its asset had then
-     */
-    public AssetEvaluator createEvaluator(VersionHistory versionHistory)
-    {
         logger.info("Creating wombat impact-calculator out of {} registered modules", this.modules.size());
-        AssetEvaluator calculator = new AssetEvaluator(this.contextProvider, this.services, versionHistory);
+        AssetEvaluator calculator = new AssetEvaluator(this.contextProvider, this.services);
 
         for (WombatModule module : this.modules.values())
         {
             module.activityResolver().ifPresent(factory -> calculator.registerActivityResolver(module.type(), factory));
             module.impactResolver().ifPresent(factory -> calculator.registerImpactResolver(module.type(), factory));
             module.costResolver().ifPresent(factory -> calculator.registerCostResolver(module.type(), factory));
-            module.profileResolver().ifPresent(factory -> calculator.registerProfileResolver(module.type(), factory));
         }
 
         return calculator;

@@ -20,7 +20,27 @@ class ProfileOriginTest
 
         assertEquals("DECLARED", json.path("name").asString());
         assertEquals("Declared", json.path("label").asString());
-        assertEquals("The server profile is the one declared on the asset", json.path("description").asString());
+        assertEquals("The profile is the one declared on the asset", json.path("description").asString());
+    }
+
+    @Test
+    void serialize_describesTheGenericInferredOrigin()
+    {
+        JsonNode json = this.objectMapper.valueToTree(ProfileOrigin.INFERRED);
+
+        assertEquals("INFERRED", json.path("name").asString());
+        assertEquals("Inferred", json.path("label").asString());
+    }
+
+    /* How a host reads back an origin whatever module defined it */
+    @Test
+    void deserialize_readsAnOriginBackAsRecorded() throws JacksonException
+    {
+        String json = this.objectMapper.writeValueAsString(TestOrigin.FROM_TEST);
+
+        RecordedOrigin origin = this.objectMapper.readValue(json, RecordedOrigin.class);
+
+        assertEquals(new RecordedOrigin("FROM_TEST", "From the test", "The profile comes from the test"), origin);
     }
 
     /* An enum of a module, which Jackson would otherwise write as its name */

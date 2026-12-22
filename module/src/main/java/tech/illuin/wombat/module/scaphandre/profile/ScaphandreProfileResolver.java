@@ -1,59 +1,47 @@
 package tech.illuin.wombat.module.scaphandre.profile;
 
 import tech.illuin.wombat.core.asset.Asset;
-import tech.illuin.wombat.core.asset.profile.Profile;
+import tech.illuin.wombat.core.asset.profile.InferableProfile;
+import tech.illuin.wombat.core.asset.profile.ResolvedProfile;
+import tech.illuin.wombat.core.asset.profile.kubernetes.BareServerProfile;
+import tech.illuin.wombat.module.scaphandre.ScaphandreBareServerProfile;
 import tech.illuin.wombat.module.scaphandre.ScaphandreSettings;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.module.Settings;
-import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
 import tech.illuin.wombat.core.evaluation.WombatProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ClusterInventory;
 import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileInference;
-import tech.illuin.wombat.module.kubernetes_api.profile.KubernetesProfileResolver;
 import tech.illuin.wombat.module.kubernetes_api.profile.ProfileInferenceException;
 import tech.illuin.wombat.module.scaphandre.ScaphandreInferredProfile;
 import tech.illuin.wombat.module.service.prometheus.PrometheusClient;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Set;
-
 /**
- * Infers the profile of Scaphandre assets declaring an inferred one: kubernetes-api's inference sizes the nodes after
- * their capacity, which kube-state-metrics exports to Prometheus. Scaphandre tells nothing more about the hardware.
+ * Infers the profile of Scaphandre assets declaring an inferred one, on each call: kubernetes-api's inference sizes the
+ * nodes after their capacity, which kube-state-metrics exports to Prometheus. Scaphandre tells nothing more about the
+ * hardware.
  * <p>
- * The profile is kept for {@code ttl}, so that evaluations do not each query Prometheus. A failed inference is not kept,
- * and is attempted again on the next evaluation.
+ * Its nodes are bare servers whatever they run on, Scaphandre reading RAPL: nodes of a known cloud instance type are
+ * sized after their capacity too.
  */
 public final class ScaphandreProfileResolver implements WombatProfileResolver
 {
     private final ClusterInventory inventory;
     private final KubernetesProfileInference inference;
-    private final Duration ttl;
-    private final Clock clock;
-    private Inferred inferred;
 
     /**
      * @param selector label matchers added to the series selector, none when null
      */
     public ScaphandreProfileResolver(PrometheusClient client, String selector)
     {
-        this(new ScaphandreClusterInventory(client, selector), new KubernetesProfileInference(), KubernetesProfileResolver.DEFAULT_TTL, Clock.systemUTC());
+        this(new ScaphandreClusterInventory(client, selector), new KubernetesProfileInference(false));
     }
 
-    public ScaphandreProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference, Duration ttl, Clock clock)
+    public ScaphandreProfileResolver(ClusterInventory inventory, KubernetesProfileInference inference)
     {
         this.inventory = inventory;
         this.inference = inference;
-        this.ttl = ttl;
-        this.clock = clock;
     }
 
-    /**
-     * Serves every asset of its module, whatever profile it declares now: a version of the asset may have declared one
-     * left to infer, which is inferred as the cluster is now. A declared profile is returned as is.
-     */
     @Override
     public boolean accept(Asset asset)
     {
@@ -61,44 +49,19 @@ public final class ScaphandreProfileResolver implements WombatProfileResolver
     }
 
     /**
-     * @return the inferred profile of an asset declaring a {@link ScaphandreInferredProfile}, the declared profile of an
-     * asset edited to declare one and not refreshed yet
+     * @param declared the {@link ScaphandreInferredProfile} the asset declares
+     * @return the profile inferred within the namespaces of {@code settings}
      */
     @Override
-    public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws ProfileInferenceException
+    public ResolvedProfile resolve(AssetIdentity identity, InferableProfile declared, Settings settings) throws ProfileInferenceException
     {
-        return this.infer(declared, (ScaphandreSettings) settings);
-    }
-
-    /**
-     * Infers the profile the cluster has now, within the namespaces of {@code settings}: what it inferred before is a
-     * host's history.
-     */
-    private synchronized Profile infer(Profile declared, ScaphandreSettings settings) throws ProfileInferenceException
-    {
-        if (!(declared instanceof ScaphandreInferredProfile hints))
-            return declared;
-
-        Set<String> namespaces = settings.namespaces();
-        Instant now = this.clock.instant();
-        if (this.inferred != null && this.inferred.matches(hints, namespaces) && now.isBefore(this.inferred.expiry()))
-            return this.inferred.profile();
-
-        ServerProfile profile = this.inference.infer(this.inventory, namespaces, hints);
-        this.inferred = new Inferred(hints, namespaces, profile, now.plus(this.ttl));
-        return profile;
-    }
-
-    /* Keyed by the hints and namespaces the inference was made for, which an asset update may change. */
-    private record Inferred(
-        ScaphandreInferredProfile hints,
-        Set<String> namespaces,
-        ServerProfile profile,
-        Instant expiry
-    ) {
-        boolean matches(ScaphandreInferredProfile hints, Set<String> namespaces)
-        {
-            return this.hints.equals(hints) && this.namespaces.equals(namespaces);
-        }
+        ResolvedProfile resolved = this.inference.infer(this.inventory, ((ScaphandreSettings) settings).namespaces(), (ScaphandreInferredProfile) declared);
+        // A bare server, the inference ruling out cloud instances
+        BareServerProfile sized = (BareServerProfile) resolved.profile();
+        return new ResolvedProfile(
+            new ScaphandreBareServerProfile(sized.location(), sized.lifespan(), sized.cpu(), sized.ram(), sized.ssd(), sized.hdd(), sized.gpu(), sized.nodeCount()),
+            resolved.origin(),
+            resolved.warnings()
+        );
     }
 }

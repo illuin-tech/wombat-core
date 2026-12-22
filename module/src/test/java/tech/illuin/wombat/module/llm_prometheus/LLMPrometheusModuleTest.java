@@ -67,7 +67,8 @@ public class LLMPrometheusModuleTest
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            Map.of()
+            Map.of(),
+            null
         );
     }
 

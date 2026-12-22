@@ -59,6 +59,7 @@ profile: # required (`type: inferred` to infer it from Prometheus) - Hardware of
   type: "server" # required - Profile type: `server` for a bare server specification, `inferred` to read it from Prometheus.
   location: "FRA" # required - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # required - Expected operational lifespan of server hardware.
+  node-count: 3 # optional (default: `1`) - Number of identical nodes.
   cpu: # required - Processors of a node.
     units: 2 # required - Number of processors.
     core-units: 24 # required - Number of cores per processor.
@@ -88,7 +89,7 @@ The nodes are bare servers, specified component by component. Its properties are
 
 ### `inferred`
 
-The nodes are sized after their capacity (logical CPUs, memory), which kube-state-metrics exports to Prometheus (`kube_node_status_capacity`), as kubernetes-api sizes nodes of no known instance type. When nodes differ, the most common kind is profiled. Scaphandre tells nothing of the processor model, and disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The inferred profile is kept for an hour.
+The nodes are sized after their capacity (logical CPUs, memory), which kube-state-metrics exports to Prometheus (`kube_node_status_capacity`), as kubernetes-api sizes nodes of no known instance type. When nodes differ, the most common kind is profiled. Scaphandre tells nothing of the processor model, and disks are unknown, so the impact model's defaults are assumed. What the inference assumes is reported as warnings on the evaluation. The profile is inferred on each heartbeat of the polling `period`, before the cluster is sampled, as a `server` profile with `node-count` the number of nodes of the most common kind: nodes of a known cloud instance type (e.g. AWS `*.metal`) are sized after their capacity too, since Scaphandre reads RAPL.
 
 ```yaml
 id: "k8s-onprem-inferred" # required - Unique identifier for the monitored asset.

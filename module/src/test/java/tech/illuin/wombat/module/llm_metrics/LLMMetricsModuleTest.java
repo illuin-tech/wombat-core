@@ -42,7 +42,7 @@ class LLMMetricsModuleTest
     void resolvesActivityFromTheMetricStoreInTheServices() throws Exception
     {
         LLMMetricResolver metrics = mock(LLMMetricResolver.class);
-        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, Map.of())
+        WombatServices services = new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), metrics), TermResolver.DIRECT, Map.of(), null)
             ;
         Asset asset = mock(Asset.class);
         when(asset.identity()).thenReturn(AssetIdentity.of("llm", "env", "tech.illuin.wombat-module.llm-prometheus"));

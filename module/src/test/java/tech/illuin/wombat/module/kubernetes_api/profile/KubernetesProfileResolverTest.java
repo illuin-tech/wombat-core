@@ -1,8 +1,7 @@
 package tech.illuin.wombat.module.kubernetes_api.profile;
 
 import tech.illuin.wombat.core.asset.profile.*;
-import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
-import tech.illuin.wombat.core.asset.profile.kubernetes.ServerProfile;
+import tech.illuin.wombat.module.kubernetes_api.KubernetesAPICloudProfile;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPIServiceAccountAuth;
 import tech.illuin.wombat.module.kubernetes_api.KubernetesAPISettings;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationException;
@@ -11,26 +10,16 @@ import org.junit.jupiter.api.Test;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
-import tech.illuin.wombat.core.asset.term.ServerProviderId;
-import tech.illuin.wombat.core.asset.profile.recorded.RecordedServerProfile;
 import tech.illuin.wombat.core.asset.term.CloudInstanceId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -45,90 +34,24 @@ class KubernetesProfileResolverTest
 
     private final ClusterInventory inventory = mock(ClusterInventory.class);
     private final KubernetesProfileInference inference = mock(KubernetesProfileInference.class);
-    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-01-01T00:00:00Z"));
-    private final KubernetesProfileResolver resolver = new KubernetesProfileResolver(
-        this.inventory,
-        this.inference,
-        Duration.ofHours(1),
-        new Clock() {
-            @Override
-            public ZoneOffset getZone()
-            {
-                return ZoneOffset.UTC;
-            }
-
-            @Override
-            public Clock withZone(java.time.ZoneId zone)
-            {
-                return this;
-            }
-
-            @Override
-            public Instant instant()
-            {
-                return KubernetesProfileResolverTest.this.now.get();
-            }
-        }
-    );
+    private final KubernetesProfileResolver resolver = new KubernetesProfileResolver(this.inventory, this.inference);
 
     @Test
-    void itsInferredProfilesAreRecordedInTheNeutralForm()
+    void infersWithinThePolledNamespaces_onEachCall() throws WombatEvaluationException
     {
-        InferredCloudServerProfile inferred = new InferredCloudServerProfile(
-            ServerProviderId.of("aws"), CloudInstanceId.of("m5.xlarge"), Country.FRANCE, Lifetime.ofYears(5), 3, KubernetesProfileOrigin.NODES, List.of("mixed nodes")
-        );
+        when(this.inference.infer(any(), any(), any())).thenReturn(resolved("m5.large"), resolved("m5.xlarge"));
 
-        CloudServerProfile recorded = assertInstanceOf(CloudServerProfile.class, RecordedServerProfile.of(inferred).orElseThrow());
-
-        assertEquals(CloudInstanceId.of("m5.xlarge"), recorded.instanceType());
-        assertEquals(3, recorded.nodeCount());
-        InferredProfile recordedInferred = assertInstanceOf(InferredProfile.class, recorded);
-        assertEquals(KubernetesProfileOrigin.NODES.describe(), recordedInferred.origin().describe());
-    }
-
-    @Test
-    void keepsADeclaredProfileWithoutInferring() throws WombatEvaluationException
-    {
-        ServerProfile declared = profile("m5.large");
-
-        assertSame(declared, ProfileResolution.resolveNow(this.resolver, asset(declared)));
-        verify(this.inference, times(0)).infer(any(), any(), any());
-    }
-
-    @Test
-    void keepsTheInferredProfileUntilItExpires() throws WombatEvaluationException
-    {
-        when(this.inference.infer(any(), any(), any())).thenReturn(profile("m5.large"), profile("m5.xlarge"));
-
-        Profile first = ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS));
-        this.now.set(this.now.get().plus(Duration.ofMinutes(59)));
-        assertSame(first, ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
-
-        this.now.set(this.now.get().plus(Duration.ofMinutes(2)));
-        assertNotSame(first, ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
+        assertEquals(resolved("m5.large"), ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
+        assertEquals(resolved("m5.xlarge"), ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
         verify(this.inference, times(2)).infer(this.inventory, Set.of("payments"), NO_HINTS);
     }
 
     @Test
-    void changedHintsAreInferredAgain() throws WombatEvaluationException
+    void failsWhenTheInferenceFails() throws WombatEvaluationException
     {
-        when(this.inference.infer(any(), any(), any())).thenReturn(profile("m5.large"), profile("m5.xlarge"));
-
-        Profile first = ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS));
-
-        assertNotSame(first, ProfileResolution.resolveNow(this.resolver, asset(new Hints(Country.FRANCE, Lifetime.ofYears(5)))));
-    }
-
-    @Test
-    void failuresAreNotKept() throws WombatEvaluationException
-    {
-        ServerProfile profile = profile("m5.large");
-        when(this.inference.infer(any(), any(), any()))
-            .thenThrow(new ProfileInferenceException("nodes unreadable"))
-            .thenReturn(profile);
+        when(this.inference.infer(any(), any(), any())).thenThrow(new ProfileInferenceException("nodes unreadable"));
 
         assertThrows(ProfileInferenceException.class, () -> ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
-        assertSame(profile, ProfileResolution.resolveNow(this.resolver, asset(NO_HINTS)));
     }
 
     @Test
@@ -139,9 +62,13 @@ class KubernetesProfileResolverTest
         verify(this.inventory).close();
     }
 
-    private static ServerProfile profile(String instanceType)
+    private static ResolvedProfile resolved(String instanceType)
     {
-        return new InferredCloudServerProfile(CloudProvider.aws.term(), CloudInstanceId.of(instanceType), Country.FRANCE, Lifetime.ofYears(4), 1, KubernetesProfileOrigin.NODES, List.of());
+        return new ResolvedProfile(
+            new KubernetesAPICloudProfile(CloudProvider.aws.term(), CloudInstanceId.of(instanceType), Country.FRANCE, Lifetime.ofYears(4), 1),
+            KubernetesProfileOrigin.NODES,
+            List.of()
+        );
     }
 
     private static Asset asset(Profile profile)

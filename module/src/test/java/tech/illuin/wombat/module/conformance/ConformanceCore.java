@@ -92,7 +92,7 @@ public final class ConformanceCore
         Context context = new Context(List.of(new Environment(ENVIRONMENT, List.of(asset))));
         return new WombatCore(
             () -> context,
-            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of()),
+            new WombatServices(SecretResolver.standard(), new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)), TermResolver.DIRECT, Map.of(), null),
             (identity, type, metrics) -> {},
             List.of(this.module, new EngineModule(this.engine))
         );

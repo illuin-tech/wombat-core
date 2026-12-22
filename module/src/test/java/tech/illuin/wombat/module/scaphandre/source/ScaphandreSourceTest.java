@@ -282,7 +282,7 @@ class ScaphandreSourceTest
 
     private static ScaphandreBareServerProfile profile()
     {
-        return new ScaphandreBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null);
+        return new ScaphandreBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null, 1);
     }
 
     private static List<MetricData> sample(ScaphandreSource source, Instant heartbeat, Instant lastActivation, Asset asset) throws WombatSourceException

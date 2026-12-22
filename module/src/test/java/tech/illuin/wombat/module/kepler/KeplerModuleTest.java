@@ -74,12 +74,13 @@ class KeplerModuleTest
             new EnvironmentSecretResolver(environment::get),
             new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
             TermResolver.DIRECT,
-            Map.of()
+            Map.of(),
+            null
         );
     }
 
     static Asset asset(String username, String passwordEnv)
     {
-        return Asset.of(AssetIdentity.of("cluster", "env", KeplerModule.TYPE), KeplerModule.TYPE, new KeplerBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null), new KeplerSettings("http://prometheus", null, username, SecretKey.of(passwordEnv), null, null, null, null, Period.ZERO));
+        return Asset.of(AssetIdentity.of("cluster", "env", KeplerModule.TYPE), KeplerModule.TYPE, new KeplerBareServerProfile(Country.FRANCE, Lifetime.ofYears(5), new BareServerProfile.CPU(2, 24, 2, null), new BareServerProfile.RAM(8, 32), null, null, null, 1), new KeplerSettings("http://prometheus", null, username, SecretKey.of(passwordEnv), null, null, null, null, Period.ZERO));
     }
 }

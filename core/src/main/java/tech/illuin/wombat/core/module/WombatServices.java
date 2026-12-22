@@ -1,6 +1,8 @@
 package tech.illuin.wombat.core.module;
 
 import tech.illuin.wombat.core.asset.type.ModuleType;
+import tech.illuin.wombat.core.context.InMemoryVersionHistory;
+import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.secret.SecretResolver;
 import tech.illuin.wombat.core.term.TermResolver;
 
@@ -13,17 +15,20 @@ import java.util.Optional;
  * <p>
  * Grouped in a single parameter so that a new service can be introduced without breaking existing factories.
  *
- * @param secrets  the credentials assets reference by key
- * @param metrics  the metrics sourced so far, for the components resolving activity out of them
- * @param terms    the translation of terms, for the components calling a system with a vocabulary of its own
- * @param settings the settings of the modules that have some, by the name of their module's type; a module given none
- *                 applies its defaults
+ * @param secrets        the credentials assets reference by key
+ * @param metrics        the metrics sourced so far, for the components resolving activity out of them
+ * @param terms          the translation of terms, for the components calling a system with a vocabulary of its own
+ * @param settings       the settings of the modules that have some, by the name of their module's type; a module given
+ *                       none applies its defaults
+ * @param versionHistory what the assets had over time, which the monitor submits resolved profiles to and the evaluator
+ *                       reads; an {@link InMemoryVersionHistory} when null
  */
 public record WombatServices(
     SecretResolver secrets,
     MetricResolvers metrics,
     TermResolver terms,
-    Map<String, Settings> settings
+    Map<String, Settings> settings,
+    VersionHistory versionHistory
 ) {
     public WombatServices
     {
@@ -31,6 +36,7 @@ public record WombatServices(
         Objects.requireNonNull(metrics, "metrics cannot be null");
         Objects.requireNonNull(terms, "terms cannot be null");
         settings = Map.copyOf(Objects.requireNonNull(settings, "settings cannot be null"));
+        versionHistory = Objects.requireNonNullElseGet(versionHistory, InMemoryVersionHistory::new);
     }
 
     /**

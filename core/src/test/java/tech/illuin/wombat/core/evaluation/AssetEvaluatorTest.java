@@ -6,20 +6,17 @@ import tech.illuin.wombat.core.activity.WombatActivityResolver;
 import tech.illuin.wombat.core.activity.commons.ActivityData;
 import tech.illuin.wombat.core.activity.commons.AssetActivity;
 import tech.illuin.wombat.core.activity.commons.AssetFilter;
-import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Environment;
+import tech.illuin.wombat.core.asset.SparseVersioned;
 import tech.illuin.wombat.core.asset.Versioned;
 import tech.illuin.wombat.core.asset.profile.*;
-import tech.illuin.wombat.core.asset.profile.kubernetes.CloudServerProfile;
-import tech.illuin.wombat.core.asset.profile.recorded.RecordedCloudServerProfile;
-import tech.illuin.wombat.core.asset.term.CloudInstanceId;
-import tech.illuin.wombat.core.asset.term.ServerProviderId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.asset.type.AssetType;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
+import tech.illuin.wombat.core.context.InMemoryVersionHistory;
 import tech.illuin.wombat.core.context.ResolvedContext;
 import tech.illuin.wombat.core.context.VersionHistory;
 import tech.illuin.wombat.core.context.WombatContextProvider;
@@ -52,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -63,7 +60,8 @@ class AssetEvaluatorTest
         SecretResolver.standard(),
         new MetricResolvers(mock(KubernetesMetricResolver.class), mock(LLMMetricResolver.class)),
         TermResolver.DIRECT,
-        Map.of()
+        Map.of(),
+        null
     );
     private static final TimeRange RANGE = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1_000));
 
@@ -72,7 +70,6 @@ class AssetEvaluatorTest
     private static final TimeRange HOURS = new TimeRange(T0, T0.plus(Duration.ofHours(4)), Duration.ofHours(1));
     private static final Profile SMALL = new TestProfile("small");
     private static final Profile LARGE = new TestProfile("large");
-    private static final Settings BEFORE = new TestSettings("before");
     private static final Settings AFTER = new TestSettings("after");
 
     @Test
@@ -148,26 +145,51 @@ class AssetEvaluatorTest
     }
 
     @Test
-    void report_evaluatesWithTheInferredProfile() throws WombatEvaluationException
+    void report_evaluatesWithTheProfileTheHistoryResolved_andTellsWhereItComesFrom() throws WombatEvaluationException
     {
-        Profile inferred = new TestProfile("inferred");
+        Profile inferable = new TestInferable("inferable");
+        InMemoryVersionHistory history = new InMemoryVersionHistory();
+        history.submit(testAsset("a1", inferable), new ResolvedProfile(LARGE, TestOrigin.INFERRED_FOR_TEST, List.of("a slice")), T0);
         List<Profile> evaluated = new CopyOnWriteArrayList<>();
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL))), SERVICES))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", inferable))), services(history)))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
-            evaluator.registerImpactResolver(TYPE, recordingProfiles(evaluated));
-            evaluator.registerCostResolver(TYPE, recordingProfiles(evaluated));
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> (resolved, declared, settings) -> inferred);
+            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> {
+                evaluated.add(profile);
+                return impact(asset);
+            });
 
-            evaluator.report(RANGE, AssetFilter.none());
+            AssetImpact impact = (AssetImpact) evaluator.report(RANGE, AssetFilter.none()).evaluations().getFirst();
+
+            assertEquals(List.of(LARGE), evaluated);
+            assertEquals(TestOrigin.INFERRED_FOR_TEST, impact.profileOrigin());
+            assertEquals(List.of("a slice"), impact.warnings());
         }
-
-        assertEquals(List.of(inferred, inferred), evaluated);
     }
 
     @Test
-    void report_keepsTheDeclaredProfileWhenNoProfileResolverAcceptsIt() throws WombatEvaluationException
+    void report_keepsTheWarningsOfTheImpact_afterThoseOfTheResolvedProfile() throws WombatEvaluationException
+    {
+        Profile inferable = new TestInferable("inferable");
+        InMemoryVersionHistory history = new InMemoryVersionHistory();
+        history.submit(testAsset("a1", inferable), new ResolvedProfile(LARGE, TestOrigin.INFERRED_FOR_TEST, List.of("a slice")), T0);
+
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", inferable))), services(history)))
+        {
+            evaluator.registerActivityResolver(TYPE, hourly());
+            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> new AssetImpact(
+                asset, Footprint.sum(List.of()), List.of(), ImpactProvider.BOAVIZTA, RANGE, ProfileOrigin.DECLARED, List.of("a service left out")
+            ));
+
+            AssetImpact impact = (AssetImpact) evaluator.report(RANGE, AssetFilter.none()).evaluations().getFirst();
+
+            assertEquals(List.of("a slice", "a service left out"), impact.warnings());
+        }
+    }
+
+    @Test
+    void report_evaluatesWithTheDeclaredProfile_whenNothingWasResolved() throws WombatEvaluationException
     {
         List<Profile> evaluated = new CopyOnWriteArrayList<>();
 
@@ -175,19 +197,6 @@ class AssetEvaluatorTest
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, recordingProfiles(evaluated));
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> new WombatProfileResolver() {
-                @Override
-                public boolean accept(Asset candidate)
-                {
-                    return false;
-                }
-
-                @Override
-                public Profile resolve(AssetIdentity identity, Profile declared, Settings settings)
-                {
-                    throw new AssertionError("A resolver rejecting the asset is not asked");
-                }
-            });
 
             evaluator.report(RANGE, AssetFilter.none());
         }
@@ -196,50 +205,18 @@ class AssetEvaluatorTest
     }
 
     @Test
-    void report_failsOnlyThisAssetWhenItsProfileResolverCannotBeBuilt() throws WombatEvaluationException
+    void report_failsTheBucketsOfAProfileLeftToInfer_whenNothingWasResolved() throws WombatEvaluationException
     {
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL))), SERVICES))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", new TestInferable("inferable")))), SERVICES))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, recordingProfiles(new ArrayList<>()));
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> {
-                throw new IllegalStateException("no kubeconfig");
-            });
 
             EvaluationReport report = evaluator.report(RANGE, AssetFilter.none());
 
             assertEquals(List.of(), report.evaluations());
             assertEquals(1, report.failures().size());
-            assertTrue(report.failures().getFirst().reason().contains("no kubeconfig"));
-        }
-    }
-
-    @Test
-    void computeImpact_tellsWhereAnInferredProfileComesFrom() throws WombatEvaluationException
-    {
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
-        {
-            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> impact(asset));
-
-            AssetImpact impact = (AssetImpact) evaluator.computeImpact(testAsset("a1"), new TestInferredProfile(), new TestActivity(RANGE)).orElseThrow();
-
-            assertEquals(TestOrigin.INFERRED_FOR_TEST, impact.profileOrigin());
-            assertEquals(List.of("a slice"), impact.warnings());
-        }
-    }
-
-    @Test
-    void computeImpact_keepsTheWarningsOfTheImpact_afterThoseOfAnInferredProfile() throws WombatEvaluationException
-    {
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
-        {
-            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> new AssetImpact(
-                asset, Footprint.sum(List.of()), List.of(), ImpactProvider.BOAVIZTA, RANGE, ProfileOrigin.DECLARED, List.of("a service left out")
-            ));
-
-            AssetImpact impact = (AssetImpact) evaluator.computeImpact(testAsset("a1"), new TestInferredProfile(), new TestActivity(RANGE)).orElseThrow();
-
-            assertEquals(List.of("a slice", "a service left out"), impact.warnings());
+            assertTrue(report.failures().getFirst().reason().contains("its profile is not inferred"));
         }
     }
 
@@ -258,9 +235,8 @@ class AssetEvaluatorTest
     }
 
     @Test
-    void computeImpactAndCost_evaluateWithTheProfileInferredNow_andTheAssetsSettings() throws WombatEvaluationException
+    void computeImpactAndCost_evaluateWithTheProfileTheyAreHanded_andTheAssetsSettings() throws WombatEvaluationException
     {
-        Profile inferable = new TestProfile("inferable");
         List<Profile> profiles = new CopyOnWriteArrayList<>();
         List<Settings> settingsSeen = new CopyOnWriteArrayList<>();
         ProcessorFactory<WombatEvaluationResolver> recording = (services, declared) -> (asset, profile, settings, activity) -> {
@@ -273,14 +249,31 @@ class AssetEvaluatorTest
         {
             evaluator.registerImpactResolver(TYPE, recording);
             evaluator.registerCostResolver(TYPE, recording);
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> (identity, declared, settings) -> inferable.equals(declared) && AFTER.equals(settings) ? LARGE : SMALL);
 
-            evaluator.computeImpact(testAsset("a1", inferable, AFTER), inferable, new TestActivity(RANGE));
-            evaluator.computeCost(testAsset("a1", inferable, AFTER), inferable, new TestActivity(RANGE));
+            evaluator.computeImpact(testAsset("a1", LARGE, AFTER), SMALL, new TestActivity(RANGE));
+            evaluator.computeCost(testAsset("a1", LARGE, AFTER), SMALL, new TestActivity(RANGE));
         }
 
-        assertEquals(List.of(LARGE, LARGE), profiles);
+        assertEquals(List.of(SMALL, SMALL), profiles);
         assertEquals(List.of(AFTER, AFTER), settingsSeen);
+    }
+
+    @Test
+    void computeImpact_infersNothing_andFailsOnAProfileLeftToInfer()
+    {
+        Profile inferable = new TestInferable("inferable");
+
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
+        {
+            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> impact(asset));
+
+            WombatEvaluationException failure = assertThrows(
+                WombatEvaluationException.class,
+                () -> evaluator.computeImpact(testAsset("copy", inferable), inferable, new TestActivity(RANGE))
+            );
+
+            assertTrue(failure.getMessage().contains("its profile is not inferred"));
+        }
     }
 
     @Test
@@ -304,26 +297,20 @@ class AssetEvaluatorTest
     @Test
     void report_tellsTheAssetsThatFailedOnceEach() throws WombatEvaluationException
     {
+        /* Fails alike for the impact and the cost of each of a2's buckets */
+        ProcessorFactory<WombatEvaluationResolver> failingForA2 = (services, declared) -> (asset, profile, settings, activity) -> {
+            if (asset.id().equals("a2"))
+                throw new WombatEvaluationException("forbidden to list nodes");
+            return impact(asset);
+        };
+
         try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1"), testAsset("a2"))), SERVICES))
         {
             evaluator.registerActivityResolver(TYPE, (services, asset) -> (resolved, profile, settings, range, filter) ->
                 Optional.of(new AssetActivity(resolved, List.of(new TestActivity(RANGE), new TestActivity(RANGE))))
             );
-            evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> impact(asset));
-            evaluator.registerCostResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> impact(asset));
-            evaluator.registerProfileResolver(TYPE, (services, declared) -> new WombatProfileResolver() {
-                @Override
-                public boolean accept(Asset candidate)
-                {
-                    return candidate.identity().id().equals("a2");
-                }
-
-                @Override
-                public Profile resolve(AssetIdentity identity, Profile declared, Settings settings) throws WombatEvaluationException
-                {
-                    throw new WombatEvaluationException("forbidden to list nodes");
-                }
-            });
+            evaluator.registerImpactResolver(TYPE, failingForA2);
+            evaluator.registerCostResolver(TYPE, failingForA2);
 
             EvaluationReport report = evaluator.report(RANGE, AssetFilter.none());
 
@@ -363,7 +350,7 @@ class AssetEvaluatorTest
         List<List<Versioned.Version<Profile>>> profiles = new CopyOnWriteArrayList<>();
         List<Settings> settingsResolved = new CopyOnWriteArrayList<>();
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE, AFTER))), SERVICES, changingAt(hours(2), hours(1))))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE, AFTER))), services(changingAt(hours(2)))))
         {
             evaluator.registerActivityResolver(TYPE, (services, asset) -> (identity, profile, settings, range, filter) -> {
                 profiles.add(profile.over(range).toList());
@@ -380,11 +367,11 @@ class AssetEvaluatorTest
     }
 
     @Test
-    void report_evaluatesEachBucketWithTheProfileAndTheSettingsItHadThen() throws WombatEvaluationException
+    void report_evaluatesEachBucketWithTheProfileItHadThen_andTheCurrentSettings() throws WombatEvaluationException
     {
         Map<Instant, List<Object>> evaluated = new ConcurrentHashMap<>();
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE, AFTER))), SERVICES, changingAt(hours(2), hours(1))))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE, AFTER))), services(changingAt(hours(2)))))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, (services, declared) -> (asset, profile, settings, activity) -> {
@@ -396,7 +383,7 @@ class AssetEvaluatorTest
         }
 
         assertEquals(Map.of(
-            hours(0), List.of(SMALL, BEFORE),
+            hours(0), List.of(SMALL, AFTER),
             hours(1), List.of(SMALL, AFTER),
             hours(2), List.of(LARGE, AFTER),
             hours(3), List.of(LARGE, AFTER)
@@ -408,19 +395,16 @@ class AssetEvaluatorTest
     {
         Map<Instant, Profile> evaluated = new ConcurrentHashMap<>();
         /* A change at 01:20 falls before the middle of the second bucket, 01:30; one at 02:40, after the third's */
-        VersionHistory history = new VersionHistory() {
-            @Override
-            public Versioned<Profile> profiles(Asset asset, TimeRange range)
-            {
-                return new Versioned<>(LARGE, List.of(
-                    new Versioned.Version<>(TimeRange.between(T0, T0.plus(Duration.ofMinutes(80))), SMALL),
-                    new Versioned.Version<>(TimeRange.between(T0.plus(Duration.ofMinutes(80)), T0.plus(Duration.ofMinutes(160))), LARGE),
-                    new Versioned.Version<>(TimeRange.between(T0.plus(Duration.ofMinutes(160)), Instant.MAX), SMALL)
-                ));
-            }
-        };
+        VersionHistory history = new TestHistory(
+            new Versioned<>(LARGE, List.of(
+                new Versioned.Version<>(TimeRange.between(T0, T0.plus(Duration.ofMinutes(80))), SMALL),
+                new Versioned.Version<>(TimeRange.between(T0.plus(Duration.ofMinutes(80)), T0.plus(Duration.ofMinutes(160))), LARGE),
+                new Versioned.Version<>(TimeRange.between(T0.plus(Duration.ofMinutes(160)), Instant.MAX), SMALL)
+            )),
+            SparseVersioned.empty()
+        );
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL))), SERVICES, history))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL))), services(history)))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, recordingBuckets(evaluated));
@@ -436,7 +420,7 @@ class AssetEvaluatorTest
     {
         Map<Instant, Profile> evaluated = new ConcurrentHashMap<>();
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE))), SERVICES, VersionHistory.CURRENT))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE))), SERVICES))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, recordingBuckets(evaluated));
@@ -448,64 +432,31 @@ class AssetEvaluatorTest
     }
 
     @Test
-    void report_evaluatesWithTheProfilesRecordedAsInferred_andInfersTheOthersNow_oncePerDeclaration() throws WombatEvaluationException
+    void report_evaluatesWithTheProfilesResolvedThen_andTheDeclaredOnesElsewhere() throws WombatEvaluationException
     {
-        Profile inferable = new TestProfile("inferable");
-        AtomicInteger inferences = new AtomicInteger();
         Map<Instant, Profile> evaluated = new ConcurrentHashMap<>();
-        /* Recorded until 02:00, when an edit left nothing recorded since */
-        VersionHistory history = new VersionHistory() {
-            @Override
-            public Versioned<Optional<Profile>> inferred(Asset asset, TimeRange range)
-            {
-                return new Versioned<>(Optional.empty(), List.of(
-                    new Versioned.Version<>(TimeRange.between(T0, hours(2)), Optional.of(SMALL)),
-                    new Versioned.Version<>(TimeRange.between(hours(2), Instant.MAX), Optional.empty())
-                ));
-            }
-        };
+        /* Left to infer until 02:00, when an edit declared a profile */
+        Profile inferable = new TestInferable("inferable");
+        VersionHistory history = new TestHistory(
+            changing(hours(2), inferable, LARGE),
+            new SparseVersioned<>(List.of(new Versioned.Version<>(TimeRange.between(T0, hours(2)), new ResolvedProfile(SMALL, TestOrigin.INFERRED_FOR_TEST, List.of()))))
+        );
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", inferable))), SERVICES, history))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE))), services(history)))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, recordingBuckets(evaluated));
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> (identity, declared, settings) -> {
-                inferences.incrementAndGet();
-                return LARGE;
-            });
 
             evaluator.report(HOURS, AssetFilter.none());
         }
 
         assertEquals(Map.of(hours(0), SMALL, hours(1), SMALL, hours(2), LARGE, hours(3), LARGE), evaluated);
-        assertEquals(1, inferences.get());
-    }
-
-    @Test
-    void report_infersAgain_whenTheSettingsChange() throws WombatEvaluationException
-    {
-        List<Settings> inferredFrom = new CopyOnWriteArrayList<>();
-        Profile inferable = new TestProfile("inferable");
-
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", inferable, AFTER))), SERVICES, changingAt(null, hours(2))))
-        {
-            evaluator.registerActivityResolver(TYPE, hourly());
-            evaluator.registerImpactResolver(TYPE, recordingProfiles(new CopyOnWriteArrayList<>()));
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> (identity, declared, settings) -> {
-                inferredFrom.add(settings);
-                return LARGE;
-            });
-
-            evaluator.report(HOURS, AssetFilter.none());
-        }
-
-        assertEquals(List.of(BEFORE, AFTER), inferredFrom);
     }
 
     @Test
     void report_failsTheBucketsWhoseProfileTheEvaluationResolverRejects() throws WombatEvaluationException
     {
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE))), SERVICES, changingAt(hours(2), null)))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE))), services(changingAt(hours(2)))))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
             evaluator.registerImpactResolver(TYPE, (services, declared) -> new WombatEvaluationResolver() {
@@ -539,9 +490,18 @@ class AssetEvaluatorTest
             {
                 throw new IllegalStateException("database unavailable");
             }
+
+            @Override
+            public SparseVersioned<ResolvedProfile> inferred(Asset asset, TimeRange range)
+            {
+                return SparseVersioned.empty();
+            }
+
+            @Override
+            public void submit(Asset asset, ResolvedProfile resolved, Instant at) {}
         };
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL))), SERVICES, history))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL))), services(history)))
         {
             evaluator.registerActivityResolver(TYPE, hourly());
 
@@ -560,9 +520,9 @@ class AssetEvaluatorTest
         TimeRange day = new TimeRange(T0, T0.plus(Duration.ofDays(1)), Duration.ofDays(1));
         TimeRange afternoon = new TimeRange(T0.plus(Duration.ofHours(12)), T0.plus(Duration.ofHours(14)), Duration.ofHours(1));
         CountDownLatch bothResolving = new CountDownLatch(2);
-        Map<TimeRange, Settings> resolvedWith = new ConcurrentHashMap<>();
+        Map<TimeRange, Profile> resolvedWith = new ConcurrentHashMap<>();
 
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", SMALL, AFTER))), SERVICES, changingAt(null, T0.plus(Duration.ofHours(13)))))
+        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of(testAsset("a1", LARGE))), services(changingAt(T0.plus(Duration.ofHours(13))))))
         {
             evaluator.registerActivityResolver(TYPE, (services, asset) -> (identity, profile, settings, range, filter) -> {
                 bothResolving.countDown();
@@ -570,7 +530,7 @@ class AssetEvaluatorTest
                 return Optional.of(new AssetActivity(identity, range.split().stream().map(bucket -> (ActivityData) new TestActivity(bucket)).toList()));
             });
             evaluator.registerImpactResolver(TYPE, (services, asset) -> (identity, profile, settings, activity) -> {
-                resolvedWith.put(activity.range(), settings);
+                resolvedWith.put(activity.range(), profile);
                 return impact(identity);
             });
 
@@ -579,9 +539,9 @@ class AssetEvaluatorTest
             CompletableFuture.allOf(daily, hourly).get(10, TimeUnit.SECONDS);
         }
 
-        assertEquals(BEFORE, resolvedWith.get(day.split().getFirst()));
-        assertEquals(BEFORE, resolvedWith.get(afternoon.split().getFirst()));
-        assertEquals(AFTER, resolvedWith.get(afternoon.split().getLast()));
+        assertEquals(SMALL, resolvedWith.get(day.split().getFirst()));
+        assertEquals(SMALL, resolvedWith.get(afternoon.split().getFirst()));
+        assertEquals(LARGE, resolvedWith.get(afternoon.split().getLast()));
     }
 
     /* An asset evaluated outside of the context keeps its settings while a report forgets the assets it does not know */
@@ -612,33 +572,6 @@ class AssetEvaluatorTest
         }
 
         assertEquals(List.of(AFTER), evaluatedWith);
-    }
-
-    @Test
-    void recordProfile_tellsWhatTheResolverInfersNow_inTheNeutralForm() throws WombatEvaluationException
-    {
-        Profile inferable = new TestProfile("inferable");
-        TestInferredCloud inferred = new TestInferredCloud(ServerProviderId.of("aws"), CloudInstanceId.of("m5.large"), Country.FRANCE, Lifetime.ofYears(4), 3);
-
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
-        {
-            evaluator.registerProfileResolver(TYPE, (services, asset) -> (identity, declared, settings) -> inferable.equals(declared) ? inferred : declared);
-
-            RecordedCloudServerProfile recorded = assertInstanceOf(RecordedCloudServerProfile.class, evaluator.recordProfile(testAsset("a1", inferable)).orElseThrow());
-
-            assertEquals(CloudInstanceId.of("m5.large"), recorded.instanceType());
-            assertEquals(3, recorded.nodeCount());
-            assertEquals(Optional.empty(), evaluator.recordProfile(testAsset("a2", SMALL)));
-        }
-    }
-
-    @Test
-    void recordProfile_tellsNothing_forAnAssetNoResolverAccepts() throws WombatEvaluationException
-    {
-        try (AssetEvaluator evaluator = new AssetEvaluator(contextOf(List.of()), SERVICES))
-        {
-            assertEquals(Optional.empty(), evaluator.recordProfile(testAsset("a1", SMALL)));
-        }
     }
 
     private static void report(AssetEvaluator evaluator, TimeRange range)
@@ -673,25 +606,18 @@ class AssetEvaluatorTest
         return new Versioned.Version<>(new TimeRange(hours(from), hours(to), Duration.ofHours(1)), value);
     }
 
-    /**
-     * A history where the profile goes from {@link #SMALL} to {@link #LARGE} at {@code profileChange}, and the settings
-     * from {@link #BEFORE} to {@link #AFTER} at {@code settingsChange}: never when {@code null}.
-     */
-    private static VersionHistory changingAt(Instant profileChange, Instant settingsChange)
+    private static WombatServices services(VersionHistory history)
     {
-        return new VersionHistory() {
-            @Override
-            public Versioned<Profile> profiles(Asset asset, TimeRange range)
-            {
-                return changing(profileChange, SMALL, LARGE);
-            }
+        return new WombatServices(SERVICES.secrets(), SERVICES.metrics(), SERVICES.terms(), SERVICES.settings(), history);
+    }
 
-            @Override
-            public Versioned<Settings> settings(Asset asset, TimeRange range)
-            {
-                return changing(settingsChange, BEFORE, AFTER);
-            }
-        };
+    /**
+     * A history where the declared profile goes from {@link #SMALL} to {@link #LARGE} at {@code profileChange}, with
+     * nothing resolved.
+     */
+    private static VersionHistory changingAt(Instant profileChange)
+    {
+        return new TestHistory(changing(profileChange, SMALL, LARGE), SparseVersioned.empty());
     }
 
     private static <T> Versioned<T> changing(Instant at, T before, T after)
@@ -812,35 +738,28 @@ class AssetEvaluatorTest
 
     private record TestSettings(String scope) implements Settings {}
 
-    private record TestInferredProfile() implements Profile, InferredProfile
+    /** A profile left to infer, which no profile-resolver is asked for here: the evaluator only reads what was resolved. */
+    private record TestInferable(String name) implements InferableProfile {}
+
+    /** Tells the same versions whatever the asset and the range; the evaluator submits nothing. */
+    private record TestHistory(Versioned<Profile> declared, SparseVersioned<ResolvedProfile> resolved) implements VersionHistory
     {
         @Override
-        public ProfileOrigin origin()
+        public Versioned<Profile> profiles(Asset asset, TimeRange range)
         {
-            return TestOrigin.INFERRED_FOR_TEST;
+            return this.declared;
         }
 
         @Override
-        public List<String> warnings()
+        public SparseVersioned<ResolvedProfile> inferred(Asset asset, TimeRange range)
         {
-            return List.of("a slice");
-        }
-    }
-
-    /** A cloud server profile a module infers, as a profile-resolver tells it. */
-    private record TestInferredCloud(ServerProviderId provider, CloudInstanceId instanceType, Country location, Lifetime lifespan, int nodeCount)
-        implements CloudServerProfile, InferredProfile
-    {
-        @Override
-        public ProfileOrigin origin()
-        {
-            return TestOrigin.INFERRED_FOR_TEST;
+            return this.resolved;
         }
 
         @Override
-        public List<String> warnings()
+        public void submit(Asset asset, ResolvedProfile resolved, Instant at)
         {
-            return List.of();
+            throw new AssertionError("The evaluator submits nothing");
         }
     }
 
