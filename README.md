@@ -250,6 +250,7 @@ Family modules define no asset type, and can serve every asset of their family (
 | [`tech.illuin.wombat-module.models-dev`](doc/module/models-dev.md)                     | `LLM`                  | Lists the labs and models of the [models.dev](https://models.dev) catalog, for users to pick from.                                                               |
 | [`tech.illuin.wombat-module.huggingface`](doc/module/huggingface.md)                   | `LLM`                  | Lists the open-weight language models of the main labs on the [Hugging Face Hub](https://huggingface.co), for users to pick from.                                |
 | [`tech.illuin.wombat-module.openmodels`](doc/module/openmodels.md)                     | `LLM`                  | Lists the models and inference providers of the [OpenModels](https://openmodels.run) registry, with each provider's prices for them; serves no asset.                         |
+| [`tech.illuin.wombat-module.ovhcloud`](doc/module/ovhcloud.md)                         | `KUBERNETES_CONTAINER` | Lists the instance types of the [OVHcloud](https://www.ovhcloud.com) Public Cloud catalog with their specifications, for users to pick from; serves no asset.    |
 
 `CoreModules.all()` builds them all: asset-type modules first, then the family modules in the order above.
 

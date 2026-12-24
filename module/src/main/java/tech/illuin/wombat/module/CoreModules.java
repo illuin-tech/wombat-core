@@ -18,6 +18,7 @@ import tech.illuin.wombat.module.llm_static.LLMStaticModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.models_dev.ModelsDevModule;
 import tech.illuin.wombat.module.openmodels.OpenModelsModule;
+import tech.illuin.wombat.module.ovhcloud.OVHCloudModule;
 import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 
 import java.util.List;
@@ -54,7 +55,8 @@ public final class CoreModules
             new EcologitsModule(),
             new ModelsDevModule(),
             new HuggingFaceModule(),
-            new OpenModelsModule()
+            new OpenModelsModule(),
+            new OVHCloudModule()
         );
     }
 }
