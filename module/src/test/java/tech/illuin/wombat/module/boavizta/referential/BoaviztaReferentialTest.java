@@ -58,7 +58,7 @@ class BoaviztaReferentialTest
         List<TermEntry> entries = referential.entries();
 
         assertEquals(new TermEntry(ServerProviderId.of(BoaviztaModule.VOCABULARY, "aws"), "AWS", Map.of()), entries.get(0));
-        assertEquals(new TermEntry(CloudInstanceId.of(BoaviztaModule.VOCABULARY, "m5.large"), null, Map.of("provider", term(ServerProviderId.of(BoaviztaModule.VOCABULARY, "aws")))), entries.get(1));
+        assertEquals(new TermEntry(CloudInstanceId.of(BoaviztaModule.VOCABULARY, "m5.large"), null, Map.of("provider-id", term(ServerProviderId.of(BoaviztaModule.VOCABULARY, "aws")))), entries.get(1));
         assertEquals("Google Cloud", entries.get(3).name());
     }
 
