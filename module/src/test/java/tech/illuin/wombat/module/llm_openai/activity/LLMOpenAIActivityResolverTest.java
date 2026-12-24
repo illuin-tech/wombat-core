@@ -8,11 +8,13 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
+import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
 import tech.illuin.wombat.core.asset.Versioned;
 import tech.illuin.wombat.core.asset.profile.Profile;
 import tech.illuin.wombat.module.llm_openai.LLMOpenAIModule;
+import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.core.secret.SecretKey;
 import tech.illuin.wombat.module.llm_openai.LLMOpenAIProfile;
 import tech.illuin.wombat.module.llm_openai.LLMOpenAISettings;
@@ -30,6 +32,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static tech.illuin.wombat.core.activity.commons.Country.FRANCE;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 class LLMOpenAIActivityResolverTest
 {
@@ -47,12 +52,12 @@ class LLMOpenAIActivityResolverTest
     {
         when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), isNull()))
             .thenReturn(new OpenAIUsageReport(
-                List.of(new Bucket(START.getEpochSecond(), START.plusSeconds(3600).getEpochSecond(), List.of(new Result("gpt-4o", 1000, 5)))),
+                List.of(new Bucket(START.getEpochSecond(), START.plusSeconds(3600).getEpochSecond(), List.of(new Result("gpt-4o", 0, 0, 1000, 5)))),
                 true, "next"
             ));
         when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), eq("next")))
             .thenReturn(new OpenAIUsageReport(
-                List.of(new Bucket(START.plusSeconds(3600).getEpochSecond(), START.plusSeconds(7200).getEpochSecond(), List.of(new Result("gpt-4o", 500, 2)))),
+                List.of(new Bucket(START.plusSeconds(3600).getEpochSecond(), START.plusSeconds(7200).getEpochSecond(), List.of(new Result("gpt-4o", 0, 0, 500, 2)))),
                 false, null
             ));
 
@@ -62,10 +67,10 @@ class LLMOpenAIActivityResolverTest
         LLMActivityData first = (LLMActivityData) activity.activity().getFirst();
         assertEquals(LLMOpenAIModule.PROVIDER, first.services().get("gpt-4o").provider());
         assertEquals(FRANCE, first.services().get("gpt-4o").location());
-        assertEquals(1000, first.services().get("gpt-4o").tokens().by(tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT).orElseThrow());
+        assertEquals(1000, first.services().get("gpt-4o").tokens().by(OUTPUT).orElseThrow());
         assertEquals(5.0, first.services().get("gpt-4o").requestCount());
         LLMActivityData second = (LLMActivityData) activity.activity().get(1);
-        assertEquals(500, second.services().get("gpt-4o").tokens().by(tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT).orElseThrow());
+        assertEquals(500, second.services().get("gpt-4o").tokens().by(OUTPUT).orElseThrow());
         assertEquals(2.0, second.services().get("gpt-4o").requestCount());
         verify(this.client, times(2)).usage(anyLong(), anyLong(), eq("1h"), eq(168), any(), any(), any(), any());
     }
@@ -95,7 +100,7 @@ class LLMOpenAIActivityResolverTest
             new Versioned.Version<>(new TimeRange(change, end), latest)
         ));
         when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), any())).thenAnswer(call -> new OpenAIUsageReport(
-            List.of(new Bucket(call.getArgument(0), call.getArgument(1), List.of(new Result("gpt-4o", 100, 1)))), false, null
+            List.of(new Bucket(call.getArgument(0), call.getArgument(1), List.of(new Result("gpt-4o", 0, 0, 100, 1)))), false, null
         ));
 
         AssetActivity activity = this.resolver.resolve(this.asset.identity(), versions, this.asset.settings(), new TimeRange(START, end, Duration.ofHours(1)), null).orElseThrow();
@@ -113,17 +118,34 @@ class LLMOpenAIActivityResolverTest
         long start = START.getEpochSecond();
         when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), any())).thenReturn(new OpenAIUsageReport(
             List.of(
-                new Bucket(start, start + 3600, List.of(new Result("gpt-4o", 1000, 5), new Result("gpt-4o-mini", 250, 2))),
-                new Bucket(start + 3600, start + 7200, List.of(new Result("gpt-4o", 500, 3)))
+                new Bucket(start, start + 3600, List.of(new Result("gpt-4o", 0, 0, 1000, 5), new Result("gpt-4o-mini", 0, 0, 250, 2))),
+                new Bucket(start + 3600, start + 7200, List.of(new Result("gpt-4o", 0, 0, 500, 3)))
             ),
             false, null
         ));
 
         LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(7200)), null).orElseThrow().activity().getFirst();
 
-        assertEquals(1500, data.services().get("gpt-4o").tokens().by(tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT).orElseThrow());
+        assertEquals(1500, data.services().get("gpt-4o").tokens().by(OUTPUT).orElseThrow());
         assertEquals(8.0, data.services().get("gpt-4o").requestCount());
-        assertEquals(250, data.services().get("gpt-4o-mini").tokens().by(tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT).orElseThrow());
+        assertEquals(250, data.services().get("gpt-4o-mini").tokens().by(OUTPUT).orElseThrow());
+    }
+
+    @Test
+    void countsInputCachedInputAndOutputTokens() throws WombatActivityException
+    {
+        long start = START.getEpochSecond();
+        when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), any())).thenReturn(new OpenAIUsageReport(
+            List.of(
+                new Bucket(start, start + 3600, List.of(new Result("gpt-4o", 1000, 800, 500, 5))),
+                new Bucket(start + 3600, start + 7200, List.of(new Result("gpt-4o", 200, 0, 50, 1)))
+            ),
+            false, null
+        ));
+
+        LLMActivityData data = (LLMActivityData) this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(7200)), null).orElseThrow().activity().getFirst();
+
+        assertEquals(TokenUsage.of(INPUT, 1200).with(CACHED_INPUT, 800).with(OUTPUT, 550), data.services().get("gpt-4o").tokens());
     }
 
     @Test
@@ -131,7 +153,7 @@ class LLMOpenAIActivityResolverTest
     {
         long start = START.getEpochSecond();
         when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), any())).thenReturn(new OpenAIUsageReport(
-            List.of(new Bucket(start, start + 3600, List.of(new Result("gpt-4o", 1000, 5), new Result("gpt-4o-mini", 250, 2)))),
+            List.of(new Bucket(start, start + 3600, List.of(new Result("gpt-4o", 0, 0, 1000, 5), new Result("gpt-4o-mini", 0, 0, 250, 2)))),
             false, null
         ));
         AssetFilter filter = new AssetFilter(new AssetFilter.Environment("prod", Set.of(new AssetFilter.Asset("openai", Set.of("gpt-4o-mini")))));
@@ -192,5 +214,16 @@ class LLMOpenAIActivityResolverTest
         WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(3600)), null));
 
         assertInstanceOf(FeignException.class, e.getCause());
+    }
+
+    @Test
+    void wrapsAMissingAdminKey()
+    {
+        when(this.client.usage(anyLong(), anyLong(), anyString(), anyInt(), any(), any(), any(), any()))
+            .thenThrow(new MissingSecretException("OPENAI_ADMIN_KEY"));
+
+        WombatActivityException e = assertThrows(WombatActivityException.class, () -> this.resolver.resolve(this.asset.identity(), Versioned.of(this.asset.profile()), this.asset.settings(), new TimeRange(START, START.plusSeconds(3600)), null));
+
+        assertInstanceOf(MissingSecretException.class, e.getCause());
     }
 }

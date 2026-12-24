@@ -25,7 +25,7 @@ public class OpenAIClientConfig
     {
         Feign.Builder builder = Feign.builder()
             .decoder(new JacksonDecoder())
-            .requestInterceptor(new OpenAIHeadersInterceptor(secrets.require(settings.adminKey().value())));
+            .requestInterceptor(new OpenAIHeadersInterceptor(secrets.requireAsync(settings.adminKey().value())));
 
         if (client != null)
             builder.client(client);

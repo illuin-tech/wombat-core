@@ -35,7 +35,7 @@ public class LLMOpenAIModule implements WombatModule
     public Optional<String> description()
     {
         return Optional.of("""
-            Reads the output tokens and request counts consumed per model from the [OpenAI organization usage API](https://platform.openai.com/docs/api-reference/usage), on demand.
+            Reads the tokens and request counts consumed per model from the [OpenAI organization usage API](https://platform.openai.com/docs/api-reference/usage), on demand.
 
             It fits an organization using models through the OpenAI API: OpenAI stays the system of record, and nothing is polled nor stored in Wombat.
 

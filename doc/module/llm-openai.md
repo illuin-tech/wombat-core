@@ -10,9 +10,9 @@
 
 ## Description
 
-The **LLM OpenAI Module** queries the [OpenAI organization usage API](https://platform.openai.com/docs/api-reference/usage) on demand to retrieve output tokens and request counts per model over the evaluated time range.
+The **LLM OpenAI Module** queries the [OpenAI organization usage API](https://platform.openai.com/docs/api-reference/usage) on demand to retrieve tokens and request counts per model over the evaluated time range.
 
-Usage is fetched whenever an evaluation or timeline is requested and is not polled or persisted in Wombat's metric store. Output tokens and model request counts are both measured directly from the usage report.
+Usage is fetched whenever an evaluation or timeline is requested and is not polled or persisted in Wombat's metric store. Tokens and model request counts are both measured directly from the usage report.
 
 Use this module when:
 - Your organization consumes models through the OpenAI API and has an Admin API key.
@@ -43,7 +43,7 @@ profile: # required - Usage scope and impact location.
 ### Behavior
 
 - **Services**: each model reported by OpenAI becomes a service identified by its model identifier, with `openai` as provider.
-- **Activity**: output tokens and model requests are taken directly from the usage report.
+- **Activity**: input tokens, cached input tokens (counted in the input as well), output tokens and model requests are taken directly from the usage report.
 - **Bucketing**: usage is fetched with daily buckets for whole-day evaluation resolutions and hourly buckets otherwise. Buckets are attributed to the matching evaluation slot.
 - **Empty usage**: slots without reported usage produce no activity.
 

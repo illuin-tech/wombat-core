@@ -11,7 +11,6 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
-import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -21,6 +20,7 @@ import tech.illuin.wombat.core.asset.term.ModelId;
 import tech.illuin.wombat.core.asset.type.ActivityRegime;
 import tech.illuin.wombat.core.evaluation.cost.commons.Money;
 import tech.illuin.wombat.core.module.Settings;
+import tech.illuin.wombat.core.secret.MissingSecretException;
 import tech.illuin.wombat.module.llm_openai.LLMOpenAIModule;
 import tech.illuin.wombat.module.llm_openai.LLMOpenAIProfile;
 import tech.illuin.wombat.module.llm_openai.LLMOpenAISettings;
@@ -31,6 +31,9 @@ import java.time.Duration;
 import java.util.*;
 
 import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
+import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
 
 public class LLMOpenAIActivityResolver implements WombatActivityResolver
 {
@@ -124,14 +127,14 @@ public class LLMOpenAIActivityResolver implements WombatActivityResolver
                         if (result.model() == null || result.model().isBlank())
                             continue;
                         usage.computeIfAbsent(result.model(), model -> new TreeMap<>())
-                            .merge(bucketStart, new ModelUsage(result.outputTokens(), result.modelRequests()), ModelUsage::plus);
+                            .merge(bucketStart, new ModelUsage(tokens(result), result.modelRequests()), ModelUsage::plus);
                     }
                 }
                 page = report.hasMore() ? report.nextPage() : null;
             }
             while (page != null && !page.isBlank());
         }
-        catch (FeignException e) {
+        catch (FeignException | MissingSecretException e) {
             throw new WombatActivityException("OpenAI usage report failed for asset " + assetId + ": " + e.getMessage(), e);
         }
         return usage;
@@ -147,7 +150,7 @@ public class LLMOpenAIActivityResolver implements WombatActivityResolver
             LLMOpenAIModule.PROVIDER,
             ModelId.of(LLMOpenAIModule.VOCABULARY, model),
             profile.location(),
-            TokenUsage.of(TokenKind.OUTPUT, modelUsage.outputTokens()),
+            modelUsage.tokens(),
             modelUsage.requests(),
             Money.NONE
         )));
@@ -155,16 +158,24 @@ public class LLMOpenAIActivityResolver implements WombatActivityResolver
         return Optional.of(new LLMActivityData(ActivityRegime.MEASURED, range, activities));
     }
 
+    /* The report counts the cached part of the input in the input, and reasoning in the output, as TokenKind does */
+    private static TokenUsage tokens(OpenAIUsageReport.Result result)
+    {
+        return TokenUsage.of(INPUT, result.inputTokens())
+            .with(CACHED_INPUT, result.inputCachedTokens())
+            .with(OUTPUT, result.outputTokens());
+    }
+
     private static List<String> nullIfEmpty(List<String> values)
     {
         return values.isEmpty() ? null : values;
     }
 
-    private record ModelUsage(long outputTokens, long requests)
+    private record ModelUsage(TokenUsage tokens, long requests)
     {
         private ModelUsage plus(ModelUsage other)
         {
-            return new ModelUsage(this.outputTokens + other.outputTokens, this.requests + other.requests);
+            return new ModelUsage(this.tokens.plus(other.tokens), this.requests + other.requests);
         }
     }
 

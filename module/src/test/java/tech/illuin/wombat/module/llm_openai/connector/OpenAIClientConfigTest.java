@@ -9,6 +9,7 @@ import tech.illuin.wombat.module.llm_openai.LLMOpenAISettings;
 
 import java.nio.charset.StandardCharsets;
 import java.net.URLDecoder;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -29,7 +30,7 @@ class OpenAIClientConfigTest
                 .headers(Map.of())
                 .body("""
                     {"data":[{"start_time":1790812800,"end_time":1790816400,"results":[
-                      {"model":"gpt-4o","output_tokens":500,"num_model_requests":4}
+                      {"model":"gpt-4o","input_tokens":1000,"input_cached_tokens":800,"output_tokens":500,"num_model_requests":4}
                     ]}],"has_more":false,"next_page":null}
                     """, StandardCharsets.UTF_8)
                 .build();
@@ -56,7 +57,30 @@ class OpenAIClientConfigTest
         assertTrue(url.contains("api_key_ids[]=key_1"), url);
         assertFalse(url.contains("page="), url);
         assertEquals(List.of("Bearer sk-admin-test"), List.copyOf(request.headers().get("Authorization")));
+        assertEquals(1000, report.data().getFirst().results().getFirst().inputTokens());
+        assertEquals(800, report.data().getFirst().results().getFirst().inputCachedTokens());
         assertEquals(500, report.data().getFirst().results().getFirst().outputTokens());
         assertEquals(4, report.data().getFirst().results().getFirst().modelRequests());
+    }
+
+    @Test
+    void sendsTheAdminKeyAsItIsOnEachRequest()
+    {
+        AtomicReference<Request> captured = new AtomicReference<>();
+        feign.Client http = (request, options) -> {
+            captured.set(request);
+            return Response.builder().request(request).status(200).headers(Map.of()).body("{\"data\":[]}", StandardCharsets.UTF_8).build();
+        };
+        Map<String, String> environment = new HashMap<>(Map.of(EnvironmentSecretResolver.PREFIX + "OPENAI_ADMIN_KEY", "sk-admin-first"));
+        OpenAIUsageClient client = OpenAIClientConfig.create(
+            new LLMOpenAISettings(null, null, SecretKey.of("OPENAI_ADMIN_KEY")), new EnvironmentSecretResolver(environment::get), http
+        );
+
+        client.usage(0L, 3600L, "1h", 168, null, null, null, null);
+        assertEquals(List.of("Bearer sk-admin-first"), List.copyOf(captured.get().headers().get("Authorization")));
+
+        environment.put(EnvironmentSecretResolver.PREFIX + "OPENAI_ADMIN_KEY", "sk-admin-second");
+        client.usage(0L, 3600L, "1h", 168, null, null, null, null);
+        assertEquals(List.of("Bearer sk-admin-second"), List.copyOf(captured.get().headers().get("Authorization")));
     }
 }

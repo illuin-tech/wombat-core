@@ -21,6 +21,8 @@ public record OpenAIUsageReport(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Result(
         @JsonProperty("model") String model,
+        @JsonProperty("input_tokens") long inputTokens,
+        @JsonProperty("input_cached_tokens") long inputCachedTokens,
         @JsonProperty("output_tokens") long outputTokens,
         @JsonProperty("num_model_requests") long modelRequests
     ) {}
