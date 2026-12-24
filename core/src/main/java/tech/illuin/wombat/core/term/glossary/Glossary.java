@@ -70,6 +70,46 @@ public final class Glossary
         }
     }
 
+    /**
+     * What a cloud referential may say of an instance type, whatever its vocabulary. A key the vocabulary does not know
+     * is left out, never guessed or written as zero.
+     */
+    public enum CloudInstances implements Chapter
+    {
+        PROVIDER_ID("provider-id", "The cloud provider offering it, e.g. AWS"),
+        VCPUS("vcpus", "Its number of virtual CPUs"),
+        MEMORY("memory", "Its memory, in GB or GiB as its provider counts it"),
+        GPUS("gpus", "Its number of GPUs, below one when it has a share of one"),
+        ;
+
+        private final String key;
+        private final String description;
+
+        CloudInstances(String key, String description)
+        {
+            this.key = key;
+            this.description = description;
+        }
+
+        @Override
+        public String key()
+        {
+            return key;
+        }
+
+        @Override
+        public String description()
+        {
+            return description;
+        }
+
+        @Override
+        public List<Choice> choices()
+        {
+            return List.of();
+        }
+    }
+
     public interface Chapter
     {
         String key();
