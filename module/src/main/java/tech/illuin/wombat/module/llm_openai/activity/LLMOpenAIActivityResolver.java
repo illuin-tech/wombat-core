@@ -11,6 +11,7 @@ import tech.illuin.wombat.core.activity.commons.AssetFilter;
 import tech.illuin.wombat.core.activity.commons.TimeRange;
 import tech.illuin.wombat.core.activity.llm.LLMActivityData;
 import tech.illuin.wombat.core.activity.llm.LLMServiceActivity;
+import tech.illuin.wombat.core.activity.llm.TokenKind;
 import tech.illuin.wombat.core.activity.llm.TokenUsage;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.AssetIdentity;
@@ -34,6 +35,8 @@ import static tech.illuin.wombat.core.activity.commons.TimeRange.toEpochMs;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.CACHED_INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.INPUT;
 import static tech.illuin.wombat.core.activity.llm.TokenKind.OUTPUT;
+import static tech.illuin.wombat.module.llm_openai.connector.OpenAIUsageClient.COMPLETIONS;
+import static tech.illuin.wombat.module.llm_openai.connector.OpenAIUsageClient.EMBEDDINGS;
 
 public class LLMOpenAIActivityResolver implements WombatActivityResolver
 {
@@ -101,43 +104,53 @@ public class LLMOpenAIActivityResolver implements WombatActivityResolver
     {
         logger.debug("Fetching OpenAI usage for asset {} over [{}, {}) with {} buckets", assetId, range.start(), range.end(), width.code);
         Map<String, Map<Long, ModelUsage>> usage = new TreeMap<>();
-        String page = null;
         try {
-            do {
-                OpenAIUsageReport report = this.client.usage(
-                    range.start().getEpochSecond(),
-                    range.end().getEpochSecond(),
-                    width.code,
-                    width.limit,
-                    nullIfEmpty(profile.models()),
-                    nullIfEmpty(profile.projectIds()),
-                    nullIfEmpty(profile.apiKeyIds()),
-                    page
-                );
-                if (report == null || report.data() == null)
-                    break;
-
-                for (OpenAIUsageReport.Bucket bucket : report.data())
-                {
-                    if (bucket.results() == null)
-                        continue;
-                    long bucketStart = bucket.startTime() * 1000;
-                    for (OpenAIUsageReport.Result result : bucket.results())
-                    {
-                        if (result.model() == null || result.model().isBlank())
-                            continue;
-                        usage.computeIfAbsent(result.model(), model -> new TreeMap<>())
-                            .merge(bucketStart, new ModelUsage(tokens(result), result.modelRequests()), ModelUsage::plus);
-                    }
-                }
-                page = report.hasMore() ? report.nextPage() : null;
-            }
-            while (page != null && !page.isBlank());
+            for (String kind : List.of(COMPLETIONS, EMBEDDINGS))
+                this.collect(kind, profile, range, width, usage);
         }
         catch (FeignException | MissingSecretException e) {
             throw new WombatActivityException("OpenAI usage report failed for asset " + assetId + ": " + e.getMessage(), e);
         }
         return usage;
+    }
+
+    /**
+     * Adds every page of the {@code kind} report to {@code usage}.
+     */
+    private void collect(String kind, LLMOpenAIProfile profile, TimeRange range, BucketWidth width, Map<String, Map<Long, ModelUsage>> usage)
+    {
+        String page = null;
+        do {
+            OpenAIUsageReport report = this.client.usage(
+                kind,
+                range.start().getEpochSecond(),
+                range.end().getEpochSecond(),
+                width.code,
+                width.limit,
+                nullIfEmpty(profile.models()),
+                nullIfEmpty(profile.projectIds()),
+                nullIfEmpty(profile.apiKeyIds()),
+                page
+            );
+            if (report == null || report.data() == null)
+                break;
+
+            for (OpenAIUsageReport.Bucket bucket : report.data())
+            {
+                if (bucket.results() == null)
+                    continue;
+                long bucketStart = bucket.startTime() * 1000;
+                for (OpenAIUsageReport.Result result : bucket.results())
+                {
+                    if (result.model() == null || result.model().isBlank())
+                        continue;
+                    usage.computeIfAbsent(result.model(), model -> new TreeMap<>())
+                        .merge(bucketStart, new ModelUsage(tokens(result), result.modelRequests()), ModelUsage::plus);
+                }
+            }
+            page = report.hasMore() ? report.nextPage() : null;
+        }
+        while (page != null && !page.isBlank());
     }
 
     private static Optional<ActivityData> resolveSlot(LLMOpenAIProfile profile, TimeRange range, Map<String, ModelUsage> usage)
@@ -161,9 +174,13 @@ public class LLMOpenAIActivityResolver implements WombatActivityResolver
     /* The report counts the cached part of the input in the input, and reasoning in the output, as TokenKind does */
     private static TokenUsage tokens(OpenAIUsageReport.Result result)
     {
-        return TokenUsage.of(INPUT, result.inputTokens())
-            .with(CACHED_INPUT, result.inputCachedTokens())
-            .with(OUTPUT, result.outputTokens());
+        Map<TokenKind, Long> counts = new EnumMap<>(TokenKind.class);
+        counts.put(INPUT, result.inputTokens());
+        if (result.inputCachedTokens() != null)
+            counts.put(CACHED_INPUT, result.inputCachedTokens());
+        if (result.outputTokens() != null)
+            counts.put(OUTPUT, result.outputTokens());
+        return TokenUsage.of(counts);
     }
 
     private static List<String> nullIfEmpty(List<String> values)

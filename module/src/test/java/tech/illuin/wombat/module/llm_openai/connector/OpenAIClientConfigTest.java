@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static tech.illuin.wombat.module.llm_openai.connector.OpenAIUsageClient.COMPLETIONS;
+import static tech.illuin.wombat.module.llm_openai.connector.OpenAIUsageClient.EMBEDDINGS;
 
 class OpenAIClientConfigTest
 {
@@ -42,7 +44,7 @@ class OpenAIClientConfigTest
         OpenAIUsageClient client = OpenAIClientConfig.create(settings, secrets, http);
 
         var report = client.usage(
-            1790812800L, 1790816400L, "1h", 168,
+            COMPLETIONS, 1790812800L, 1790816400L, "1h", 168,
             List.of("gpt-4o", "gpt-4o-mini"), List.of("proj_1"), List.of("key_1"), null
         );
 
@@ -76,11 +78,37 @@ class OpenAIClientConfigTest
             new LLMOpenAISettings(null, null, SecretKey.of("OPENAI_ADMIN_KEY")), new EnvironmentSecretResolver(environment::get), http
         );
 
-        client.usage(0L, 3600L, "1h", 168, null, null, null, null);
+        client.usage(COMPLETIONS, 0L, 3600L, "1h", 168, null, null, null, null);
         assertEquals(List.of("Bearer sk-admin-first"), List.copyOf(captured.get().headers().get("Authorization")));
 
         environment.put(EnvironmentSecretResolver.PREFIX + "OPENAI_ADMIN_KEY", "sk-admin-second");
-        client.usage(0L, 3600L, "1h", 168, null, null, null, null);
+        client.usage(COMPLETIONS, 0L, 3600L, "1h", 168, null, null, null, null);
         assertEquals(List.of("Bearer sk-admin-second"), List.copyOf(captured.get().headers().get("Authorization")));
+    }
+
+    @Test
+    void readsEmbeddingsFromTheirOwnReport()
+    {
+        AtomicReference<Request> captured = new AtomicReference<>();
+        feign.Client http = (request, options) -> {
+            captured.set(request);
+            return Response.builder().request(request).status(200).headers(Map.of()).body("""
+                {"data":[{"start_time":0,"end_time":3600,"results":[
+                  {"model":"text-embedding-ada-002-v2","input_tokens":20,"num_model_requests":2}
+                ]}],"has_more":false,"next_page":null}
+                """, StandardCharsets.UTF_8).build();
+        };
+        OpenAIUsageClient client = OpenAIClientConfig.create(
+            new LLMOpenAISettings(null, null, SecretKey.of("OPENAI_ADMIN_KEY")),
+            new EnvironmentSecretResolver(Map.of(EnvironmentSecretResolver.PREFIX + "OPENAI_ADMIN_KEY", "sk-admin-test")::get),
+            http
+        );
+
+        var result = client.usage(EMBEDDINGS, 0L, 3600L, "1h", 168, null, null, null, null).data().getFirst().results().getFirst();
+
+        assertTrue(captured.get().url().startsWith("https://api.openai.com/v1/organization/usage/embeddings?"), captured.get().url());
+        assertEquals(20, result.inputTokens());
+        assertNull(result.inputCachedTokens());
+        assertNull(result.outputTokens());
     }
 }
