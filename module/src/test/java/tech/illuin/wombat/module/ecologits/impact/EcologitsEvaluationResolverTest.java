@@ -138,7 +138,7 @@ class EcologitsEvaluationResolverTest
 
     /** Ecologits prices output tokens, so a service whose source measured none is left out. */
     @Test
-    void resolve_skipsAServiceWithoutOutputTokens() throws Exception
+    void resolve_aServiceWithoutOutputTokens_isLeftOutWithAWarning() throws Exception
     {
         Asset asset = testAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("mistralai"), "mistral-large", FRANCE));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("mistralai"), ModelId.of("mistral-large"), FRANCE, TokenUsage.of(INPUT, 1000L), 10.0, Money.NONE);
@@ -147,6 +147,7 @@ class EcologitsEvaluationResolverTest
         AssetImpact impact = (AssetImpact) this.resolver.resolve(asset.identity(), asset.profile(), asset.settings(), new LLMActivityData(ActivityRegime.MEASURED, range, Map.of("mistral-large", service)));
 
         assertTrue(impact.serviceImpacts().isEmpty());
+        assertEquals(List.of("Ecologits needs output tokens, and none are measured: service mistral-large is left out of the impact"), impact.warnings());
     }
 
     /** The Anthropic source writes its models in its own vocabulary: Ecologits is sent the term it lists under their key */

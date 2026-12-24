@@ -126,6 +126,7 @@ A term may name any vocabulary. The built-in modules declare these:
 | Vocabulary | Holds |
 |---|---|
 | `anthropic` | the model ids of [llm-anthropic](module/llm-anthropic.md) |
+| `openai` | the model ids of [llm-openai](module/llm-openai.md) |
 | `vertexai` | the model ids of [llm-vertexai](module/llm-vertexai.md) |
 | `openrouter` | the models of [OpenRouter's catalog](module/llm-openrouter.md) by permaslug and variant, and their authors |
 | `ecologits` | the providers and models the [Ecologits](module/ecologits.md) API takes |

@@ -20,9 +20,9 @@ Each service's model, a [term](../type-glossary.md#term), is resolved to a model
 - a model can be approximated by a variant, as long as it runs the same weights (a `snapshot`, `tier`, `offering` or `packaging`). A `quantized` copy is estimated under its own key instead, when EcoLogits lists it
 - EcoLogits estimates an inference from its output tokens alone: input tokens do not change its impact
 
-A service is left out of the asset's impact when:
-- EcoLogits does not list its model, or has no estimation for it: you will find a warning on the impact
-- its source measures no output tokens
+A service is left out of the asset's impact, with a warning on the impact, when:
+- EcoLogits does not list its model, or has no estimation for it
+- its source measures no output tokens, e.g. for an embedding model
 
 The models EcoLogits lists are kept by the host's term resolver. Note that `TermResolver.DIRECT` holds nothing, so every service is left out if you use it.
 
