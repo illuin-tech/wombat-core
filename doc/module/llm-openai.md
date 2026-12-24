@@ -44,7 +44,7 @@ profile: # required - Usage scope and impact location.
 
 - **Services**: each model reported by OpenAI becomes a service identified by its model identifier, with `openai` as provider.
 - **Activity**: input tokens, cached input tokens (counted in the input as well), output tokens and model requests are taken directly from the usage report.
-- **Embeddings**: a service of an embedding model counts input tokens and requests, and no output tokens. Ecologits estimates from output tokens, so it leaves the service out of the impact.
+- **Embeddings**: a service of an embedding model counts input tokens and requests, and no output tokens. Ecologits estimates from output tokens, so it leaves the service out of the impact, with a warning.
 - **Bucketing**: usage is fetched with daily buckets for whole-day evaluation resolutions and hourly buckets otherwise. Buckets are attributed to the matching evaluation slot.
 - **Empty usage**: slots without reported usage produce no activity.
 

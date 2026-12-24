@@ -78,6 +78,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             if (outputTokens.isEmpty())
             {
                 logger.warn("Provided activity data for service {} has no output tokens measured, which Ecologits needs", serviceId);
+                warnings.add("Ecologits needs output tokens, and none are measured: service " + serviceId + " is left out of the impact");
                 continue;
             }
             if (serviceActivity.requestCount() <= 0 || outputTokens.get() <= 0)
