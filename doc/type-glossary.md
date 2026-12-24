@@ -134,6 +134,8 @@ A term may name any vocabulary. The built-in modules declare these:
 | `modelsdev` | the labs and canonical model ids of the [models.dev](module/models-dev.md) catalog |
 | `hf` | the repository ids of the [Hugging Face Hub](module/huggingface.md) |
 | `openmodels` | the providers and models of the [OpenModels](module/openmodels.md) registry, and the models as each provider serves them |
+| `ovhcloud` | OVHcloud itself, and the instance types of its [Public Cloud catalog](module/ovhcloud.md) |
+| `scaleway` | Scaleway itself, and the instance types of its [product catalog](module/scaleway.md) |
 
 Components calling a system with a vocabulary of its own need to translate terms into it. They rely on the `TermResolver` of the host for that, e.g. to find that `anthropic:claude-sonnet-4-5` is `ecologits:claude-sonnet-4-5`.
 What happens when a term has no known equivalent depends on the module: Ecologits leaves the service out of the impact, while Boavizta is sent the key as it is.

@@ -25,6 +25,8 @@ import tech.illuin.wombat.module.llm_openai.LLMOpenAIModule;
 import tech.illuin.wombat.module.llm_vertexai.LLMVertexAIModule;
 import tech.illuin.wombat.module.models_dev.ModelsDevModule;
 import tech.illuin.wombat.module.openmodels.OpenModelsModule;
+import tech.illuin.wombat.module.ovhcloud.OVHCloudModule;
+import tech.illuin.wombat.module.scaleway.ScalewayModule;
 import tech.illuin.wombat.module.scaphandre.ScaphandreModule;
 import tech.illuin.wombat.module.llm_prometheus.LLMPrometheusModule;
 import tech.illuin.wombat.module.llm_static.LLMStaticModule;
@@ -62,7 +64,7 @@ public class WombatModuleSPITest
         List<WombatModule> modules = new ArrayList<>();
         loader.forEach(modules::add);
 
-        assertEquals(18, modules.size());
+        assertEquals(20, modules.size());
         Set<Class<? extends WombatModule>> moduleClasses = modules.stream()
             .map(WombatModule::getClass)
             .collect(Collectors.toSet());
@@ -83,6 +85,8 @@ public class WombatModuleSPITest
         assertTrue(moduleClasses.contains(ModelsDevModule.class));
         assertTrue(moduleClasses.contains(HuggingFaceModule.class));
         assertTrue(moduleClasses.contains(OpenModelsModule.class));
+        assertTrue(moduleClasses.contains(OVHCloudModule.class));
+        assertTrue(moduleClasses.contains(ScalewayModule.class));
     }
 
     @Test
@@ -119,6 +123,8 @@ public class WombatModuleSPITest
         assertEquals("tech.illuin.wombat-module.models-dev", ModelsDevModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.huggingface", HuggingFaceModule.TYPE.name());
         assertEquals("tech.illuin.wombat-module.openmodels", OpenModelsModule.TYPE.name());
+        assertEquals("tech.illuin.wombat-module.ovhcloud", OVHCloudModule.TYPE.name());
+        assertEquals("tech.illuin.wombat-module.scaleway", ScalewayModule.TYPE.name());
     }
 
     @Test
@@ -147,7 +153,7 @@ public class WombatModuleSPITest
             .map(Referential::vocabulary)
             .toList();
 
-        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("openrouter"), Vocabulary.of("openai"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits"), Vocabulary.of("modelsdev"), Vocabulary.of("hf"), Vocabulary.of("openmodels")), vocabularies);
+        assertEquals(List.of(Vocabulary.of("anthropic"), Vocabulary.of("openrouter"), Vocabulary.of("openai"), Vocabulary.of("vertexai"), Vocabulary.of("boavizta"), Vocabulary.of("ecologits"), Vocabulary.of("modelsdev"), Vocabulary.of("hf"), Vocabulary.of("openmodels"), Vocabulary.of("ovhcloud"), Vocabulary.of("scaleway")), vocabularies);
     }
 
     private static final String DOCS = "https://illuin-tech.github.io/wombat-core/#/doc/module/";

@@ -9,6 +9,7 @@ import tech.illuin.wombat.core.term.Referential;
 import tech.illuin.wombat.core.term.Term;
 import tech.illuin.wombat.core.term.TermEntry;
 import tech.illuin.wombat.core.term.Vocabulary;
+import tech.illuin.wombat.core.term.glossary.Glossary.CloudInstances;
 import tech.illuin.wombat.module.boavizta.BoaviztaModule;
 import tech.illuin.wombat.module.boavizta.connector.BoaviztaClient;
 import tech.illuin.wombat.module.boavizta.connector.model.BoaviztaServerProvider;
@@ -51,7 +52,7 @@ public class BoaviztaReferential implements Referential
         {
             TermEntry entry = provider.entry();
             entries.putIfAbsent(entry.term(), entry);
-            Map<String, MetadataValue> metadata = Map.of("provider", term(provider.term()));
+            Map<String, MetadataValue> metadata = Map.of(CloudInstances.PROVIDER_ID.key(), term(provider.term()));
             this.instanceTypes(provider).forEach(instanceType -> entries.putIfAbsent(instanceType, new TermEntry(instanceType, null, metadata)));
         }
         return List.copyOf(entries.values());
