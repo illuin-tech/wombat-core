@@ -16,7 +16,7 @@
     <properties>
         <micrometer.version>1.18.0</micrometer.version>
         <jackson-annotations.version>2.23</jackson-annotations.version>
-        <jackson3.version>3.1.9</jackson3.version>
+        <jackson3.version>3.3.1</jackson3.version>
         <jakarta-validation.version>3.1.1</jakarta-validation.version>
     </properties>
 
