@@ -67,7 +67,7 @@
         <slf4j.version>2.0.20</slf4j.version>
         <!-- Test deps -->
         <junit-jupiter.version>6.1.3</junit-jupiter.version>
-        <logback.version>1.6.8</logback.version>
+        <logback.version>1.6.10</logback.version>
         <junit4.version>4.13.2</junit4.version>
         <checkstyle.version>14.5.0</checkstyle.version>
         <checkstyle.config.location>checkstyle.xml</checkstyle.config.location>
@@ -76,7 +76,7 @@
         <!-- Maven deps -->
         <maven-compiler.release>21</maven-compiler.release>
         <maven-compiler.version>3.16.0</maven-compiler.version>
-        <maven-source.version>3.4.0</maven-source.version>
+        <maven-source.version>3.5.0</maven-source.version>
         <maven-jacoco.version>0.8.16</maven-jacoco.version>
         <maven-surefire.version>3.7.0</maven-surefire.version>
         <maven-gpg.version>3.2.8</maven-gpg.version>

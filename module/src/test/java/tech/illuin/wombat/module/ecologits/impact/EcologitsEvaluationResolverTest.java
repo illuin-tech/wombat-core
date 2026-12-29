@@ -63,7 +63,7 @@ class EcologitsEvaluationResolverTest
     );
 
     private final EcologitsClient dummyClient = estimating(req -> dummyResponse(req.outputTokenCount()));
-    private final EcologitsEvaluationResolver resolver = new EcologitsEvaluationResolver(this.dummyClient, LISTING, LLM_TYPE);
+    private final EcologitsEvaluationResolver resolver = new EcologitsEvaluationResolver(this.dummyClient, LISTING, LLM_TYPE, Country.WORLD);
 
     @Test
     void accept_llmFamilyWithLLMProfile_returnsTrue()
@@ -158,7 +158,7 @@ class EcologitsEvaluationResolverTest
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }), LISTING, LLM_TYPE);
+        }), LISTING, LLM_TYPE, Country.WORLD);
 
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("anthropic"), ModelId.of("anthropic:claude-sonnet-4-5"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         capturing.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of("claude-sonnet-4-5", service)));
@@ -180,7 +180,7 @@ class EcologitsEvaluationResolverTest
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }), translating, LLM_TYPE);
+        }), translating, LLM_TYPE, Country.WORLD);
 
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("openrouter:meta-llama"), ModelId.of("openrouter:meta-llama/llama-3.1-8b-instruct"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         AssetImpact impact = (AssetImpact) capturing.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of("llama", service)));
@@ -216,7 +216,7 @@ class EcologitsEvaluationResolverTest
             {
                 return term.value().equals("ecologits:Qwen/Qwen3-32B-AWQ") ? Optional.of(listed("Qwen/Qwen3-32B-AWQ", "huggingface_hub")) : Optional.empty();
             }
-        }, LLM_TYPE);
+        }, LLM_TYPE, Country.WORLD);
 
         capturing.resolve(asset().identity(), asset().profile(), asset().settings(), activity(Map.of(
             "awq", new LLMServiceActivity(ModelProviderId.of("huggingface_hub"), ModelId.of("hf:Qwen/Qwen3-32B-AWQ"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE)
@@ -257,8 +257,10 @@ class EcologitsEvaluationResolverTest
     {
         EcologitsEvaluationResolver unknownModel = new EcologitsEvaluationResolver(
             estimating(req -> req.modelName().equals("gpt-4o") ? dummyResponse(req.outputTokenCount()) : new EcologitsEstimationResponse(null)),
-            LISTING
-        , LLM_TYPE);
+            LISTING,
+            LLM_TYPE,
+            Country.WORLD
+        );
         LLMServiceActivity unknown = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-0"), FRANCE, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
         LLMServiceActivity known = new LLMServiceActivity(ModelProviderId.of("openai"), ModelId.of("gpt-4o"), FRANCE, TokenUsage.of(OUTPUT, 3000L), 30.0, Money.NONE);
 
@@ -276,7 +278,7 @@ class EcologitsEvaluationResolverTest
         EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
             requests.add(req);
             return dummyResponse(req.outputTokenCount());
-        }), LISTING, LLM_TYPE);
+        }), LISTING, LLM_TYPE, Country.WORLD);
 
         Asset asset = testAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
         LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
@@ -284,6 +286,24 @@ class EcologitsEvaluationResolverTest
         capturing.resolve(asset.identity(), asset.profile(), asset.settings(), new LLMActivityData(ActivityRegime.MEASURED, range, Map.of("gemini-2.5-pro", service)));
 
         assertEquals(List.of("WOR"), requests.stream().map(EcologitsEstimationRequest::electricityMixZone).toList());
+    }
+
+    @Test
+    void resolve_worldLocation_assumesTheDefaultLocation() throws Exception
+    {
+        List<EcologitsEstimationRequest> requests = new ArrayList<>();
+        EcologitsEvaluationResolver capturing = new EcologitsEvaluationResolver(estimating(req -> {
+            requests.add(req);
+            return dummyResponse(req.outputTokenCount());
+        }), LISTING, LLM_TYPE, Country.EUROPE);
+
+        Asset asset = testAsset(LLM_TYPE, new TestLLMProfile(ModelProviderId.of("google_genai"), "gemini-2.5-pro", Country.WORLD));
+        LLMServiceActivity service = new LLMServiceActivity(ModelProviderId.of("google_genai"), ModelId.of("gemini-2.5-pro"), Country.WORLD, TokenUsage.of(OUTPUT, 1000L), 10.0, Money.NONE);
+        TimeRange range = new TimeRange(Instant.ofEpochMilli(0), Instant.ofEpochMilli(1000));
+        AssetImpact impact = (AssetImpact) capturing.resolve(asset.identity(), asset.profile(), asset.settings(), new LLMActivityData(ActivityRegime.MEASURED, range, Map.of("gemini-2.5-pro", service)));
+
+        assertEquals(List.of("EEE"), requests.stream().map(EcologitsEstimationRequest::electricityMixZone).toList());
+        assertEquals(List.of("Service gemini-2.5-pro is located in the world: the module's default location, EEE, is assumed"), impact.warnings());
     }
 
     /** A client estimating with {@code estimate}, for a resolver which lists no models */

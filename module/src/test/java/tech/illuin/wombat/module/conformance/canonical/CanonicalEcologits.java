@@ -67,7 +67,7 @@ public final class CanonicalEcologits implements CanonicalEngine
     @Override
     public WombatEvaluationResolver resolver(AssetType type)
     {
-        return new EcologitsEvaluationResolver(this.client, this.terms, type);
+        return new EcologitsEvaluationResolver(this.client, this.terms, type, Country.WORLD);
     }
 
     @Override

@@ -57,12 +57,17 @@ public class BoaviztaModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(client(services), services.terms(), asset.type()));
+        return Optional.of((services, asset) -> new BoaviztaEvaluationResolver(client(services), services.terms(), asset.type(), settings(services).defaultLocation()));
     }
 
     private static BoaviztaClient client(WombatServices services)
     {
-        BoaviztaSettings settings = services.settings(TYPE, BoaviztaSettings.class).orElse(DEFAULT);
+        BoaviztaSettings settings = settings(services);
         return BoaviztaClientConfig.create(settings.uri(), settings.proxyUrl());
+    }
+
+    private static BoaviztaSettings settings(WombatServices services)
+    {
+        return services.settings(TYPE, BoaviztaSettings.class).orElse(DEFAULT);
     }
 }
