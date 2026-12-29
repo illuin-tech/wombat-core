@@ -11,7 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-@JsonClassDescription("ISO 3166-1 alpha-3 country code, XXX for the world")
+@JsonClassDescription("ISO 3166-1 alpha-3 country code, XXX for the world, EEE for Europe")
 public final class Country
 {
     private final Locale locale;
@@ -33,9 +33,12 @@ public final class Country
             indexAlpha3.put(country.alpha3(), country);
         }
 
-        var world = new Country(Locale.ROOT, "XX", "XXX", "World");
-        indexAlpha2.put(world.alpha2(), world);
-        indexAlpha3.put(world.alpha3(), world);
+        /* Areas wider than a country, outside ISO 3166: Europe goes by the code Boavizta and Ecologits name its mix with */
+        for (Country area : List.of(new Country(Locale.ROOT, "XX", "XXX", "World"), new Country(Locale.ROOT, "EU", "EEE", "Europe")))
+        {
+            indexAlpha2.put(area.alpha2(), area);
+            indexAlpha3.put(area.alpha3(), area);
+        }
 
         values = indexAlpha3.values().stream()
             .sorted(Comparator.comparing(Country::alpha3))
@@ -43,7 +46,11 @@ public final class Country
     }
 
     public static final Country WORLD = ofAlpha2("XX");
+    /** Europe as a whole, {@code EEE}: the code of its average electricity mix at Boavizta and Ecologits. */
+    public static final Country EUROPE = ofAlpha3("EEE");
     public static final Country AUSTRALIA = ofAlpha2("AU");
+    public static final Country AUSTRIA = ofAlpha2("AT");
+    public static final Country BAHRAIN = ofAlpha2("BH");
     public static final Country BELGIUM = ofAlpha2("BE");
     public static final Country BRAZIL = ofAlpha2("BR");
     public static final Country CANADA = ofAlpha2("CA");
@@ -59,7 +66,11 @@ public final class Country
     public static final Country ISRAEL = ofAlpha2("IL");
     public static final Country ITALY = ofAlpha2("IT");
     public static final Country JAPAN = ofAlpha2("JP");
+    public static final Country MALAYSIA = ofAlpha2("MY");
+    public static final Country MEXICO = ofAlpha2("MX");
     public static final Country NETHERLANDS = ofAlpha2("NL");
+    public static final Country NEW_ZEALAND = ofAlpha2("NZ");
+    public static final Country NORWAY = ofAlpha2("NO");
     public static final Country POLAND = ofAlpha2("PL");
     public static final Country QATAR = ofAlpha2("QA");
     public static final Country SAUDI_ARABIA = ofAlpha2("SA");
@@ -70,6 +81,7 @@ public final class Country
     public static final Country SWEDEN = ofAlpha2("SE");
     public static final Country SWITZERLAND = ofAlpha2("CH");
     public static final Country TAIWAN = ofAlpha2("TW");
+    public static final Country THAILAND = ofAlpha2("TH");
     public static final Country UAE = ofAlpha2("AE");
     public static final Country UK = ofAlpha2("GB");
     public static final Country US = ofAlpha2("US");

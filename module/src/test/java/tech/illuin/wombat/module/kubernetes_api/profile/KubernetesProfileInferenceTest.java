@@ -129,6 +129,33 @@ class KubernetesProfileInferenceTest
     }
 
     @Test
+    void aRegionIsLookedUpAmongTheProviderOfTheApiServerWhenTheNodesTellNone() throws ProfileInferenceException
+    {
+        this.inventory.host = "abc123.c1.gra7.k8s.ovh.net";
+        this.inventory.nodes = List.of(new Node("a", "openstack:///a", Map.of(
+            "node.kubernetes.io/instance-type", "b3-8",
+            "topology.kubernetes.io/region", "GRA7"
+        ), new ResourceAmount(2, 8 * GB)));
+
+        ServerProfile profile = (ServerProfile) this.inference.infer(this.inventory, Set.of(), NO_HINTS).profile();
+
+        assertSame(Country.FRANCE, profile.location());
+    }
+
+    @Test
+    void aRegionNamedByAnotherProviderTellsNoCountry() throws ProfileInferenceException
+    {
+        this.inventory.nodes = List.of(new Node("a", "gce://project/europe-west9-a/a", Map.of(
+            "node.kubernetes.io/instance-type", "n2-standard-4",
+            "topology.kubernetes.io/region", "eu-west-3"
+        ), new ResourceAmount(4, 16 * GB)));
+
+        ServerProfile profile = (ServerProfile) this.inference.infer(this.inventory, Set.of(), NO_HINTS).profile();
+
+        assertSame(Country.WORLD, profile.location());
+    }
+
+    @Test
     void theUserLocationWinsOverTheNodesRegion() throws ProfileInferenceException
     {
         this.inventory.nodes = List.of(awsNode("a", "m5.xlarge", "eu-west-3"));

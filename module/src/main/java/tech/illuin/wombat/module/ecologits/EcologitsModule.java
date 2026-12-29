@@ -57,12 +57,17 @@ public class EcologitsModule implements WombatModule
     @Override
     public Optional<ProcessorFactory<WombatEvaluationResolver>> impactResolver()
     {
-        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms(), asset.type()));
+        return Optional.of((services, asset) -> new EcologitsEvaluationResolver(client(services), services.terms(), asset.type(), settings(services).defaultLocation()));
     }
 
     private static EcologitsClient client(WombatServices services)
     {
-        EcologitsSettings settings = services.settings(TYPE, EcologitsSettings.class).orElse(DEFAULT);
+        EcologitsSettings settings = settings(services);
         return EcologitsClientConfig.create(settings.uri(), settings.proxyUrl());
+    }
+
+    private static EcologitsSettings settings(WombatServices services)
+    {
+        return services.settings(TYPE, EcologitsSettings.class).orElse(DEFAULT);
     }
 }

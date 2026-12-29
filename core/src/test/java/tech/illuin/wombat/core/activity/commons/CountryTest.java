@@ -41,6 +41,14 @@ class CountryTest
     }
 
     @Test
+    void europeIsAnAreaNamedAsBoaviztaAndEcologitsNameIt()
+    {
+        assertSame(Country.EUROPE, Country.ofAlpha3("EEE"));
+        assertSame(Country.EUROPE, Country.ofAlpha2("EU"));
+        assertEquals("Europe", Country.EUROPE.displayName());
+    }
+
+    @Test
     void testOfAlpha2Null()
     {
         assertNull(Country.ofAlpha2(null));
@@ -130,9 +138,10 @@ class CountryTest
     {
         List<Country> values = Country.values();
 
-        assertEquals(Locale.getISOCountries().length + 1, values.size());
+        assertEquals(Locale.getISOCountries().length + 2, values.size());
         assertTrue(values.contains(Country.FRANCE));
         assertTrue(values.contains(Country.WORLD));
+        assertTrue(values.contains(Country.EUROPE));
         assertEquals(values.stream().map(Country::alpha3).sorted().toList(), values.stream().map(Country::alpha3).toList());
         assertThrows(UnsupportedOperationException.class, () -> values.add(Country.FRANCE));
     }

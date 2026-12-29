@@ -87,12 +87,13 @@ public class KubernetesProfileInference
         List<String> failures = new ArrayList<>();
         List<String> defaults = new ArrayList<>();
         Optional<List<Node>> nodes = readNodes(inventory, failures);
-        Country location = hints.location() != null ? hints.location() : locate(nodes.orElse(List.of()), defaults);
+        Optional<ServerProviderId> clusterProvider = inventory.apiServerHost().flatMap(CloudPlacement::apiServerProvider);
+        Country location = hints.location() != null ? hints.location() : locate(nodes.orElse(List.of()), clusterProvider, defaults);
         Lifetime lifespan = hints.lifespan() != null ? hints.lifespan() : DEFAULT_LIFESPAN;
         if (hints.lifespan() == null)
             defaults.add("No lifespan set, " + DEFAULT_LIFESPAN.asText() + " is assumed");
 
-        Optional<ResolvedProfile> profile = nodes.flatMap(listed -> this.fromNodes(listed, inventory, location, lifespan, defaults, failures));
+        Optional<ResolvedProfile> profile = nodes.flatMap(listed -> this.fromNodes(listed, clusterProvider, location, lifespan, defaults, failures));
         if (profile.isEmpty())
             profile = this.fromQuotas(inventory, namespaces, location, lifespan, defaults, failures);
         if (profile.isEmpty())
@@ -143,17 +144,19 @@ public class KubernetesProfileInference
 
     /**
      * The country of the nodes' cloud region, the most common one when they span several, or else the world, with what
-     * was assumed added to {@code defaults}.
+     * was assumed added to {@code defaults}. Each region is looked up among the ones of its node's provider, as
+     * {@link NodeKind} tells it, region names being per provider.
+     *
+     * @param clusterProvider the provider of the managed API server, for nodes that do not tell theirs
      */
-    private static Country locate(List<Node> nodes, List<String> defaults)
+    private static Country locate(List<Node> nodes, Optional<ServerProviderId> clusterProvider, List<String> defaults)
     {
-        List<String> regions = nodes.stream()
-            .map(Node::labels)
-            .map(CloudPlacement::region)
-            .flatMap(Optional::stream)
+        List<Placement> placements = nodes.stream()
+            .flatMap(node -> CloudPlacement.region(node.labels()).map(region -> new Placement(NodeKind.of(node, clusterProvider).provider(), region)).stream())
             .toList();
-        Map<Country, Long> countries = regions.stream()
-            .map(CloudRegion::country)
+        List<String> regions = placements.stream().map(Placement::region).toList();
+        Map<Country, Long> countries = placements.stream()
+            .map(placement -> CloudRegion.country(placement.provider(), placement.region()))
             .flatMap(Optional::stream)
             .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));
 
@@ -182,7 +185,7 @@ public class KubernetesProfileInference
         return country;
     }
 
-    private Optional<ResolvedProfile> fromNodes(List<Node> nodes, ClusterInventory inventory, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
+    private Optional<ResolvedProfile> fromNodes(List<Node> nodes, Optional<ServerProviderId> clusterProvider, Country location, Lifetime lifespan, List<String> defaults, List<String> failures)
     {
         if (nodes.isEmpty())
         {
@@ -190,7 +193,6 @@ public class KubernetesProfileInference
             return Optional.empty();
         }
 
-        Optional<ServerProviderId> clusterProvider = inventory.apiServerHost().flatMap(CloudPlacement::apiServerProvider);
         List<NodeKind> kinds = nodes.stream()
             .map(node -> NodeKind.of(node, clusterProvider))
             .toList();
@@ -373,6 +375,11 @@ public class KubernetesProfileInference
             .reduce((best, group) -> group.size() > best.size() ? group : best)
             .orElse(List.of());
     }
+
+    /**
+     * @param provider null when unknown
+     */
+    private record Placement(ServerProviderId provider, String region) {}
 
     /**
      * @param provider null when unknown

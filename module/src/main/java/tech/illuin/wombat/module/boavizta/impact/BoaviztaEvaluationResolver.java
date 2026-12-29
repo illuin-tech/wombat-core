@@ -45,6 +45,8 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     private final BoaviztaClient client;
     private final AssetType type;
     private final TermResolver terms;
+    /** Assumed for the servers located in the world, see {@link tech.illuin.wombat.module.boavizta.BoaviztaSettings#defaultLocation()}. */
+    private final Country defaultLocation;
 
     /** The Kubernetes metrics API reports CPU usage in nanocores, billionths of a Kubernetes CPU (one vCPU). */
     private static final double NANOCORES_PER_CORE = 1_000_000_000.0;
@@ -60,11 +62,15 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
 
     private static final Logger logger = LoggerFactory.getLogger(BoaviztaEvaluationResolver.class);
 
-    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms, AssetType type)
+    /**
+     * @param defaultLocation assumed for the servers located in the world, the world itself for its average
+     */
+    public BoaviztaEvaluationResolver(BoaviztaClient client, TermResolver terms, AssetType type, Country defaultLocation)
     {
         this.type = type;
         this.client = client;
         this.terms = terms;
+        this.defaultLocation = defaultLocation != null ? defaultLocation : Country.WORLD;
     }
 
     @Override
@@ -86,8 +92,10 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
         int nodeCount;
         PowerDraw power = kubernetesActivityData.power();
         List<String> warnings = new ArrayList<>();
-        if (profile.location() == Country.WORLD)
+        if (profile.location() == Country.WORLD && this.defaultLocation == Country.WORLD)
             warnings.add(WORLD_WARNING);
+        else if (profile.location() == Country.WORLD)
+            warnings.add("The location is the world: the module's default location, " + this.defaultLocation.alpha3() + ", is assumed; set the servers' country");
         /* Boavizta's cloud route drops the usage location when given a measured power */
         Optional<BareServerProfile> measuredOn = Optional.of(profile)
             .filter(any -> !power.isEmpty())
@@ -221,7 +229,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     {
         long lifespanHours = profile.lifespan().asHours();
         BoaviztaUsage usage = new BoaviztaUsage(
-            getLocation(profile.location()),
+            this.usageLocation(profile.location()),
             List.of(new BoaviztaUsage.LoadSegment(100, loadPercentage)),
             (double) lifespanHours
         );
@@ -247,7 +255,7 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
     private BoaviztaImpactResponse requestImpactFromPower(BareServerProfile server, PowerDraw power, int nodeCount)
     {
         long lifespanHours = server.lifespan().asHours();
-        BoaviztaUsage usage = new BoaviztaUsage(getLocation(server.location()), null, (double) lifespanHours, power.totalWatts(), FULL_USE);
+        BoaviztaUsage usage = new BoaviztaUsage(this.usageLocation(server.location()), null, (double) lifespanHours, power.totalWatts(), FULL_USE);
         BoaviztaImpactResponse response = this.client.getServerImpact(
             true, (int) lifespanHours, CRITERIA,
             new BoaviztaServerImpactRequest(serverConfiguration(server), usage)
@@ -460,9 +468,14 @@ public class BoaviztaEvaluationResolver implements WombatEvaluationResolver
             .orElse(term.key());
     }
 
-    private static String getLocation(Country location)
+    /**
+     * @return the location sent to the BoaviztAPI: the module's default one for a server located in the world, and
+     *     Boavizta's world average when that is the world too; {@link Country#EUROPE} is sent as is, as {@code EEE}
+     */
+    private String usageLocation(Country location)
     {
-        return location == Country.WORLD ? WORLD_LOCATION : location.alpha3();
+        Country assumed = location == Country.WORLD ? this.defaultLocation : location;
+        return assumed == Country.WORLD ? WORLD_LOCATION : assumed.alpha3();
     }
 
     private record Share(String serviceId, double share) {}

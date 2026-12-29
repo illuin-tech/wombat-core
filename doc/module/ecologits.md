@@ -46,4 +46,7 @@ The module calls the public EcoLogits API unless given settings (`EcologitsSetti
 ```yaml
 uri: "https://api.ecologits.ai/" # required - Base URI of the Ecologits API.
 proxy-url: "http://proxy.example.com:3128" # optional - HTTP proxy URL, with a host and a port.
+default-location: "EEE" # optional (default: `XXX`, the world average) - Location assumed for the services located in the world.
 ```
+
+A service's electricity mix is the one of its location: a service located in the world (`XXX`) gets the `default-location` instead, with a warning, and is sent as EcoLogits' world mix (`WOR`) when that is the world too. Europe (`EEE`) is a location too, sent as EcoLogits' European mix.

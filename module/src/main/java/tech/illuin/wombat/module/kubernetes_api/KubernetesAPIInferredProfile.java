@@ -11,7 +11,7 @@ import tech.illuin.wombat.module.kubernetes_api.profile.InferableServerProfile;
     + "else the polled namespaces' resource quotas, else their containers' resources (need to list resourcequotas or pods in them)"
 )
 public record KubernetesAPIInferredProfile(
-    @JsonPropertyDescription("Country hosting the nodes, the world when omitted") Country location,
+    @JsonPropertyDescription("Country hosting the nodes, read from their cloud region when omitted, else the world") Country location,
     @JsonPropertyDescription("Expected operational lifespan of the hardware, 5 years when omitted") Lifetime lifespan
 ) implements KubernetesAPIServerProfile, InferableServerProfile
 {

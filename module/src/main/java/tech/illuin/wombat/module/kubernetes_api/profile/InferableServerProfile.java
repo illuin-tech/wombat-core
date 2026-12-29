@@ -10,7 +10,7 @@ import tech.illuin.wombat.core.asset.profile.Lifetime;
 public interface InferableServerProfile extends InferableProfile
 {
     /**
-     * @return the country hosting the nodes, null for the world
+     * @return the country hosting the nodes, null to read it from their cloud region, else the world
      */
     Country location();
 
