@@ -138,7 +138,9 @@ A node's vCPU count, against which the measured CPU usage is set, is `units` × 
 
 The nodes' hardware is read from the cluster, through the asset's kubeconfig (or its pod's [ServiceAccount](#service-account)). This is done on each heartbeat of the polling `period`, right before the cluster is sampled.
 
-`type: inferred` is enough, but only the hardware is inferred: you can still set `location` and `lifespan`, which win over the defaults.
+`type: inferred` is enough: you can still set `location` and `lifespan`, which win over the inferred or default ones.
+
+Without a `location`, the country is read from the nodes' cloud region (`topology.kubernetes.io/region`, e.g. `eu-west-3`, `europe-west9`, `francecentral`, `fr-par` or `GRA7` for AWS, Google Cloud, Azure, Scaleway and OVHcloud), the most common one when they span several. Region names are per provider: a node's region is looked up among its provider's (told as for the [provider](#inferred) of the profile), or among every provider's when it is unknown, as long as they agree on the country. Only when no node tells a known region is the world average assumed, with a warning: the use-phase impacts depend on the electricity mix of the country, which the world average can miss by a large factor, so set `location` for clusters off the cloud.
 
 ```yaml
 id: "k8s-prod-cluster-01" # required - Unique identifier for the monitored asset.
@@ -149,7 +151,7 @@ settings:
     key: "secrets.kubernetes.prod" # required - Secret holding the kubeconfig contents.
 profile: # required - With `type: inferred` and no other property, the whole profile is inferred.
   type: "inferred" # required - Selects the inferred profile.
-  location: "FRA" # optional (default: `XXX`, the world average) - ISO 3166-1 alpha-3 (or alpha-2) country code.
+  location: "FRA" # optional (default: the country of the nodes' cloud region, else `XXX`, the world average) - ISO 3166-1 alpha-3 (or alpha-2) country code.
   lifespan: "5y" # optional (default: `5y`) - Expected operational lifespan of server hardware.
 ```
 
@@ -249,7 +251,7 @@ profile:
   lifespan: "5y"
 ```
 
-You can also have the nodes' hardware [inferred from the cluster](#inferred), by default for the world average and over 5 years:
+You can also have the nodes' hardware [inferred from the cluster](#inferred), by default in the country of its nodes' cloud region (else the world average) and over 5 years:
 
 ```yaml
 id: "k8s-prod-cluster-01"

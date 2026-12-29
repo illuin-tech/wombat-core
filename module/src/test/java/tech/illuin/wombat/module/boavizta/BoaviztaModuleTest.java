@@ -1,6 +1,7 @@
 package tech.illuin.wombat.module.boavizta;
 
 import org.junit.jupiter.api.Test;
+import tech.illuin.wombat.core.activity.commons.Country;
 import tech.illuin.wombat.core.asset.Asset;
 import tech.illuin.wombat.core.asset.type.ServiceFamily;
 import tech.illuin.wombat.core.evaluation.WombatEvaluationResolver;
@@ -21,6 +22,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -59,6 +61,14 @@ class BoaviztaModuleTest
     {
         // The literal, as documented: the version is part of the URI.
         assertEquals("https://api.boavizta.org/v1/", BoaviztaSettings.DEFAULT.uri());
+    }
+
+    @Test
+    void settings_assumeTheWorldUnlessGivenADefaultLocation()
+    {
+        assertSame(Country.WORLD, BoaviztaSettings.DEFAULT.defaultLocation());
+        assertSame(Country.WORLD, new BoaviztaSettings("http://boavizta:5000/", null, null).defaultLocation());
+        assertSame(Country.EUROPE, new BoaviztaSettings("http://boavizta:5000/", null, Country.EUROPE).defaultLocation());
     }
 
     @Test

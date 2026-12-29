@@ -43,16 +43,18 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
     private final EcologitsClient client;
     private final AssetType type;
     private final TermResolver terms;
+    private final Country defaultLocation;
 
     /** Ecologits' world electricity mix, ISO 3166 having no code for the world. */
     private static final String WORLD_ZONE = "WOR";
     private static final Logger logger = LoggerFactory.getLogger(EcologitsEvaluationResolver.class);
 
-    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms, AssetType type)
+    public EcologitsEvaluationResolver(EcologitsClient client, TermResolver terms, AssetType type, Country defaultLocation)
     {
         this.type = type;
         this.client = client;
         this.terms = terms;
+        this.defaultLocation = defaultLocation != null ? defaultLocation : Country.WORLD;
     }
 
     @Override
@@ -92,7 +94,6 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
 
             ModelProviderId provider = serviceActivity.provider();
             ModelId model = serviceActivity.model() != null ? serviceActivity.model() : ModelId.of(serviceId);
-            Country location = serviceActivity.location();
             /* We estimate a mean token count per request */
             long tokenPerRequest = Math.round(outputTokens.get() / serviceActivity.requestCount());
 
@@ -107,6 +108,7 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
             }
 
             String modelName = ecologitsModel.map(TermEntry::term).map(Term::key).orElseThrow();
+            Country location = this.locate(serviceActivity.location(), serviceId, warnings);
             EcologitsEstimationResponse estimation = this.estimate(ecologitsProvider.get(), modelName, location, tokenPerRequest);
             if (!validate(estimation))
             {
@@ -177,6 +179,23 @@ public class EcologitsEvaluationResolver implements WombatEvaluationResolver
         return this.client.estimate(request);
     }
 
+    /**
+     * @return the location of a service, the module's default one when it is located in the world (or nowhere), with a
+     *     warning added to {@code warnings} then
+     */
+    private Country locate(Country location, String serviceId, List<String> warnings)
+    {
+        if (location != null && location != Country.WORLD)
+            return location;
+        if (this.defaultLocation != Country.WORLD)
+            warnings.add("Service " + serviceId + " is located in the world: the module's default location, " + this.defaultLocation.alpha3() + ", is assumed");
+        return this.defaultLocation;
+    }
+
+    /**
+     * @return the zone of Ecologits' electricity mix: its world average for the world; {@link Country#EUROPE} is sent as
+     *     is, as {@code EEE}
+     */
     private static String electricityMixZone(Country location)
     {
         return location == Country.WORLD ? WORLD_ZONE : location.alpha3();

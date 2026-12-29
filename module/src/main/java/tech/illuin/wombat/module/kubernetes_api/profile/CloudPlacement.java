@@ -8,13 +8,15 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Tells the provider and the instance type of cluster nodes from what Kubernetes exposes of them: the nodes'
+ * Tells the provider, the instance type and the region of cluster nodes from what Kubernetes exposes of them: the nodes'
  * {@code spec.providerID} and labels, or the host name of a managed cluster's API server.
  */
 public final class CloudPlacement
 {
     public static final String INSTANCE_TYPE_LABEL = "node.kubernetes.io/instance-type";
     public static final String LEGACY_INSTANCE_TYPE_LABEL = "beta.kubernetes.io/instance-type";
+    public static final String REGION_LABEL = "topology.kubernetes.io/region";
+    public static final String LEGACY_REGION_LABEL = "failure-domain.beta.kubernetes.io/region";
 
     /** {@code spec.providerID} schemes; {@code openstack} is not one, OVHcloud sharing it with every OpenStack cloud. */
     private static final Map<String, CloudProvider> PROVIDER_ID_SCHEMES = Map.of(
@@ -70,6 +72,14 @@ public final class CloudPlacement
     public static Optional<String> instanceType(Map<String, String> labels)
     {
         return firstLabel(labels, INSTANCE_TYPE_LABEL, LEGACY_INSTANCE_TYPE_LABEL);
+    }
+
+    /**
+     * @return the cloud region of a node, from its well-known label, e.g. {@code eu-west-3}
+     */
+    public static Optional<String> region(Map<String, String> labels)
+    {
+        return firstLabel(labels, REGION_LABEL, LEGACY_REGION_LABEL);
     }
 
     /**

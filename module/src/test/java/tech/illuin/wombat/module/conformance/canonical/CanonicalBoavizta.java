@@ -71,7 +71,7 @@ public final class CanonicalBoavizta implements CanonicalEngine
     @Override
     public WombatEvaluationResolver resolver(AssetType type)
     {
-        return new BoaviztaEvaluationResolver(this.client, TermResolver.DIRECT, type);
+        return new BoaviztaEvaluationResolver(this.client, TermResolver.DIRECT, type, Country.WORLD);
     }
 
     @Override
