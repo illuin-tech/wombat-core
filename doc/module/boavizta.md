@@ -23,7 +23,7 @@ The referential lists the cloud providers Boavizta takes, named, and the instanc
 
 | Key | Type | Value |
 |---|---|---|
-| `provider` | `term` | its cloud provider, e.g. `boavizta:aws` |
+| `provider-id` | `term` | its cloud provider, e.g. `boavizta:aws` |
 
 ## Settings
 
